@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Ana pencere için en dar izin seti. fs ve dialog Faz 2'de, yalnız seçilen veri klasörüne kapsamlı eklenecek.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
