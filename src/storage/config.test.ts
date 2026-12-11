@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { decodeAccounts, encodeAccounts } from "./accounts";
+import { decodeConfig, encodeConfig } from "./config";
+import type { Account } from "./schema";
+
+describe("config", () => {
+  it("okur ve iki dilde yazar", () => {
+    const { config, issues, tooNew } = decodeConfig(
+      'surum: 1\ndil: tr\nnick: Lilith\npara_birimi: TRY\ndegisken_butce: "6000.00"\n',
+    );
+    expect(issues.items).toEqual([]);
+    expect(tooNew).toBe(false);
+    expect(config).toEqual({
+      version: 1,
+      lang: "tr",
+      nick: "Lilith",
+      currency: "TRY",
+      variableBudget: 600_000,
+    });
+    const en = encodeConfig({ ...config, lang: "en" });
+    expect(en).toContain("language: en");
+    expect(en).toContain('variable_budget: "6000.00"');
+    expect(decodeConfig(en).config).toEqual({ ...config, lang: "en" });
+  });
+
+  it("eksik sürüm uyarıdır, yeni sürüm salt okunur, hatalı değerler satırıyla", () => {
+    const missing = decodeConfig("dil: en\n");
+    expect(missing.config.lang).toBe("en");
+    expect(missing.issues.items[0]).toMatchObject({ severity: "warning" });
+    const newer = decodeConfig("surum: 99\n");
+    expect(newer.tooNew).toBe(true);
+    expect(newer.issues.items[0]!.message).toMatch(/salt okunur/);
+    const bad = decodeConfig("surum: bir\ndil: de\npara_birimi: tl\ndegisken_butce: 5,5\n");
+    expect(bad.issues.items.map((i) => i.line).sort()).toEqual([1, 2, 3, 4]);
+    expect(decodeConfig("a: [").issues.hasErrors).toBe(true);
+  });
+
+  it("yorumları ve bilinmeyen alanları korur, nick silinebilir", () => {
+    const prev = "# benim\nsurum: 1\ndil: tr\nnick: L # kısa\ntema: koyu\n";
+    const { config } = decodeConfig(prev);
+    const next = encodeConfig({ ...config, nick: undefined, variableBudget: 100 }, prev);
+    expect(next).toContain("# benim");
+    expect(next).toContain("tema: koyu");
+    expect(next).not.toContain("nick");
+    expect(next).toContain('degisken_butce: "1.00"');
+    expect(() => encodeConfig(config, "a: [")).toThrow(/bozuk/);
+  });
+});
+
+describe("accounts", () => {
+  const TEXT = `hesaplar:
+  - id: nakit
+    ad: Nakit
+    tur: nakit
+    acilis_bakiyesi: "750.00"
+    acilis_tarihi: 2026-12-01
+  - id: kart # ana kart
+    ad: Kart
+    tur: Kart
+    kesim_gunu: 10
+    son_odeme_gunu: 20
+    banka: X
+`;
+
+  it("okur; bilinmeyen alan uyarı", () => {
+    const { accounts, issues } = decodeAccounts(TEXT, "hesaplar.yaml", "tr");
+    expect(accounts).toEqual([
+      {
+        id: "nakit",
+        name: "Nakit",
+        type: "cash",
+        openingBalance: 75_000,
+        openingDate: "2026-12-01",
+      },
+      { id: "kart", name: "Kart", type: "card", statementDay: 10, dueDay: 20 },
+    ]);
+    expect(issues.items).toEqual([expect.objectContaining({ severity: "warning", line: 12 })]);
+  });
+
+  it("hatalı hesabı atlar, diğerlerini kullanır", () => {
+    const { accounts, issues } = decodeAccounts(
+      "hesaplar:\n  - id: a\n    ad: A\n    tur: nakit\n  - id: A B\n    ad: B\n    tur: banka\n  - id: a\n    ad: C\n    tur: kasa\n    kesim_gunu: 40\n  - x\n",
+      "hesaplar.yaml",
+      "tr",
+    );
+    expect(accounts.map((a) => a.id)).toEqual(["a"]);
+    expect(issues.items.filter((i) => i.severity === "error").map((i) => i.line)).toEqual([
+      5, 8, 10, 11, 12,
+    ]);
+    expect(decodeAccounts("hesaplar: x\n", "h", "tr").issues.hasErrors).toBe(true);
+    expect(decodeAccounts("", "h", "tr").accounts).toEqual([]);
+    expect(decodeAccounts("hesaplar:\n  - ad: A\n", "h", "tr").issues.items).toHaveLength(2);
+  });
+
+  it("yerinde günceller, siler, ekler; yorum ve bilinmeyen alan korunur", () => {
+    const { accounts } = decodeAccounts(TEXT, "hesaplar.yaml", "tr");
+    const next: Account[] = [
+      { ...accounts[1]!, name: "Ana kart" },
+      { id: "banka", name: "Banka", type: "bank", openingBalance: -500 },
+    ];
+    const text = encodeAccounts(next, "tr", TEXT);
+    expect(text).toContain("# ana kart");
+    expect(text).toContain("banka: X");
+    expect(text).not.toContain("nakit");
+    expect(decodeAccounts(text, "hesaplar.yaml", "tr").accounts).toEqual(next);
+    const fresh = encodeAccounts(next, "en");
+    expect(fresh).toContain("accounts:");
+    expect(fresh).toContain("type: bank");
+    expect(decodeAccounts(fresh, "accounts.yaml", "en").accounts).toEqual(next);
+    expect(() => encodeAccounts(next, "tr", "a: [")).toThrow(/bozuk/);
+  });
+});

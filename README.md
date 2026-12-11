@@ -5,8 +5,8 @@ Tekrarlı gelir ve giderlerden günlük bakiyeyi hesaplar ve eksiye düşeceğin
 
 İsim _scrying_'den gelir: aynaya bakıp geleceği görmek.
 
-> Durum: **Faz 1, çekirdek motor.** Arayüz henüz yok; açılan pencere örnek veriyle motorun
-> önizlemesidir. Yol haritası için proje notlarına bakın.
+> Durum: **Faz 2, dosya katmanı.** Asıl arayüz henüz yok; açılan pencere seçtiğiniz veri
+> klasörünü okuyan bir önizlemedir. Yol haritası için proje notlarına bakın.
 
 ## Gereksinimler
 
@@ -20,6 +20,14 @@ npm install          # ilk seferde
 npm run tauri dev    # masaüstü penceresini açar (ilk derleme birkaç dakika sürer)
 ```
 
+İlk açılışta **Klasör seç** ile bir veri klasörü seçin. Denemek için
+`examples/ornek-veri` klasörünün bir kopyasını seçebilirsiniz (aslını değil: uygulama içine yazar).
+Boş bir klasör seçerseniz **Burada başlat** iskeleti kurar. Seçim hatırlanır.
+
+**Ne denenmeli:** klasördeki bir dosyayı (ör. `kurallar/kira.md`) Notepad ya da Obsidian'da
+değiştirip kaydedin, pencere kendiliğinden güncellenir. Tutarı bozun (`15.000,00`), hata satır
+numarasıyla görünür; düzeltince geri gelir. **Harcama ekle** satırı bugünün CSV'sine yazar.
+
 **Kapatma:** pencereyi X ile kapatın; uygulama tepsiye gizlenmez, tamamen kapanır.
 Terminalde çalışıyorsa `Ctrl+C` da kapatır.
 
@@ -29,7 +37,13 @@ Terminalde çalışıyorsa `Ctrl+C` da kapatır.
 npm test             # birim testleri (Vitest)
 npm run coverage     # kapsam raporu
 npm run check        # tip + lint + biçim + test, CI ile aynı
+npm run smoke        # duman testi: gerçek pencere + Playwright (yalnız Windows)
+cd src-tauri && cargo test   # Rust: yol denetimi, güvenli yazma
 ```
+
+Duman testi uygulamayı geçici bir örnek klasörle açar (`SCRYE_DATA_DIR`), WebView2'ye CDP ile
+bağlanır ve okuma, dış değişiklik, yazma ve bozuk dosya senaryolarını dener. Pencere odak almaz,
+ekrana tuş gönderilmez; ekran görüntüleri `e2e/out/` altına düşer.
 
 ## Çekirdek motor (`src/core/`)
 
@@ -41,6 +55,13 @@ Saf TypeScript; React, Tauri ya da `Date` ayrıştırmasına bağlı değil.
 | `date`       | `YYYY-MM-DD` takvim günleri; gün numarası aritmetiğiyle ay sonu, hafta günü, gün/ay ekleme. Saat dilimi tuzağı yok.                                                                                                                                                    |
 | `recurrence` | Tekrar motoru: ayın günleri (1, 5, 6, son gün), haftanın günleri, her N hafta/ay, yıllık; bitiş ve tekrar sayısı; 31'i olmayan ayda son güne kaydırma ya da atlama; hafta sonundan önceki/sonraki iş gününe kaydırma; tek seferlik atlama, tutar ve tarih değişikliği. |
 | `forecast`   | Bugünkü bakiye, kurallar ve değişken harcama bütçesinden günlük bakiye serisi, ilk eksi gün, en düşük nokta, ay özeti, harcanabilir tutar.                                                                                                                             |
+
+## Dosya katmanı (`src/storage/`, `src-tauri/src/storage.rs`)
+
+Veri biçimi: [docs/veri-formati.md](docs/veri-formati.md). Klasörde Markdown (frontmatter), YAML ve
+CSV; Türkçe ya da İngilizce alan adları. Hatalı dosya satırıyla bildirilir ve üstüne yazılmaz,
+bilinmeyen alanlar ve yorumlar korunur, dışarıda değişen dosya otomatik yeniden yüklenir.
+Diske yalnız Rust erişir: yollar seçilen klasörle sınırlı, yazma geçici dosya + yerine koyma.
 
 Her tekrarın iki tarihi vardır: **nominal** (kuralın takvimindeki gün, tekrarın kimliği) ve
 **date** (paranın gerçekten hareket ettiği gün, hafta sonu kaydırması ya da elle taşıma sonrası).

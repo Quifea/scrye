@@ -22,5 +22,6 @@
     "noUncheckedIndexedAccess": true
   },
   "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/testing.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

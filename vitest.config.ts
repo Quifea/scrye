@@ -6,8 +6,8 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      include: ["src/core/**/*.ts"],
-      exclude: ["src/core/**/*.test.ts"],
+      include: ["src/core/**/*.ts", "src/storage/**/*.ts"],
+      exclude: ["src/**/*.test.ts", "src/storage/testing.ts", "src/storage/tauri-adapter.ts"],
     },
   },
 });

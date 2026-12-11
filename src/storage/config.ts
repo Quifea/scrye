@@ -1,0 +1,97 @@
+/** `scrye.yaml`: klasörün dili, şema sürümü, nick, para birimi, değişken bütçe. */
+import { formatMoneyText } from "../core";
+import { readInt, readMoney, readString } from "./fieldparse";
+import { IssueList } from "./issues";
+import { SCHEMA_VERSION, type ScryeConfig } from "./schema";
+import {
+  CONFIG_FIELDS,
+  CONFIG_FILE,
+  DEFAULT_LANG,
+  LANGS,
+  normalizeWord,
+  type Lang,
+} from "./vocabulary";
+import { MapFields, parseYaml, rootMap, stringifyYaml, writeField } from "./yamlfields";
+
+export interface DecodedConfig {
+  config: ScryeConfig;
+  issues: IssueList;
+  /** Dosyadaki şema sürümü bu uygulamadan yeni: klasör salt okunur. */
+  tooNew: boolean;
+}
+
+export function defaultConfig(lang: Lang = DEFAULT_LANG): ScryeConfig {
+  return { version: SCHEMA_VERSION, lang, currency: "TRY" };
+}
+
+export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): DecodedConfig {
+  const issues = new IssueList(CONFIG_FILE);
+  const config = defaultConfig();
+  const yaml = parseYaml(text, issues);
+  const map = rootMap(yaml, issues);
+  if (!map || issues.hasErrors) return { config, issues, tooNew: false };
+  const f = new MapFields(map, CONFIG_FIELDS, yaml, issues);
+
+  const langText = f.text("lang");
+  if (langText !== undefined) {
+    const lang = normalizeWord(langText);
+    if ((LANGS as string[]).includes(lang)) config.lang = lang as Lang;
+    else issues.error(`"${f.key("lang")}" tr ya da en olmalı: "${langText}"`, f.line("lang"));
+  }
+
+  let tooNew = false;
+  const version = readInt(f, "version", 1, 1_000_000);
+  if (version === undefined) {
+    if (!f.has("version")) {
+      issues.warning(`"${CONFIG_FIELDS.version[config.lang]}" yok; ${SCHEMA_VERSION} sayıldı`);
+    }
+  } else {
+    config.version = version;
+    if (version > schemaVersion) {
+      tooNew = true;
+      issues.error(
+        `Klasör şema sürümü ${version}, bu uygulama en çok ${schemaVersion} biliyor. ` +
+          "Scrye'yi güncelleyin; o zamana kadar klasör salt okunur açılır.",
+        f.line("version"),
+      );
+    }
+  }
+
+  const nick = readString(f, "nick");
+  if (nick !== undefined) config.nick = nick;
+  const currency = f.text("currency");
+  if (currency !== undefined) {
+    if (/^[A-Z]{3}$/.test(currency)) config.currency = currency;
+    else issues.error(`"${f.key("currency")}" üç büyük harf olmalı (ör. TRY)`, f.line("currency"));
+  }
+  const budget = readMoney(f, "variableBudget", { positive: true });
+  if (budget !== undefined) config.variableBudget = budget;
+
+  return { config, issues, tooNew };
+}
+
+/** Ayarı yazar. `previous` verilirse yorumlar ve bilinmeyen alanlar korunur. */
+export function encodeConfig(config: ScryeConfig, previous?: string): string {
+  const issues = new IssueList(CONFIG_FILE);
+  const yaml = parseYaml(previous ?? "", issues);
+  const map = issues.hasErrors ? null : rootMap(yaml, issues);
+  if (!map) throw new Error(`${CONFIG_FILE} bozuk olduğu için yeniden yazılmaz`);
+  if (previous === undefined) {
+    yaml.doc.commentBefore = " Scrye veri klasörü. Biçim: docs/veri-formati.md";
+  }
+  const lang = config.lang;
+  const F = CONFIG_FIELDS;
+  writeField(map, F.version, lang, { text: String(config.version) });
+  writeField(map, F.lang, lang, { text: config.lang });
+  writeField(map, F.nick, lang, config.nick ? { text: config.nick } : undefined);
+  writeField(map, F.currency, lang, { text: config.currency });
+  writeField(
+    map,
+    F.variableBudget,
+    lang,
+    config.variableBudget !== undefined
+      ? { text: formatMoneyText(config.variableBudget), quoted: true }
+      : undefined,
+  );
+  return stringifyYaml(yaml.doc);
+}

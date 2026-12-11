@@ -1,0 +1,6 @@
+# Scrye veri klasörü. Biçim: docs/veri-formati.md
+surum: 1
+dil: tr
+nick: Lilith
+para_birimi: TRY
+degisken_butce: "6000.00" # market, yemek, ulaşım gibi planlanmamış harcamalar
