@@ -128,3 +128,91 @@
     transform: translateY(-4px);
   }
 }
+
+/* ---------- Faz 4: hareketler ve pano ---------- */
+@layer components {
+  /* Ufuk çizgisi: aralık değişince kayar. */
+  .hz-anim {
+    transition:
+      d 0.55s cubic-bezier(0.2, 0.7, 0.2, 1),
+      y 0.55s cubic-bezier(0.2, 0.7, 0.2, 1),
+      height 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .hz-fade {
+    animation: hz-fade 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .hz-halo {
+    paint-order: stroke;
+    stroke: var(--murekkep);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+  /* Takvim: ay değişince geçiş yönünden kayarak gelir. */
+  .cal-slide {
+    animation: cal-slide 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  /* İnce ilerleme çubuğu (pano kartları). */
+  .meter {
+    overflow: hidden;
+    border-radius: 3px;
+    background: rgb(163 148 128 / 0.18);
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--pirinc);
+    transform-origin: left;
+    animation: meter-grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* Ödendi: üstü çizilir, söner, kapanır. */
+  .row-pay {
+    max-height: 3rem;
+    overflow: hidden;
+    transition:
+      opacity 0.3s ease,
+      max-height 0.25s ease 0.3s,
+      padding 0.25s ease 0.3s;
+  }
+  .row-pay > button {
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0 1px;
+    transition: background-size 0.3s ease;
+  }
+  .row-leaving {
+    opacity: 0.35;
+    max-height: 0;
+    padding-block: 0;
+  }
+  .row-leaving > button {
+    background-size: 100% 1px;
+  }
+}
+
+@keyframes hz-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cal-slide {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide-from, 28px));
+  }
+}
+@keyframes meter-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

@@ -1,11 +1,12 @@
 /**
- * Almanak: ana ekran. Ay takvimi (her günde kalemler ve gün sonu bakiyesi, eksi günler mühür
- * kırmızısı), tek cümlelik özet ve sağda önümüzdeki günler.
+ * Almanak: ana ekran. Tek cümlelik özet, ufuk çizgisi (30/60/90 gün), ay takvimi (her günde
+ * kalemler ve gün sonu bakiyesi, eksi günler mühür kırmızısı), altında üç özet kartı ve sağda
+ * önümüzdeki günler. Ay değişince takvim geçiş yönüne doğru kayar.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import NumberFlow from "@number-flow/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { sumMoney, type Forecast, type ForecastEvent, type IsoDate, type Kurus } from "@/core";
+import type { Forecast, ForecastEvent, IsoDate, Kurus } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,12 +14,15 @@ import {
   dayMonth,
   dayMonthWeekday,
   money,
+  MONTHS,
   moneyShort,
   monthCells,
   monthTitle,
   shiftMonth,
   WEEKDAYS,
 } from "./model";
+import { DashCards } from "./DashCards";
+import { Horizon } from "./Horizon";
 import { Upcoming } from "./Upcoming";
 
 interface Props {
@@ -81,8 +85,16 @@ export function Almanac({
 
   const cells = monthCells(month);
   const thisMonth = today.slice(0, 7);
-  const summary = monthSummary(data, forecast, month, today);
   const neg = forecast.firstNegativeDay;
+  const monthNeg = forecast.days.find((d) => d.date.startsWith(month) && d.closing < 0);
+  const monthClose = forecast.months.find((m) => m.month === month);
+  // Takvim kayma yönü: önceki aya göre (prop değişince durumu ayarlama kalıbı).
+  const [shownMonth, setShownMonth] = useState(month);
+  const [slideFrom, setSlideFrom] = useState<string | null>(null);
+  if (month !== shownMonth) {
+    setShownMonth(month);
+    setSlideFrom(month > shownMonth ? "28px" : "-28px");
+  }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 px-8 pt-7 pb-10 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
@@ -132,24 +144,34 @@ export function Almanac({
             className={cn(balance < 0 && "text-muhur-acik")}
           />{" "}
           var.{" "}
-          {neg ? (
+          {monthNeg ? (
             <>
-              <span className="text-muhur-acik not-italic">{dayMonth(neg)}</span> günü eksiye
-              düşüyorsun
-              {forecast.lowest.balance < 0 && (
-                <>
-                  , en dip nokta {dayMonth(forecast.lowest.date)}: {money(forecast.lowest.balance)}
-                </>
-              )}
+              Bu ay <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span>{" "}
+              günü eksiye düşüyorsun.{" "}
+            </>
+          ) : month >= thisMonth && monthClose ? (
+            <>Bu ay eksiye düşmüyorsun. </>
+          ) : null}
+          {monthClose && month >= thisMonth && (
+            <>
+              {MONTHS[Number(month.slice(5, 7)) - 1]} sonunda tahmini bakiye{" "}
+              <span className={cn(monthClose.closing < 0 && "text-muhur-acik not-italic")}>
+                {money(monthClose.closing)}
+              </span>
               .
             </>
-          ) : (
-            <>Önümüzdeki {forecast.days.length} günde eksiye düşmüyorsun.</>
           )}
         </p>
 
+        <Horizon forecast={forecast} month={month} setMonth={setMonth} />
+
         <div
-          className="grid grid-cols-[repeat(7,minmax(0,1fr))] border-t border-l"
+          key={month}
+          className={cn(
+            "grid grid-cols-[repeat(7,minmax(0,1fr))] border-t border-l",
+            slideFrom !== null && "cal-slide",
+          )}
+          style={{ "--slide-from": slideFrom ?? "0px" } as React.CSSProperties}
           role="grid"
           aria-label={`${monthTitle(month)} günlük bakiye`}
           data-testid="calendar"
@@ -235,72 +257,10 @@ export function Almanac({
           })}
         </div>
 
-        {summary && (
-          <dl className="mt-5 flex flex-wrap gap-x-9 gap-y-3 pt-3" data-testid="month-summary">
-            <Stat label="Gelir" value={money(summary.income)} />
-            <Stat label="Planlı gider" value={money(summary.expense)} />
-            <Stat
-              label={summary.variableIsBudget ? "Değişken bütçe" : "Değişken harcama"}
-              value={money(summary.variable)}
-            />
-            {summary.closing !== null && (
-              <Stat label="Ay sonu" value={money(summary.closing)} negative={summary.closing < 0} />
-            )}
-          </dl>
-        )}
+        <DashCards data={data} forecast={forecast} month={month} today={today} />
       </main>
 
       <Upcoming data={data} forecast={forecast} onPay={onPay} onEditPay={onEditPay} />
     </div>
   );
-}
-
-function Stat({ label, value, negative }: { label: string; value: string; negative?: boolean }) {
-  return (
-    <div>
-      <dt className="text-soluk text-sm">{label}</dt>
-      <dd className={cn("font-display text-2xl font-medium", negative && "text-muhur-acik")}>
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-interface Summary {
-  income: Kurus;
-  expense: Kurus;
-  variable: Kurus;
-  variableIsBudget: boolean;
-  closing: Kurus | null;
-}
-
-/** Gösterilen ayın özeti: geçmiş günler gerçekleşen işlemlerden, bugün ve sonrası tahminden. */
-function monthSummary(
-  data: ScryeData,
-  forecast: Forecast,
-  month: string,
-  today: IsoDate,
-): Summary | null {
-  const past = data.transactions.filter((t) => t.date.startsWith(month) && t.date < today);
-  const fm = forecast.months.find((m) => m.month === month);
-  if (!fm && past.length === 0) return null;
-  const income = sumMoney([
-    ...past.filter((t) => t.kind === "income").map((t) => t.amount),
-    fm?.income ?? 0,
-  ]);
-  const expense = sumMoney([
-    ...past.filter((t) => t.kind === "expense" && t.itemId).map((t) => t.amount),
-    -(fm?.expense ?? 0),
-  ]);
-  const variable = sumMoney([
-    ...past.filter((t) => t.kind === "expense" && !t.itemId).map((t) => t.amount),
-    -(fm?.variable ?? 0),
-  ]);
-  return {
-    income,
-    expense,
-    variable,
-    variableIsBudget: fm !== undefined,
-    closing: fm?.closing ?? null,
-  };
 }

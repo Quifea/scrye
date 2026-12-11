@@ -128,6 +128,36 @@ async function main() {
   await until("5 kalem", async () => (await count(page, itemRows)) === 5);
   ok("örnek klasör yüklendi: Almanak takvimi, 5 kalem, sorun yok");
 
+  // 1b. Pano (Faz 4): ufuk çizgisi, aralık seçici, tıkla-ay-değiştir, ay düğmeleri, kartlar.
+  await page.getByTestId("nav-almanac").click();
+  await page.getByTestId("horizon").waitFor({ timeout: STEP_TIMEOUT });
+  await page.getByTestId("month-summary").getByText("Nereye gidiyor").waitFor();
+  const title = () => page.getByTestId("month-title").innerText();
+  const startTitle = await title();
+  const lineD = () =>
+    page.locator('[data-testid="horizon"] path[fill="none"]').first().getAttribute("d");
+  const d90 = await lineD();
+  await page.getByRole("button", { name: "30 gün" }).click();
+  await until("30 günlük çizgi", async () => (await lineD()) !== d90);
+  const hit = page.getByTestId("horizon-hit");
+  const box = await hit.boundingBox();
+  if (!box) throw new Error("Ufuk çizgisi görünmüyor");
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
+  await page.getByTestId("horizon-tip").waitFor({ timeout: STEP_TIMEOUT });
+  await page.getByRole("button", { name: "90 gün" }).click();
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height / 2);
+  await until("ufuktan ay geçişi", async () => (await title()) !== startTitle);
+  await page.screenshot({ path: join(OUT, "1b-pano.png"), fullPage: true });
+  await page.getByRole("button", { name: "Bu aya dön" }).click();
+  await until("bu aya dönüş", async () => (await title()) === startTitle);
+  await page.getByRole("button", { name: "Sonraki ay" }).click();
+  await until("sonraki ay", async () => (await title()) !== startTitle);
+  if ((await page.locator('[data-testid="calendar"].cal-slide').count()) !== 1)
+    throw new Error("Ay geçişinde takvim kayma sınıfı yok");
+  await page.getByRole("button", { name: "Bu aya dön" }).click();
+  await page.getByTestId("nav-items").click();
+  ok("Pano: ufuk 90→30 gün değişti, üzerine gelince kutu, tıklayınca ay geçti, ‹ › kaydı");
+
   // 2. Dışarıdan değişiklik canlı yüklenir ve bildirilir.
   const kiraPath = join(dataDir, "kurallar", "kira.md");
   const kira = readFileSync(kiraPath, "utf8");
@@ -157,6 +187,8 @@ async function main() {
   const lines = () => readFileSync(monthCsv(), "utf8").trim().split("\n");
   const before = new Set(lines());
   await page.getByTestId("pay-checkbox").first().click();
+  // Önce satır söner (row-leaving), kayıt kısa hareketten sonra yazılır.
+  await page.locator("li.row-leaving").first().waitFor({ timeout: 2000 });
   const toastUndo = page.locator("li[data-sonner-toast] button", { hasText: "Geri al" });
   await toastUndo.waitFor({ timeout: STEP_TIMEOUT });
   // Ödeme bugünün ayına yazılır (gelecek kalem bugün ödendi sayılır).
