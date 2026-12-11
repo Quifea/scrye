@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrye · Pano önizlemesi 1 · Ayrı sayfa</title>
+<!-- Yalnız önizleme için Google Fonts; uygulamada fontlar pakete gömülü. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;1,500&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pano-ortak.css">
+<style>
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 40px; padding: 26px 32px 48px; }
+  .head { display: flex; align-items: baseline; gap: 16px; }
+  .head h1 { font: 500 46px/1 var(--display); margin: 0; }
+  .head span { color: var(--soluk); }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 22px 0 26px; border-top: 1px solid var(--cizgi); border-bottom: 1px solid var(--cizgi); }
+  .tile { padding: 14px 18px 14px 0; }
+  .tile + .tile { border-left: 1px solid var(--cizgi); padding-left: 18px; }
+  .tile span { display: block; color: var(--soluk); font-size: 14px; }
+  .tile b { display: block; font: 500 30px/1.2 var(--display); margin: 2px 0; }
+  .tile small { color: var(--soluk); font-size: 13.5px; }
+  .tile .seal { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: 2px;
+    background: radial-gradient(circle at 40% 35%, #d8545e, var(--muhur) 60%, #7c1f28); }
+
+  .chart-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .chart-head h2 { font: 500 26px var(--display); margin: 0; }
+
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--cizgi); }
+  aside { border-left: 1px solid var(--cizgi); padding-left: 32px; display: flex; flex-direction: column; gap: 30px; }
+  aside h3 { font: 500 21px var(--display); margin: 0; }
+  .income { background: var(--sayfa); border-left: 3px solid var(--yosun); padding: 10px 14px; border-radius: 0 6px 6px 0; font-size: 15px; }
+  .income b { font: 500 20px var(--display); color: var(--yosun); }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17" stroke-opacity=".5"/><circle cx="12" cy="12" r="3"/></svg>Scrye</div>
+  <nav aria-label="Bölümler">
+    <a href="#">Almanak</a><a href="#" aria-current="page">Pano</a><a href="#">Kalemler</a><a href="#">İşlemler</a><a href="#">Hesaplar</a>
+  </nav>
+  <div class="spacer"></div>
+  <button class="kbd">Ctrl K</button>
+  <button class="btn">Harcama ekle</button>
+</header>
+
+<div class="page">
+  <main>
+    <div class="head"><h1>Pano</h1><span>11 Aralık 2026, cuma</span></div>
+
+    <div class="tiles">
+      <div class="tile"><span>Bugün</span><b>17.521,94 ₺</b><small>3 gecikmiş spor ödemesi düşüldü</small></div>
+      <div class="tile"><span>Aralık sonu</span><b class="neg">−1.392,35 ₺</b><small>değişken bütçe dahil</small></div>
+      <div class="tile"><span>İlk eksi gün</span><b><i class="seal"></i>28 Aralık</b><small>17 gün sonra</small></div>
+      <div class="tile"><span>Harcanabilir</span><b>0,00 ₺</b><small>sıradaki gelire kadar</small></div>
+    </div>
+
+    <section aria-label="Bakiye grafiği">
+      <div class="chart-head"><h2>Bakiye</h2><div class="seg" id="seg"></div></div>
+      <p class="warnline" id="warn"></p>
+      <div id="chart"></div>
+    </section>
+
+    <div class="cards">
+      <section class="card" id="buay"></section>
+      <section class="card" id="gelecek"></section>
+    </div>
+  </main>
+
+  <aside>
+    <div class="income">Sıradaki gelir: <b>Maaş, +30.000 ₺</b><br><span style="color:var(--soluk)">1 Ocak, cuma · 21 gün sonra</span></div>
+    <section class="card" id="kategori"></section>
+    <section>
+      <h3>Yaklaşan ödemeler</h3>
+      <ul class="ledger" id="ledger">
+        <li class="when">14 Aralık, pazartesi</li>
+        <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+        <li class="when">17 Aralık, perşembe</li>
+        <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+        <li class="when">20 Aralık, pazar</li>
+        <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Telefon taksidi, 3/6</span><span class="lead"></span>−2.500,00 ₺</li>
+        <li class="when">21 Aralık, pazartesi</li>
+        <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Kredi kartı ekstresi</span><span class="lead"></span>−8.000,00 ₺</li>
+        <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+<div class="ornek">Örnek veri · önizleme</div>
+
+<script src="mock-data.js"></script>
+<script src="pano-ortak.js"></script>
+<script>
+  const { balanceChart, warning, rangeSeg, buAyCard, gelecekCard, kategoriCard, ledgerTicks } = window.PANO;
+  const warn = document.getElementById("warn");
+  const chart = balanceChart(document.getElementById("chart"), { id: "p1", height: 270, axis: true, range: 60 });
+  warn.innerHTML = warning(60);
+  rangeSeg(document.getElementById("seg"), chart, (n) => (warn.innerHTML = warning(n)));
+  buAyCard(document.getElementById("buay"));
+  gelecekCard(document.getElementById("gelecek"));
+  kategoriCard(document.getElementById("kategori"));
+  ledgerTicks(document.getElementById("ledger"));
+</script>
+</body>
+</html>

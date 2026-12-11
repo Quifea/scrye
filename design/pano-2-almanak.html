@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrye · Pano önizlemesi 2 · Almanak içinde</title>
+<!-- Yalnız önizleme için Google Fonts; uygulamada fontlar pakete gömülü. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;1,500&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="pano-ortak.css">
+<style>
+  .page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 40px; padding: 26px 32px 48px; }
+  .month-head { display: flex; align-items: baseline; gap: 18px; }
+  .month-head h1 { font: 500 52px/1 var(--display); margin: 0; }
+  .month-head .nav { display: flex; gap: 4px; }
+  .month-head .nav button { background: none; border: 1px solid var(--cizgi); color: var(--soluk); border-radius: 6px; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
+  .prophecy { font: italic 500 21px/1.45 var(--display); margin: 12px 0 16px; max-width: 60ch; }
+  .prophecy em { font-style: normal; color: var(--muhur-acik); }
+
+  .horizon { margin: 0 0 18px; }
+  .horizon-head { display: flex; justify-content: space-between; align-items: center; color: var(--soluk); font-size: 14px; margin-bottom: 2px; }
+  .horizon-head b { color: var(--kemik); font: 500 17px var(--display); }
+  .horizon .warnline { font-size: 15.5px; margin: 2px 0 4px; }
+  #strip { cursor: pointer; }
+
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--cizgi); border-left: 1px solid var(--cizgi); }
+  .dow { padding: 6px 10px; color: var(--soluk); font-size: 14px; border-right: 1px solid var(--cizgi); border-bottom: 1px solid var(--cizgi); }
+  .cell { position: relative; min-height: 84px; padding: 6px 9px 7px; border-right: 1px solid var(--cizgi); border-bottom: 1px solid var(--cizgi); display: flex; flex-direction: column; gap: 2px; }
+  .cell .n { font: 500 17px var(--display); }
+  .cell .bal { margin-top: auto; font-size: 14px; color: var(--soluk); text-align: right; }
+  .cell .ev { font-size: 12.5px; line-height: 1.25; color: var(--soluk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell .ev.in { color: var(--yosun); }
+  .cell .ev.big { color: var(--kemik); }
+  .cell.out { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(61,52,42,.35) 6px 7px); }
+  .cell.past .n, .cell.past .ev { opacity: .55; }
+  .cell.today { box-shadow: inset 0 0 0 2px var(--pirinc); }
+  .cell.today .n::after { content: " bugün"; font: 500 13px var(--ui); color: var(--pirinc); }
+  .cell.neg { background: radial-gradient(circle at 85% 80%, rgba(176,52,63,.32), rgba(176,52,63,.10) 55%); }
+  .cell.neg .bal { color: var(--muhur-acik); font-weight: 500; }
+  .cell.first-neg::before { content: ""; position: absolute; top: 8px; right: 9px; width: 16px; height: 16px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #d8545e, var(--muhur) 60%, #7c1f28); box-shadow: 0 0 0 2px rgba(176,52,63,.25); }
+  .cal.slide { animation: slide .45s var(--ease) both; }
+  @keyframes slide { from { opacity: 0; transform: translateX(28px); } }
+
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--cizgi); }
+  .cards .card h3 { font-size: 19px; }
+  .cards .foot b { font-size: 16px; }
+
+  aside { border-left: 1px solid var(--cizgi); padding-left: 32px; }
+  aside h2 { font: 500 26px var(--display); margin: 4px 0 12px; }
+  .late { background: var(--sayfa); border-left: 3px solid var(--muhur); padding: 12px 14px; border-radius: 0 6px 6px 0; font-size: 15px; margin-bottom: 14px; }
+  .late button { margin-top: 8px; background: none; border: 1px solid var(--cizgi); color: var(--kemik); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--sayfa); border: 1px solid var(--cizgi); border-radius: 6px; padding: 8px 14px; font-size: 14.5px; transition: opacity .3s; }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17" stroke-opacity=".5"/><circle cx="12" cy="12" r="3"/></svg>Scrye</div>
+  <nav aria-label="Bölümler">
+    <a href="#" aria-current="page">Almanak</a><a href="#">Kalemler</a><a href="#">İşlemler</a><a href="#">Hesaplar</a>
+  </nav>
+  <div class="spacer"></div>
+  <button class="kbd">Ctrl K</button>
+  <button class="btn">Harcama ekle</button>
+</header>
+
+<div class="page">
+  <main>
+    <div class="month-head">
+      <h1>Aralık 2026</h1>
+      <div class="nav"><button aria-label="Önceki ay" id="prev">‹</button><button aria-label="Sonraki ay" id="next">›</button></div>
+    </div>
+    <p class="prophecy">Elinde 17.521,94 ₺ var. 21'inde kart ekstresi çıkınca bakiye incelir, <em>28'inde eksiye düşer</em>; 1 Ocak'taki maaş açığı kapatır ama ay sonuna yetmez.</p>
+    <section class="horizon" aria-label="Ufuk: bakiye grafiği">
+      <div class="horizon-head"><span><b>Ufuk</b> · bir güne tıklarsan takvim o aya geçer</span><div class="seg" id="seg"></div></div>
+      <p class="warnline" id="warn"></p>
+      <div id="strip"></div>
+    </section>
+    <div class="cal" id="cal" role="grid" aria-label="Aralık 2026 günlük bakiye"></div>
+    <div class="cards">
+      <section class="card" id="buay"></section>
+      <section class="card" id="gelecek"></section>
+      <section class="card" id="kategori"></section>
+    </div>
+  </main>
+
+  <aside>
+    <h2>Önümüzdeki günler</h2>
+    <div class="late">3, 7 ve 10 Aralık'taki spor salonu ödemeleri işaretlenmedi. Hesaba gider olarak yazıldı.<br><button>Hepsini ödendi işaretle</button></div>
+    <ul class="ledger" id="ledger">
+      <li class="when">14 Aralık, pazartesi</li>
+      <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+      <li class="when">17 Aralık, perşembe</li>
+      <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+      <li class="when">20 Aralık, pazar</li>
+      <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Telefon taksidi, 3/6</span><span class="lead"></span>−2.500,00 ₺</li>
+      <li class="when">21 Aralık, pazartesi</li>
+      <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Kredi kartı ekstresi</span><span class="lead"></span>−8.000,00 ₺</li>
+      <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+      <li class="when">28 Aralık, pazartesi</li>
+      <li class="row warn"><button class="tick" aria-label="Ödendi"></button><span class="name">Spor salonu</span><span class="lead"></span>−450,00 ₺</li>
+      <li class="when">1 Ocak, cuma</li>
+      <li class="row in"><button class="tick" aria-label="Geldi"></button><span class="name">Maaş</span><span class="lead"></span>+30.000,00 ₺</li>
+      <li class="when">5 Ocak, salı</li>
+      <li class="row"><button class="tick" aria-label="Ödendi"></button><span class="name">Kira, yıllık zamlı</span><span class="lead"></span>−16.500,00 ₺</li>
+    </ul>
+  </aside>
+</div>
+<div class="toast" id="toast" style="opacity:0"></div>
+<div class="ornek">Örnek veri · önizleme</div>
+
+<script src="mock-data.js"></script>
+<script src="pano-ortak.js"></script>
+<script>
+const { M: j, balanceChart, warning, rangeSeg, buAyCard, gelecekCard, kategoriCard, ledgerTicks, longDate } = window.PANO;
+const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
+const short = (k) => (k < 0 ? "−" : "") + nf.format(Math.abs(k) / 100) + " ₺";
+const byDate = Object.fromEntries(j.days.map((d) => [d.date, d]));
+const past = { "2026-12-01": [["Maaş", 3000000]], "2026-12-05": [["Kira", -1500000]], "2026-12-06": [["Market", -84235]] };
+const cal = document.getElementById("cal");
+function drawCal() {
+  cal.innerHTML = "";
+  for (const w of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) cal.insertAdjacentHTML("beforeend", `<div class="dow" role="columnheader">${w}</div>`);
+  const cells = [{ out: true, n: 30 }];
+  for (let n = 1; n <= 31; n++) cells.push({ n, date: `2026-12-${String(n).padStart(2, "0")}` });
+  let k = 1; while (cells.length % 7) cells.push({ out: true, n: k++ });
+  for (const c of cells) {
+    if (c.out) { cal.insertAdjacentHTML("beforeend", `<div class="cell out" aria-hidden="true"><span class="n" style="opacity:.35">${c.n}</span></div>`); continue; }
+    const d = byDate[c.date], cls = ["cell"];
+    if (c.date < j.days[0].date) cls.push("past");
+    if (c.date === j.days[0].date) cls.push("today");
+    if (d && d.closing < 0) cls.push("neg");
+    if (c.date === j.firstNegativeDay) cls.push("first-neg");
+    let evs = d ? d.events : past[c.date] || [];
+    if (c.date === j.days[0].date) evs = [["3 gecikmiş spor ödemesi", -135000]];
+    const ev = evs.map(([name, a]) => `<div class="ev ${a > 0 ? "in" : Math.abs(a) >= 500000 ? "big" : ""}">${name} ${a > 0 ? "+" : "−"}${nf.format(Math.abs(a) / 100)}</div>`).join("");
+    cal.insertAdjacentHTML("beforeend", `<div class="${cls.join(" ")}" role="gridcell"><span class="n">${c.n}</span>${ev}${d ? `<div class="bal">${short(d.closing)}</div>` : ""}</div>`);
+  }
+}
+drawCal();
+// Ay değişimi animasyonu: önizlemede yalnız Aralık var, kayma hareketini göstermek için aynı ay yeniden çizilir.
+for (const id of ["prev", "next"]) document.getElementById(id).addEventListener("click", () => {
+  cal.classList.remove("slide"); void cal.offsetWidth; cal.classList.add("slide");
+});
+
+const toast = document.getElementById("toast");
+const warn = document.getElementById("warn");
+const strip = balanceChart(document.getElementById("strip"), {
+  id: "p2", height: 120, axis: false, range: 90,
+  onClick: (date) => {
+    const [, m] = date.split("-").map(Number);
+    toast.textContent = `Takvim ${["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"][m - 1]} ayına geçer (önizlemede yalnız Aralık var)`;
+    toast.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => (toast.style.opacity = 0), 2200);
+    cal.classList.remove("slide"); void cal.offsetWidth; cal.classList.add("slide");
+  },
+});
+warn.innerHTML = warning(90);
+rangeSeg(document.getElementById("seg"), strip, (n) => (warn.innerHTML = warning(n)));
+buAyCard(document.getElementById("buay"));
+gelecekCard(document.getElementById("gelecek"));
+kategoriCard(document.getElementById("kategori"));
+ledgerTicks(document.getElementById("ledger"));
+</script>
+</body>
+</html>
