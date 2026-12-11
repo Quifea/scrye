@@ -76,19 +76,26 @@ async function waitForCdp(timeoutMs: number): Promise<void> {
   throw new Error(`CDP portu ${PORT} ${timeoutMs / 1000} sn içinde açılmadı`);
 }
 
-async function text(page: Page, testId: string): Promise<string> {
-  return (await page.getByTestId(testId).textContent())?.trim() ?? "";
+async function count(page: Page, selector: string): Promise<number> {
+  return page.locator(selector).count();
 }
 
-async function expectText(page: Page, testId: string, expected: string | RegExp): Promise<void> {
+async function until(what: string, check: () => Promise<boolean>): Promise<void> {
   const deadline = Date.now() + STEP_TIMEOUT;
-  let last = "";
   while (Date.now() < deadline) {
-    last = await text(page, testId).catch(() => "");
-    if (typeof expected === "string" ? last === expected : expected.test(last)) return;
+    if (await check().catch(() => false)) return;
     await new Promise((r) => setTimeout(r, 200));
   }
-  throw new Error(`${testId}: "${expected}" bekleniyordu, "${last}" görüldü`);
+  throw new Error(`Zaman aşımı: ${what}`);
+}
+
+const itemRows = '[data-testid^="items-"] > li';
+const externalToast = 'li[data-sonner-toast]:has-text("dışarıda değişti")';
+
+function monthCsv(): string {
+  const d = new Date();
+  const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return join(dataDir, "islemler", month.slice(0, 4), `${month}.csv`);
 }
 
 async function main() {
@@ -97,61 +104,111 @@ async function main() {
   await waitForCdp(600_000);
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
   const context = browser.contexts()[0]!;
-  let page = context.pages().find((p) => p.url().includes("localhost:1420"));
-  if (!page) page = await context.waitForEvent("page", { timeout: STEP_TIMEOUT });
+  // WebView sayfası CDP'ye geç düşebilir; 60 sn boyunca yokla.
+  let page: Page | undefined;
+  const pageDeadline = Date.now() + 60_000;
+  while (!page && Date.now() < pageDeadline) {
+    page = context.pages().find((p) => p.url().includes("localhost:1420"));
+    if (!page) await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!page)
+    throw new Error(
+      `Uygulama sayfası bulunamadı: ${context
+        .pages()
+        .map((p) => p.url())
+        .join(", ")}`,
+    );
   await page.waitForLoadState("domcontentloaded");
 
-  // 1. Örnek klasör hatasız yüklendi.
-  await expectText(page, "item-count", "5");
-  await expectText(page, "account-count", "3");
-  await expectText(page, "tx-count", "3");
-  await expectText(page, "issue-count", "0 / 0");
-  const shownDir = await text(page, "data-dir");
-  if (!shownDir.toLowerCase().includes("scrye-smoke-"))
-    throw new Error(`Yanlış klasör: ${shownDir}`);
-  ok("örnek klasör yüklendi: 3 hesap, 5 kalem, 3 işlem, sorun yok");
-  await page.screenshot({ path: join(OUT, "1-yuklendi.png"), fullPage: true });
+  // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 5 kalem.
+  await page.getByTestId("calendar").waitFor({ timeout: 60_000 });
+  if (await page.getByTestId("issues").isVisible()) throw new Error("Örnek veride sorun görünüyor");
+  await page.screenshot({ path: join(OUT, "1-almanak.png"), fullPage: true });
+  await page.getByTestId("nav-items").click();
+  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
+  ok("örnek klasör yüklendi: Almanak takvimi, 5 kalem, sorun yok");
 
-  // 2. Dışarıdan değişiklik canlı yüklenir.
+  // 2. Dışarıdan değişiklik canlı yüklenir ve bildirilir.
   const kiraPath = join(dataDir, "kurallar", "kira.md");
   const kira = readFileSync(kiraPath, "utf8");
   writeFileSync(kiraPath, kira.replace("ad: Kira", "ad: Ev kirası"));
-  await page.getByText("Ev kirası ·").waitFor({ timeout: STEP_TIMEOUT });
-  await expectText(page, "reload-info", /dış değişiklik/);
-  ok("dışarıda değişen kira.md otomatik yeniden yüklendi");
+  await page.locator(itemRows).getByText("Ev kirası").first().waitFor({ timeout: STEP_TIMEOUT });
+  await page.locator(externalToast).first().waitFor({ timeout: STEP_TIMEOUT });
+  ok("dışarıda değişen kira.md otomatik yeniden yüklendi, bildirim çıktı");
+  await page.screenshot({ path: join(OUT, "2-dis-degisiklik.png"), fullPage: true });
 
-  // 3. Arayüzden yazma: gerçek tıklama, dosya diskte, kendi yazması "dış değişiklik" sayılmaz.
-  await page.getByTestId("add-amount").fill("123.45");
-  await page.getByTestId("add-note").fill('duman testi, "tırnaklı"');
-  await page.getByTestId("add-submit").click();
-  await expectText(page, "tx-count", "4");
-  const d = new Date();
-  const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const csv = readFileSync(join(dataDir, "islemler", month.slice(0, 4), `${month}.csv`), "utf8");
-  if (!csv.includes(",gider,123.45,") || !csv.includes('"duman testi, ""tırnaklı"""')) {
-    throw new Error(`CSV beklenen satırı içermiyor:\n${csv}`);
-  }
+  // 3. Harcama ekle penceresi: gerçek tıklama, dosya diskte, kendi yazması bildirim üretmez.
+  await until("eski bildirimin kapanması", async () => (await count(page, externalToast)) === 0);
+  await page.getByTestId("add-expense").click();
+  await page.getByTestId("tx-amount").fill("123,45");
+  await page.getByTestId("tx-note").fill('duman testi, "tırnaklı"');
+  await page.getByTestId("tx-submit").click();
+  await until("CSV satırı", async () => {
+    const csv = readFileSync(monthCsv(), "utf8");
+    return csv.includes(",gider,123.45,") && csv.includes('"duman testi, ""tırnaklı"""');
+  });
   await new Promise((r) => setTimeout(r, 1500)); // izleyicinin 300 ms gecikmesi + pay
-  const info = await text(page, "reload-info");
-  if (info.includes("dış değişiklik"))
-    throw new Error(`Kendi yazması dış değişiklik sayıldı: ${info}`);
-  ok("arayüzden eklenen harcama CSV'ye yazıldı; kendi yazması yeniden yükleme tetiklemedi");
-  await page.screenshot({ path: join(OUT, "2-yazildi.png"), fullPage: true });
+  if ((await count(page, externalToast)) > 0)
+    throw new Error("Kendi yazması dış değişiklik sayıldı");
+  ok("Harcama ekle penceresi CSV'ye yazdı (123,45 → 123.45); kendi yazması bildirim üretmedi");
 
-  // 4. Bozuk dosya: satırıyla gösterilir, uygulama çökmez, dosyaya dokunulmaz.
+  // 4. Almanak'ta tek tıkla "ödendi" ve "Geri al".
+  await page.getByTestId("nav-almanac").click();
+  const lines = () => readFileSync(monthCsv(), "utf8").trim().split("\n");
+  const before = new Set(lines());
+  await page.getByTestId("pay-checkbox").first().click();
+  const toastUndo = page.locator("li[data-sonner-toast] button", { hasText: "Geri al" });
+  await toastUndo.waitFor({ timeout: STEP_TIMEOUT });
+  // Ödeme bugünün ayına yazılır (gelecek kalem bugün ödendi sayılır).
+  await until("ödeme satırı", async () => lines().length === before.size + 1);
+  const paidLine = lines().find((l) => !before.has(l)) ?? "";
+  if (!/,gider,\d+\.\d{2},[a-z-]*,[^,]*,[a-z0-9-]+,\d{4}-\d{2}-\d{2},/.test(paidLine))
+    throw new Error(`Ödeme satırı kaleme bağlı değil: ${paidLine}`);
+  await page.screenshot({ path: join(OUT, "3-odendi.png"), fullPage: true });
+  await toastUndo.click();
+  await until("geri alma", async () => lines().join("\n") === [...before].join("\n"));
+  ok("kutucukla ödendi işaretlendi (kaleme bağlı satır), Geri al satırı sildi");
+
+  // 5. Ctrl K → Tekrarlı gider; kalem penceresi ay günü seçici ve canlı önizleme.
+  await page.keyboard.press("Control+k");
+  await page.getByText("Tekrarlı gider (kira, abonelik…)").click();
+  await page.getByTestId("item-name").fill("Duman aboneliği");
+  await page.getByTestId("item-amount").fill("99,90");
+  const days = page.getByTestId("month-days");
+  for (const d of await days.locator('button[aria-pressed="true"]').all()) await d.click();
+  await days.getByRole("button", { name: "15", exact: true }).click();
+  await page
+    .getByTestId("item-preview")
+    .getByText("Her ayın 15'i")
+    .waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "4-kalem-penceresi.png"), fullPage: true });
+  await page.getByTestId("item-submit").click();
+  const itemPath = join(dataDir, "kurallar", "duman-aboneligi.md");
+  await until("kalem dosyası", async () => {
+    const md = readFileSync(itemPath, "utf8");
+    return (
+      md.includes("ad: Duman aboneliği") &&
+      md.includes('tutar: "99.90"') &&
+      /gunler: \[ ?15 ?\]/.test(md)
+    );
+  });
+  await page.getByTestId("nav-items").click();
+  await until("6 kalem", async () => (await count(page, itemRows)) === 6);
+  ok("Ctrl K → yeni kalem: duman-aboneligi.md yazıldı (99.90, ayın 15'i), listede 6 kalem");
+
+  // 6. Bozuk dosya: satırıyla gösterilir, uygulama çökmez, dosyaya dokunulmaz.
   const broken = kira.replace('tutar: "15000.00"', "tutar: 15.000,00");
   writeFileSync(kiraPath, broken);
-  await expectText(page, "issue-count", "1 / 0");
   await page.getByText("kurallar/kira.md, 4. satır").waitFor({ timeout: STEP_TIMEOUT });
-  await expectText(page, "item-count", "4");
-  ok("bozuk kira.md: 'kurallar/kira.md, 4. satır' hatası gösterildi, diğer kalemler çalışıyor");
-  await page.screenshot({ path: join(OUT, "3-bozuk-dosya.png"), fullPage: true });
+  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
+  ok("bozuk kira.md: '4. satır' hatası gösterildi, diğer kalemler çalışıyor");
+  await page.screenshot({ path: join(OUT, "5-bozuk-dosya.png"), fullPage: true });
   if (readFileSync(kiraPath, "utf8") !== broken) throw new Error("Bozuk dosyanın üstüne yazılmış");
 
-  // 5. Düzeltince geri gelir.
+  // 7. Düzeltince geri gelir.
   writeFileSync(kiraPath, kira);
-  await expectText(page, "issue-count", "0 / 0");
-  await expectText(page, "item-count", "5");
+  await until("sorun kalkması", async () => !(await page.getByTestId("issues").isVisible()));
+  await until("6 kalem", async () => (await count(page, itemRows)) === 6);
   ok("düzeltilen dosya geri yüklendi");
 
   await browser.close().catch(() => {});

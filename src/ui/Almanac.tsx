@@ -85,7 +85,7 @@ export function Almanac({
   const neg = forecast.firstNegativeDay;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_360px] gap-10 px-8 pt-7 pb-10 max-[1100px]:grid-cols-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 px-8 pt-7 pb-10 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
       <main>
         <div className="flex items-baseline gap-4">
           <h1

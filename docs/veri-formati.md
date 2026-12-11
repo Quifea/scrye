@@ -49,10 +49,16 @@ dil: tr # tr | en (language)
 nick: Lilith
 para_birimi: TRY # ISO 4217 (currency)
 degisken_butce: "6000.00" # aylık planlanmamış harcama (variable_budget), isteğe bağlı
+kategoriler: [Maaş, Ev, Market, Sağlık] # categories, isteğe bağlı
 ```
 
+`kategoriler` yoksa uygulama hazır bir liste önerir; listede olmayan ama bir kalemde ya da işlemde
+kullanılan kategori de seçeneklerde görünür. Aynı ad (büyük/küçük harf farkı dahil) iki kez
+yazılmışsa ikincisi uyarıyla atlanır. Listeye ilk ekleme ya da çıkarma Hesaplar ekranından yapılınca
+alan dosyaya yazılır.
+
 Sürüm, uygulamanın bildiğinden büyükse klasör **salt okunur** açılır (daha yeni bir Scrye ile
-yazılmış). Küçükse klasör güncellenmeden yazılmaz, önce göç yapılır (onay ekranı Faz 3'te); göç değişen her dosyanın eski hâlini
+yazılmış). Küçükse klasör güncellenmeden yazılmaz, önce göç yapılır (açılışta "Klasörü güncelle" düğmesi); göç değişen her dosyanın eski hâlini
 `.scrye/yedek/surum-<eski>/` altına kopyalar.
 
 ## hesaplar.yaml

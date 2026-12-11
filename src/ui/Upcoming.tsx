@@ -33,7 +33,7 @@ export function Upcoming({
 
   return (
     <aside
-      className="border-l pl-8 max-[1100px]:border-l-0 max-[1100px]:pl-0"
+      className="border-l pl-6 max-[1000px]:border-l-0 max-[1000px]:pl-0 xl:pl-8"
       aria-label="Önümüzdeki günler"
     >
       <h2 className="font-display mt-1 mb-3 text-[26px] font-medium">Önümüzdeki günler</h2>

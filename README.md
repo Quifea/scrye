@@ -20,13 +20,23 @@ npm install          # ilk seferde
 npm run tauri dev    # masaüstü penceresini açar (ilk derleme birkaç dakika sürer)
 ```
 
-İlk açılışta **Klasör seç** ile bir veri klasörü seçin. Denemek için
-`examples/ornek-veri` klasörünün bir kopyasını seçebilirsiniz (aslını değil: uygulama içine yazar).
-Boş bir klasör seçerseniz **Burada başlat** iskeleti kurar. Seçim hatırlanır.
+İlk açılışta **Belgeler/Scrye klasörünü kullan** ya da **Başka klasör seç**, ardından hitap ve
+şu anki toplam bakiye sorulur. Denemek için `examples/ornek-veri` klasörünün bir kopyasını
+seçebilirsiniz (aslını değil: uygulama içine yazar). Seçim hatırlanır.
 
-**Ne denenmeli:** klasördeki bir dosyayı (ör. `kurallar/kira.md`) Notepad ya da Obsidian'da
-değiştirip kaydedin, pencere kendiliğinden güncellenir. Tutarı bozun (`15.000,00`), hata satır
-numarasıyla görünür; düzeltince geri gelir. **Harcama ekle** satırı bugünün CSV'sine yazar.
+Tarayıcıda arayüz önizlemesi: `npm run dev` → `http://localhost:1420` (örnek veri bellekte;
+`?bos` boş klasörle ilk açılış, `?bugun=2026-12-11` sabit gün).
+
+**Ekranlar:** **Almanak** (ay takvimi, her günün kalemleri ve gün sonu bakiyesi, eksi günler
+kırmızı; sağda önümüzdeki günler), **Kalemler** (tekrarlı ya da tek seferlik gelir/gider),
+**İşlemler** (gerçekleşenler), **Hesaplar** (hesaplar, kategoriler, değişken bütçe).
+`Ctrl K` komut menüsünü açar.
+
+**Ne denenmeli:** Almanak'ta yaklaşan bir ödemenin kutucuğunu işaretleyin (bildirimde **Geri al**
+var); adına tıklarsanız tutarı düzeltip işaretlersiniz. **Kalemler → Gider** ile ayın günlerini
+seçip sonraki 5 tarihi canlı görün. Klasördeki bir dosyayı (ör. `kurallar/kira.md`) Notepad ya da
+Obsidian'da değiştirip kaydedin, pencere kendiliğinden güncellenir. Tutarı bozun (`15.000,00`),
+hata satır numarasıyla görünür; düzeltince geri gelir.
 
 **Kapatma:** pencereyi X ile kapatın; uygulama tepsiye gizlenmez, tamamen kapanır.
 Terminalde çalışıyorsa `Ctrl+C` da kapatır.
