@@ -20,7 +20,7 @@
   .horizon { margin: 0 0 18px; }
   .horizon-head { display: flex; justify-content: space-between; align-items: center; color: var(--soluk); font-size: 14px; margin-bottom: 2px; }
   .horizon-head b { color: var(--kemik); font: 500 17px var(--display); }
-  .horizon .warnline { font-size: 15.5px; margin: 2px 0 4px; }
+  .horizon .warnline { font-size: 16px; margin: 2px 0 2px; }
   #strip { cursor: pointer; }
 
   .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--cizgi); border-left: 1px solid var(--cizgi); }
@@ -40,7 +40,8 @@
   .cell.first-neg::before { content: ""; position: absolute; top: 8px; right: 9px; width: 16px; height: 16px; border-radius: 50%;
     background: radial-gradient(circle at 40% 35%, #d8545e, var(--muhur) 60%, #7c1f28); box-shadow: 0 0 0 2px rgba(176,52,63,.25); }
   .cal.slide { animation: slide .45s var(--ease) both; }
-  @keyframes slide { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes slide { from { opacity: 0; transform: translateX(var(--from, 28px)); } }
+  .month-head .nav button:disabled { opacity: .35; cursor: default; }
 
   .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--cizgi); }
   .cards .card h3 { font-size: 19px; }
@@ -67,10 +68,10 @@
 <div class="page">
   <main>
     <div class="month-head">
-      <h1>Aralık 2026</h1>
+      <h1 id="title">Aralık 2026</h1>
       <div class="nav"><button aria-label="Önceki ay" id="prev">‹</button><button aria-label="Sonraki ay" id="next">›</button></div>
     </div>
-    <p class="prophecy">Elinde 17.521,94 ₺ var. 21'inde kart ekstresi çıkınca bakiye incelir, <em>28'inde eksiye düşer</em>; 1 Ocak'taki maaş açığı kapatır ama ay sonuna yetmez.</p>
+    <p class="prophecy" id="prophecy"></p>
     <section class="horizon" aria-label="Ufuk: bakiye grafiği">
       <div class="horizon-head"><span><b>Ufuk</b> · bir güne tıklarsan takvim o aya geçer</span><div class="seg" id="seg"></div></div>
       <p class="warnline" id="warn"></p>
@@ -112,17 +113,38 @@
 <script src="mock-data.js"></script>
 <script src="pano-ortak.js"></script>
 <script>
-const { M: j, balanceChart, warning, rangeSeg, buAyCard, gelecekCard, kategoriCard, ledgerTicks, longDate } = window.PANO;
+const { M: j, AY, tl0, balanceChart, warning, rangeSeg, buAyCard, gelecekCard, kategoriCard, ledgerTicks } = window.PANO;
 const nf = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
 const short = (k) => (k < 0 ? "−" : "") + nf.format(Math.abs(k) / 100) + " ₺";
 const byDate = Object.fromEntries(j.days.map((d) => [d.date, d]));
 const past = { "2026-12-01": [["Maaş", 3000000]], "2026-12-05": [["Kira", -1500000]], "2026-12-06": [["Market", -84235]] };
+const MONTHS = ["2026-12", "2027-01", "2027-02", "2027-03"];
+const pad = (n) => String(n).padStart(2, "0");
 const cal = document.getElementById("cal");
-function drawCal() {
+let cur = 0;
+
+function prophecyFor(ym) {
+  if (ym === "2026-12") return "Elinde 17.521,94 ₺ var. 21'inde kart ekstresi çıkınca bakiye incelir, <em>28'inde eksiye düşer</em>; 1 Ocak'taki maaş açığı kapatır ama ay sonuna yetmez.";
+  const m = j.months.find((x) => x.month === ym);
+  const [, mm] = ym.split("-").map(Number);
+  const firstNeg = j.days.find((d) => d.date.startsWith(ym) && d.closing < 0);
+  const close = m ? `${AY[mm - 1]} sonunda tahmini bakiye <em>${short(m.closing)}</em>.` : "";
+  return (firstNeg ? `Bu ay ${Number(firstNeg.date.slice(8))} ${AY[mm - 1]} günü eksiye düşüyorsun. ` : `Bu ay eksiye düşmüyorsun. `) + close;
+}
+
+function drawCal(dir) {
+  const ym = MONTHS[cur], [y, m] = ym.split("-").map(Number);
+  document.getElementById("title").textContent = `${AY[m - 1]} ${y}`;
+  document.getElementById("prophecy").innerHTML = prophecyFor(ym);
+  cal.setAttribute("aria-label", `${AY[m - 1]} ${y} günlük bakiye`);
   cal.innerHTML = "";
   for (const w of ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]) cal.insertAdjacentHTML("beforeend", `<div class="dow" role="columnheader">${w}</div>`);
-  const cells = [{ out: true, n: 30 }];
-  for (let n = 1; n <= 31; n++) cells.push({ n, date: `2026-12-${String(n).padStart(2, "0")}` });
+  const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // pazartesi = 0 (yalnız önizleme)
+  const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const prevLen = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+  const cells = [];
+  for (let i = first - 1; i >= 0; i--) cells.push({ out: true, n: prevLen - i });
+  for (let n = 1; n <= len; n++) cells.push({ n, date: `${ym}-${pad(n)}` });
   let k = 1; while (cells.length % 7) cells.push({ out: true, n: k++ });
   for (const c of cells) {
     if (c.out) { cal.insertAdjacentHTML("beforeend", `<div class="cell out" aria-hidden="true"><span class="n" style="opacity:.35">${c.n}</span></div>`); continue; }
@@ -133,27 +155,25 @@ function drawCal() {
     if (c.date === j.firstNegativeDay) cls.push("first-neg");
     let evs = d ? d.events : past[c.date] || [];
     if (c.date === j.days[0].date) evs = [["3 gecikmiş spor ödemesi", -135000]];
-    const ev = evs.map(([name, a]) => `<div class="ev ${a > 0 ? "in" : Math.abs(a) >= 500000 ? "big" : ""}">${name} ${a > 0 ? "+" : "−"}${nf.format(Math.abs(a) / 100)}</div>`).join("");
+    const merged = evs.reduce((acc, [n, a]) => { const x = acc.find((e) => e[0] === n); x ? (x[1] += a) : acc.push([n, a]); return acc; }, []);
+    const ev = merged.map(([name, a]) => `<div class="ev ${a > 0 ? "in" : Math.abs(a) >= 500000 ? "big" : ""}">${name} ${a > 0 ? "+" : "−"}${nf.format(Math.abs(a) / 100)}</div>`).join("");
     cal.insertAdjacentHTML("beforeend", `<div class="${cls.join(" ")}" role="gridcell"><span class="n">${c.n}</span>${ev}${d ? `<div class="bal">${short(d.closing)}</div>` : ""}</div>`);
   }
+  document.getElementById("prev").disabled = cur === 0;
+  document.getElementById("next").disabled = cur === MONTHS.length - 1;
+  if (dir) { cal.style.setProperty("--from", dir > 0 ? "28px" : "-28px"); cal.classList.remove("slide"); void cal.offsetWidth; cal.classList.add("slide"); }
+  if (window.strip) strip.setFocus(ym);
 }
-drawCal();
-// Ay değişimi animasyonu: önizlemede yalnız Aralık var, kayma hareketini göstermek için aynı ay yeniden çizilir.
-for (const id of ["prev", "next"]) document.getElementById(id).addEventListener("click", () => {
-  cal.classList.remove("slide"); void cal.offsetWidth; cal.classList.add("slide");
-});
+function go(i) { if (i < 0 || i >= MONTHS.length || i === cur) return; const dir = i > cur ? 1 : -1; cur = i; drawCal(dir); }
+document.getElementById("prev").addEventListener("click", () => go(cur - 1));
+document.getElementById("next").addEventListener("click", () => go(cur + 1));
 
-const toast = document.getElementById("toast");
 const warn = document.getElementById("warn");
-const strip = balanceChart(document.getElementById("strip"), {
-  id: "p2", height: 120, axis: false, range: 90,
-  onClick: (date) => {
-    const [, m] = date.split("-").map(Number);
-    toast.textContent = `Takvim ${["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"][m - 1]} ayına geçer (önizlemede yalnız Aralık var)`;
-    toast.style.opacity = 1; clearTimeout(toast.t); toast.t = setTimeout(() => (toast.style.opacity = 0), 2200);
-    cal.classList.remove("slide"); void cal.offsetWidth; cal.classList.add("slide");
-  },
+window.strip = balanceChart(document.getElementById("strip"), {
+  id: "p2", height: 130, axis: false, range: 90, focusMonth: MONTHS[0],
+  onClick: (date) => go(MONTHS.indexOf(date.slice(0, 7))),
 });
+drawCal(0);
 warn.innerHTML = warning(90);
 rangeSeg(document.getElementById("seg"), strip, (n) => (warn.innerHTML = warning(n)));
 buAyCard(document.getElementById("buay"));
