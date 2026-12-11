@@ -15,6 +15,8 @@ export interface ScryeConfig {
   currency: string;
   /** Aylık değişken harcama bütçesi. */
   variableBudget?: Kurus;
+  /** Kullanıcının kategori listesi; yoksa uygulama hazır listeyi önerir. */
+  categories?: string[];
 }
 
 export type AccountType = "cash" | "bank" | "card";

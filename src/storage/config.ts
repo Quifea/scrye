@@ -66,6 +66,22 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
   }
   const budget = readMoney(f, "variableBudget", { positive: true });
   if (budget !== undefined) config.variableBudget = budget;
+  const cats = f.list("categories");
+  if (cats !== undefined) {
+    const seen = new Set<string>();
+    config.categories = [];
+    for (const c of cats) {
+      const name = c.text.trim();
+      if (!name) continue;
+      const key = name.toLocaleLowerCase("tr");
+      if (seen.has(key)) {
+        issues.warning(`"${f.key("categories")}" içinde "${name}" iki kez var`, c.line);
+        continue;
+      }
+      seen.add(key);
+      config.categories.push(name);
+    }
+  }
 
   return { config, issues, tooNew };
 }
@@ -93,5 +109,6 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
       ? { text: formatMoneyText(config.variableBudget), quoted: true }
       : undefined,
   );
+  writeField(map, F.categories, lang, config.categories ? { list: config.categories } : undefined);
   return stringifyYaml(yaml.doc);
 }

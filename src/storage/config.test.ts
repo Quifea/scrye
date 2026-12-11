@@ -23,6 +23,20 @@ describe("config", () => {
     expect(decodeConfig(en).config).toEqual({ ...config, lang: "en" });
   });
 
+  it("kategori listesini okur, tekrarı uyarıyla atar, iki dilde yazar", () => {
+    const { config, issues } = decodeConfig(
+      "surum: 1\nkategoriler: [Ev, Market, market, Sağlık]\n",
+    );
+    expect(config.categories).toEqual(["Ev", "Market", "Sağlık"]);
+    expect(issues.items).toMatchObject([{ severity: "warning", line: 2 }]);
+    const tr = encodeConfig(config);
+    expect(tr).toMatch(/kategoriler: \[ ?Ev, Market, Sağlık ?\]/);
+    expect(decodeConfig(encodeConfig({ ...config, lang: "en" })).config.categories).toEqual(
+      config.categories,
+    );
+    expect(encodeConfig({ ...config, categories: undefined }, tr)).not.toContain("kategoriler");
+  });
+
   it("eksik sürüm uyarıdır, yeni sürüm salt okunur, hatalı değerler satırıyla", () => {
     const missing = decodeConfig("dil: en\n");
     expect(missing.config.lang).toBe("en");

@@ -28,6 +28,7 @@ export const CONFIG_FIELDS = {
   nick: { tr: "nick", en: "nick" },
   currency: { tr: "para_birimi", en: "currency" },
   variableBudget: { tr: "degisken_butce", en: "variable_budget" },
+  categories: { tr: "kategoriler", en: "categories" },
 } as const satisfies FieldSet<string>;
 
 export const ACCOUNTS_ROOT = { accounts: { tr: "hesaplar", en: "accounts" } } as const;

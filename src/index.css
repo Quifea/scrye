@@ -99,3 +99,32 @@
     font-variant-numeric: lining-nums tabular-nums;
   }
 }
+
+@layer components {
+  /* Ayın dışındaki günler: ince çizgili doku. */
+  .cell-out {
+    background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(61 52 42 / 0.35) 6px 7px);
+  }
+  /* Eksi gün: mühür kırmızısı leke. */
+  .cell-neg {
+    background: radial-gradient(circle at 85% 80%, rgb(176 52 63 / 0.32), rgb(176 52 63 / 0.1) 55%);
+  }
+  /* İlk eksi günün mührü. */
+  .seal {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #d8545e, var(--muhur) 60%, #7c1f28);
+    box-shadow: 0 0 0 2px rgb(176 52 63 / 0.25);
+  }
+  /* Defter satırı: ad ile tutar arasında noktalı çizgi. */
+  .leader {
+    flex: 1;
+    min-width: 12px;
+    border-bottom: 1px dotted var(--cizgi);
+    transform: translateY(-4px);
+  }
+}

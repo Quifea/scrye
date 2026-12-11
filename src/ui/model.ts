@@ -1,0 +1,341 @@
+/**
+ * Arayüzün saf yardımcıları: bakiye, tahmin girdisi, takvim ızgarası, kimlik üretimi,
+ * Türkçe tarih ve tutar metinleri. React bilmez; testleri model.test.ts.
+ */
+import {
+  addDays,
+  daysInMonth,
+  forecast,
+  formatMoney,
+  nextOccurrences,
+  parseMoney,
+  parseIsoDate,
+  sumMoney,
+  weekday,
+  type Forecast,
+  type IsoDate,
+  type Kurus,
+  type MonthDay,
+  type Occurrence,
+  type RecurrenceRule,
+  type SettledRef,
+  type Weekday,
+} from "@/core";
+import { ID_PATTERN, type ScryeData } from "@/storage";
+
+export const MONTHS = [
+  "Ocak",
+  "Şubat",
+  "Mart",
+  "Nisan",
+  "Mayıs",
+  "Haziran",
+  "Temmuz",
+  "Ağustos",
+  "Eylül",
+  "Ekim",
+  "Kasım",
+  "Aralık",
+] as const;
+
+/** 1 = pazartesi. */
+export const WEEKDAYS: Record<Weekday, { short: string; long: string }> = {
+  1: { short: "Pzt", long: "pazartesi" },
+  2: { short: "Sal", long: "salı" },
+  3: { short: "Çar", long: "çarşamba" },
+  4: { short: "Per", long: "perşembe" },
+  5: { short: "Cum", long: "cuma" },
+  6: { short: "Cmt", long: "cumartesi" },
+  7: { short: "Paz", long: "pazar" },
+};
+
+export const DEFAULT_CATEGORIES = [
+  "Maaş",
+  "Ev",
+  "Fatura",
+  "Market",
+  "Ulaşım",
+  "Sağlık",
+  "Kart",
+  "Abonelik",
+  "Eğitim",
+  "Eğlence",
+  "Elektronik",
+  "Diğer",
+] as const;
+
+// ---------- metin ----------
+
+/** "14 Aralık" */
+export function dayMonth(date: IsoDate): string {
+  const { month, day } = parseIsoDate(date);
+  return `${day} ${MONTHS[month - 1]}`;
+}
+
+/** "14 Aralık 2026, pazartesi" */
+export function fullDate(date: IsoDate): string {
+  return `${dayMonth(date)} ${date.slice(0, 4)}, ${WEEKDAYS[weekday(date)].long}`;
+}
+
+/** "14 Aralık, pazartesi" */
+export function dayMonthWeekday(date: IsoDate): string {
+  return `${dayMonth(date)}, ${WEEKDAYS[weekday(date)].long}`;
+}
+
+/** "Aralık 2026" */
+export function monthTitle(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  return `${MONTHS[(m ?? 1) - 1]} ${y}`;
+}
+
+/** Kuruşu "1.392,35" biçimine çevirir; float kullanılmaz. */
+function groupKurus(abs: Kurus, decimals: boolean): string {
+  const lira = Math.trunc(abs / 100);
+  const grouped = String(lira).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return decimals ? `${grouped},${String(abs % 100).padStart(2, "0")}` : grouped;
+}
+
+/**
+ * Tam tutar, almanak biçiminde "1.392,35 ₺"; eksi işareti gerçek eksi (−).
+ * `signed` ise artıya + konur. TRY dışındaki para birimi Intl ile yazılır.
+ */
+export function money(kurus: Kurus, opts: { signed?: boolean; currency?: string } = {}): string {
+  const currency = opts.currency ?? "TRY";
+  const abs = Math.abs(kurus);
+  const text = currency === "TRY" ? `${groupKurus(abs, true)} ₺` : formatMoney(abs, currency);
+  if (kurus < 0) return `−${text}`;
+  return opts.signed && kurus > 0 ? `+${text}` : text;
+}
+
+/** Takvim hücresi için kuruşsuz kısa tutar: "17.522 ₺", "−85 ₺". */
+export function moneyShort(kurus: Kurus): string {
+  const text = `${groupKurus(Math.abs(kurus), false)} ₺`;
+  return kurus < 0 ? `−${text}` : text;
+}
+
+/** "12.500,50" ya da "12500.50" → "12500.50" (parseMoney biçimi). */
+export function normalizeAmount(text: string): string {
+  const t = text.replace(/[\s₺]/g, "");
+  if (t.includes(",")) return t.replace(/\./g, "").replace(",", ".");
+  // Yalnız nokta varsa: tek nokta ve sonrasında 1-2 hane ise ondalık, değilse binlik ayırıcı.
+  return /^\d+\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, "");
+}
+
+/** Kullanıcının yazdığı tutar → pozitif kuruş; geçersiz ya da sıfırsa null. */
+export function parseAmount(text: string): Kurus | null {
+  try {
+    const k = parseMoney(normalizeAmount(text));
+    return k > 0 ? k : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Kuruşu giriş kutusu için yazar: 125050 → "1250,50", 100000 → "1000". */
+export function amountInput(kurus: Kurus): string {
+  const abs = Math.abs(kurus);
+  const frac = abs % 100;
+  return frac ? `${Math.trunc(abs / 100)},${String(frac).padStart(2, "0")}` : String(abs / 100);
+}
+
+function joinTr(words: string[]): string {
+  if (words.length <= 1) return words.join("");
+  return `${words.slice(0, -1).join(", ")} ve ${words.at(-1)}`;
+}
+
+const UNIT_SUFFIX = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"] as const;
+const TENS_SUFFIX: Record<number, string> = { 10: "u", 20: "si", 30: "u" };
+
+/** Ayın günü için iyelik eki: 1'i, 2'si, 3'ü, 6'sı, 9'u, 10'u, 20'si, 30'u. */
+export function daySuffix(n: number): string {
+  return `${n}'${n % 10 === 0 ? (TENS_SUFFIX[n] ?? "ı") : UNIT_SUFFIX[n % 10]}`;
+}
+
+function monthDayText(d: MonthDay): string {
+  return d === "last" ? "son günü" : daySuffix(d);
+}
+
+/** Kuralın tek cümlelik Türkçe özeti: "Her ayın 1'i", "Her pazartesi ve perşembe". */
+export function describeRule(rule: RecurrenceRule): string {
+  const every = rule.interval && rule.interval > 1 ? rule.interval : 1;
+  const start = parseIsoDate(rule.start);
+  let text: string;
+  switch (rule.freq) {
+    case "once":
+      return `Tek sefer, ${dayMonth(rule.start)} ${start.year}`;
+    case "weekly": {
+      const days = (rule.weekdays ?? [weekday(rule.start)]).map((d) => WEEKDAYS[d].long);
+      text = every > 1 ? `${every} haftada bir ${joinTr(days)}` : `Her ${joinTr(days)}`;
+      break;
+    }
+    case "monthly": {
+      const days = (rule.monthDays ?? [start.day]).map(monthDayText);
+      text = every > 1 ? `${every} ayda bir, ayın ${joinTr(days)}` : `Her ayın ${joinTr(days)}`;
+      break;
+    }
+    case "yearly":
+      text = `Her yıl ${dayMonth(rule.start)}`;
+      break;
+  }
+  if (rule.count) text += `, ${rule.count} kez`;
+  else if (rule.end)
+    text += `, ${dayMonth(rule.end)} ${parseIsoDate(rule.end).year} tarihine kadar`;
+  return text;
+}
+
+// ---------- hesap ----------
+
+/** Bugünkü toplam bakiye: hesapların açılış bakiyesi + bugüne kadarki işlemler. */
+export function currentBalance(data: ScryeData, today: IsoDate): Kurus {
+  return sumMoney([
+    ...data.accounts.map((a) => a.openingBalance ?? 0),
+    ...data.transactions
+      .filter((t) => t.date <= today)
+      .map((t) => (t.kind === "income" ? t.amount : -t.amount)),
+  ]);
+}
+
+export function settledRefs(data: ScryeData): SettledRef[] {
+  return data.transactions.flatMap((t) =>
+    t.itemId && t.planned ? [{ itemId: t.itemId, nominal: t.planned }] : [],
+  );
+}
+
+/** Bu ay yapılmış, bir kaleme bağlı olmayan giderler (değişken bütçeden düşer). */
+export function variableSpent(data: ScryeData, today: IsoDate): Kurus {
+  const month = today.slice(0, 7);
+  return sumMoney(
+    data.transactions
+      .filter(
+        (t) => t.kind === "expense" && !t.itemId && t.date.startsWith(month) && t.date <= today,
+      )
+      .map((t) => t.amount),
+  );
+}
+
+export function buildForecast(data: ScryeData, today: IsoDate, horizonDays = 120): Forecast {
+  const budget = data.config.variableBudget;
+  return forecast({
+    today,
+    openingBalance: currentBalance(data, today),
+    items: data.items,
+    horizonDays,
+    settled: settledRefs(data),
+    lookbackFrom: `${today.slice(0, 7)}-01`,
+    variableBudget: budget
+      ? { monthly: budget, spentThisMonth: variableSpent(data, today) }
+      : undefined,
+  });
+}
+
+/** Kategori listesi: kullanıcınınki ya da hazır liste, artı veride kullanılıp listede olmayanlar. */
+export function categoriesOf(data: ScryeData): string[] {
+  const base: string[] = data.config.categories ?? [...DEFAULT_CATEGORIES];
+  const seen = new Set(base.map((c) => c.toLocaleLowerCase("tr")));
+  const extra: string[] = [];
+  for (const c of [
+    ...data.items.map((i) => i.category),
+    ...data.transactions.map((t) => t.category),
+  ]) {
+    if (!c) continue;
+    const key = c.toLocaleLowerCase("tr");
+    if (!seen.has(key)) {
+      seen.add(key);
+      extra.push(c);
+    }
+  }
+  return [...base, ...extra];
+}
+
+// ---------- takvim ----------
+
+export interface CalendarCell {
+  date: IsoDate;
+  inMonth: boolean;
+}
+
+/** Ayın pazartesiden başlayan tam haftaları. `ym`: "2026-12". */
+export function monthCells(ym: string): CalendarCell[] {
+  const first = `${ym}-01`;
+  const { year, month } = parseIsoDate(first);
+  const last = `${ym}-${String(daysInMonth(year, month)).padStart(2, "0")}`;
+  const start = addDays(first, -(weekday(first) - 1));
+  const end = addDays(last, 7 - weekday(last));
+  const cells: CalendarCell[] = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    cells.push({ date: d, inMonth: d.startsWith(ym) });
+  }
+  return cells;
+}
+
+export function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  const index = y * 12 + (m - 1) + delta;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Kural önizlemesi: geçerliyse sonraki n tarih, değilse boş. */
+export function previewDates(rule: RecurrenceRule, from: IsoDate, n = 5): Occurrence[] {
+  try {
+    return nextOccurrences(rule, from, n);
+  } catch {
+    return [];
+  }
+}
+
+// ---------- kimlik ----------
+
+const TR_ASCII: Record<string, string> = {
+  ç: "c",
+  ğ: "g",
+  ı: "i",
+  i: "i",
+  ö: "o",
+  ş: "s",
+  ü: "u",
+  â: "a",
+  î: "i",
+  û: "u",
+};
+
+/** Ada göre ASCII dosya adı: "Kira (ev)" → "kira-ev". */
+export function slugify(name: string): string {
+  const ascii = name
+    .toLocaleLowerCase("tr")
+    .replace(/['’]/g, "")
+    .replace(/[çğıöşüâîû]/g, (c) => TR_ASCII[c] ?? c)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ");
+  const slug = ascii
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+  return slug || "kalem";
+}
+
+/** `base` alınmışsa sonuna -2, -3 … ekler. */
+export function uniqueId(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  for (let n = 2; ; n++) {
+    const id = `${base}-${n}`;
+    if (!taken.has(id)) return id;
+  }
+}
+
+/** İşlem kimliği: t-YYYYMMDD-xxxx (rastgele 4 harf/rakam). */
+export function newTransactionId(
+  date: IsoDate,
+  taken: ReadonlySet<string>,
+  random = Math.random,
+): string {
+  const day = date.replaceAll("-", "");
+  for (;;) {
+    const tail = Math.floor(random() * 36 ** 4)
+      .toString(36)
+      .padStart(4, "0");
+    const id = `t-${day}-${tail}`;
+    if (!taken.has(id) && ID_PATTERN.test(id)) return id;
+  }
+}
