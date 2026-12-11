@@ -19,13 +19,24 @@
     "smoke": "node e2e/smoke.ts"
   },
   "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@fontsource/alegreya": "5.3.0",
+    "@fontsource/alegreya-sans": "5.3.0",
+    "@number-flow/react": "0.6.2",
     "@tauri-apps/api": "^2",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "cmdk": "1.1.1",
+    "lucide-react": "1.87.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "sonner": "2.0.8",
+    "tailwind-merge": "3.7.3",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "^2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.1.8",
@@ -37,6 +48,8 @@
     "globals": "^17.15.0",
     "playwright-core": "1.66.0",
     "prettier": "^3.10.2",
+    "tailwindcss": "4.3.5",
+    "tw-animate-css": "1.4.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
     "vite": "^8.0.16",

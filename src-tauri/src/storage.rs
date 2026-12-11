@@ -407,6 +407,38 @@ pub async fn data_dir_pick(
     Ok(Some(state.info()))
 }
 
+/// Önerilen klasör: Belgeler/Scrye. Yalnız yolu verir, oluşturmaz.
+fn default_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .document_dir()
+        .map(|d| d.join("Scrye"))
+        .map_err(|e| format!("Belgeler klasörü bulunamadı: {e}"))
+}
+
+#[tauri::command]
+pub fn data_dir_default(app: AppHandle) -> Result<String, String> {
+    Ok(default_dir(&app)?.to_string_lossy().into_owned())
+}
+
+/// Belgeler/Scrye klasörünü oluşturur (varsa dokunmaz) ve veri klasörü yapar.
+#[tauri::command]
+pub async fn data_dir_use_default(
+    app: AppHandle,
+    state: State<'_, DataDir>,
+) -> Result<DataDirInfo, String> {
+    let dir = default_dir(&app)?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Klasör oluşturulamadı: {e}"))?;
+    state.set_root(&app, dir, false)?;
+    let root = state.root()?;
+    save_settings(
+        &app,
+        &Settings {
+            data_dir: Some(root),
+        },
+    )?;
+    Ok(state.info())
+}
+
 #[tauri::command]
 pub async fn storage_list(state: State<'_, DataDir>) -> Result<Vec<String>, String> {
     list_files(&state.root()?)

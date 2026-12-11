@@ -1,0 +1,101 @@
+/*
+ * Scrye teması: "Almanak" (Faz 3, Lilith'in seçtiği B yönü).
+ * Mürekkep kahvesi zemin, kemik rengi metin, pirinç vurgu, mühür kırmızısı eksi.
+ * Fontlar pakete gömülü (Fontsource); dış istek yok.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource/alegreya/500.css";
+@import "@fontsource/alegreya/700.css";
+@import "@fontsource/alegreya/500-italic.css";
+@import "@fontsource/alegreya-sans/400.css";
+@import "@fontsource/alegreya-sans/500.css";
+@import "@fontsource/alegreya-sans/700.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* Almanak paleti */
+  --murekkep: #1b1713;
+  --sayfa: #241f19;
+  --cizgi: #3d342a;
+  --kemik: #ebe1d0;
+  --soluk: #a39480;
+  --pirinc: #c9a24a;
+  --muhur: #b0343f;
+  --muhur-acik: #e3727b;
+  --yosun: #8fa86c;
+
+  /* shadcn anlamsal adları */
+  --background: var(--murekkep);
+  --foreground: var(--kemik);
+  --card: var(--sayfa);
+  --card-foreground: var(--kemik);
+  --popover: #2a241d;
+  --popover-foreground: var(--kemik);
+  --primary: var(--pirinc);
+  --primary-foreground: var(--murekkep);
+  --secondary: var(--sayfa);
+  --secondary-foreground: var(--kemik);
+  --muted: var(--sayfa);
+  --muted-foreground: var(--soluk);
+  --accent: #332b22;
+  --accent-foreground: var(--kemik);
+  --destructive: var(--muhur);
+  --border: var(--cizgi);
+  --input: var(--cizgi);
+  --ring: var(--pirinc);
+  --radius: 0.4rem;
+}
+
+@theme inline {
+  --font-display: "Alegreya", Georgia, serif;
+  --font-sans: "Alegreya Sans", system-ui, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-pirinc: var(--pirinc);
+  --color-muhur: var(--muhur);
+  --color-muhur-acik: var(--muhur-acik);
+  --color-yosun: var(--yosun);
+  --color-soluk: var(--soluk);
+  --color-sayfa: var(--sayfa);
+  --color-cizgi: var(--cizgi);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 16px;
+    line-height: 1.5;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+}

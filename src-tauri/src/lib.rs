@@ -12,6 +12,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             storage::data_dir_get,
             storage::data_dir_pick,
+            storage::data_dir_default,
+            storage::data_dir_use_default,
             storage::storage_list,
             storage::storage_read,
             storage::storage_write,

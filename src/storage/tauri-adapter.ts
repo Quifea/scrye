@@ -18,6 +18,10 @@ export const dataDir = {
   get: () => invoke<DataDirInfo>("data_dir_get"),
   /** Klasör seçme penceresi açar; iptal edilirse null. */
   pick: () => invoke<DataDirInfo | null>("data_dir_pick"),
+  /** Önerilen klasörün yolu (Belgeler/Scrye); oluşturmaz. */
+  defaultPath: () => invoke<string>("data_dir_default"),
+  /** Belgeler/Scrye klasörünü oluşturup veri klasörü yapar. */
+  useDefault: () => invoke<DataDirInfo>("data_dir_use_default"),
 };
 
 export class TauriAdapter implements StorageAdapter {
