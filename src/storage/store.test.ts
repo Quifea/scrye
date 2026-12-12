@@ -100,8 +100,8 @@ describe("ScryeStore · yazma", () => {
     await store.load();
     await store.saveAccounts(store.current.accounts.slice(0, 1));
     expect(store.current.accounts).toHaveLength(1);
-    await store.saveConfig({ ...store.current.config, nick: "Burak" });
-    expect(adapter.snapshot()["scrye.yaml"]).toContain("nick: Burak");
+    await store.saveConfig({ ...store.current.config, nick: "Deneme" });
+    expect(adapter.snapshot()["scrye.yaml"]).toContain("nick: Deneme");
     expect(adapter.snapshot()["scrye.yaml"]).toContain("# market, yemek");
     await expect(store.saveConfig({ ...store.current.config, lang: "en" })).rejects.toThrow(/dili/);
   });
