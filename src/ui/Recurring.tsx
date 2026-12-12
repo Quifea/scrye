@@ -52,7 +52,7 @@ const SECTIONS: {
   {
     group: "subscription",
     title: "Abonelikler",
-    empty: "Müzik, film, oyun, bulut, spor salonu… Nereye ne ödediğini burada gör.",
+    empty: "Müzik, film, oyun, bulut depolama… Nereye ne ödediğini burada gör.",
     add: () => ["expense", "subscription"],
   },
   {
@@ -92,7 +92,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
             <Plus /> Taksit
           </Button>
           <Button onClick={() => onNew("expense")} data-testid="new-item">
-            <Plus /> Gider
+            <Plus /> Sabit gider
           </Button>
         </div>
       </div>

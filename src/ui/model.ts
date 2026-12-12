@@ -99,7 +99,8 @@ export function monthTitle(ym: string): string {
 
 /** Kuruşu "1.392,35" biçimine çevirir; float kullanılmaz. */
 function groupKurus(abs: Kurus, decimals: boolean): string {
-  const lira = Math.trunc(abs / 100);
+  // Kuruşsuz yazımda en yakın liraya yuvarlanır (19,99 → 20).
+  const lira = decimals ? Math.trunc(abs / 100) : Math.round(abs / 100);
   const grouped = String(lira).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return decimals ? `${grouped},${String(abs % 100).padStart(2, "0")}` : grouped;
 }
@@ -136,7 +137,8 @@ export function money(kurus: Kurus, opts: { signed?: boolean; currency?: string 
 export function moneyShort(kurus: Kurus): string {
   if (amountsAreHidden) return HIDDEN_AMOUNT;
   const text = `${groupKurus(Math.abs(kurus), false)} ₺`;
-  return kurus < 0 ? `−${text}` : text;
+  // Yuvarlanınca 0 olan küçük eksiye "−0 ₺" yazılmaz.
+  return kurus <= -50 ? `−${text}` : text;
 }
 
 /** "12.500,50" ya da "12500.50" → "12500.50" (parseMoney biçimi). */

@@ -159,7 +159,10 @@ function recurringRow(
   };
   const account = accountName(data, item.accountId);
   if (account !== undefined) base.accountName = account;
-  const isPaid = (o: Occurrence) => settled.has(`${item.id}|${o.nominal}`);
+  // Karta bağlı kalem kendiliğinden çekilir (Faz 5 kararı): günü gelen tekrar ödenmiş sayılır.
+  const onCard = item.accountId !== undefined && cardIds(data).has(item.accountId);
+  const isPaid = (o: Occurrence) =>
+    settled.has(`${item.id}|${o.nominal}`) || (onCard && o.date <= today);
 
   try {
     const yearEnd = addDays(addMonths(today, 12), -1);
@@ -167,7 +170,8 @@ function recurringRow(
 
     // Ödenmemiş ilk tekrar: ödenmişler kadar fazlasını iste.
     const paidCount = data.transactions.filter((t) => t.itemId === item.id && t.planned).length;
-    const upcoming = nextOccurrences(item.rule, today, paidCount + 1);
+    // Kart kalemi bugünkü tekrarı kendiliğinden ödenmiş sayar: bir fazlasını iste.
+    const upcoming = nextOccurrences(item.rule, today, paidCount + (onCard ? 2 : 1));
     const next = upcoming.find((o) => !isPaid(o));
     const hasAny = upcoming.length > 0;
 
@@ -181,7 +185,8 @@ function recurringRow(
 
     if (item.rule.count !== undefined || item.rule.end !== undefined) {
       const all = expand(item.rule, FAR_PAST, FAR_FUTURE);
-      const left = all.filter((o) => o.date >= today && !isPaid(o));
+      // Gecikmiş ama ödenmemiş tekrarlar da kalan sayılır; ödendi kabul edilmez.
+      const left = all.filter((o) => !isPaid(o));
       const last = left.at(-1)?.date ?? all.at(-1)?.date;
       if (last !== undefined) {
         row.remaining = {
@@ -230,7 +235,7 @@ export function groupTotals(rows: readonly RecurringRow[]): Record<Group, GroupT
   for (const row of rows) {
     if (row.status === "ended") continue;
     const t = totals[row.group];
-    t.count++;
+    if (row.status === "active") t.count++;
     t.monthly = sumMoney([t.monthly, row.monthly]);
     t.yearly = sumMoney([t.yearly, row.yearly]);
   }
@@ -418,9 +423,12 @@ export function monthLedger(data: ScryeData, ym: string, today: IsoDate): MonthL
     if (occurrences.length === 0) continue;
     const row = (isIncome ? income : expense).row(item.category);
     if (!row.items.includes(item.name)) row.items.push(item.name);
+    const onCard = item.accountId !== undefined && cards.has(item.accountId);
     for (const o of occurrences) {
       if (settled.has(`${item.id}|${o.nominal}`)) continue;
-      row.pending += amountOf(item, o);
+      // Kart kalemi günü gelince kendiliğinden çekilmiş sayılır.
+      if (onCard && o.date <= today) row.actual += amountOf(item, o);
+      else row.pending += amountOf(item, o);
     }
   }
 
@@ -465,7 +473,8 @@ export interface YearGrid {
 }
 
 /**
- * Yılın 12 aylık tablosu: geçmiş ay gerçekleşen, bu ay ve sonrası beklenen (monthLedger).
+ * Yılın 12 aylık tablosu: her ay monthLedger'ın beklenen değeri (gerçekleşen + bekleyen;
+ * geçmiş ayda bekleyen ödenmemiş demektir), böylece aya tıklayınca açılan tabloyla aynıdır.
  * Hepsi sıfır olan satır (ör. yalnız bütçesi olan kategori) yer almaz.
  */
 export function yearGrid(data: ScryeData, year: number, today: IsoDate): YearGrid {
@@ -479,9 +488,10 @@ export function yearGrid(data: ScryeData, year: number, today: IsoDate): YearGri
   );
   const income = new Map<string, GridRow>();
   const expense = new Map<string, GridRow>();
-  const add = (target: Map<string, GridRow>, rows: LedgerRow[], i: number, past: boolean) => {
+  const add = (target: Map<string, GridRow>, rows: LedgerRow[], i: number) => {
     for (const r of rows) {
-      const value = past ? r.actual : r.expected;
+      // Ay tablosuyla aynı: her ay beklenen (geçmiş ayda bekleyen = ödenmemiş).
+      const value = r.expected;
       const key = categoryKey(r.category);
       let row = target.get(key);
       if (!row) {
@@ -493,9 +503,8 @@ export function yearGrid(data: ScryeData, year: number, today: IsoDate): YearGri
   };
   months.forEach((m, i) => {
     const ledger = monthLedger(data, m, today);
-    const past = kind[i] === "past";
-    add(income, ledger.income, i, past);
-    add(expense, ledger.expense, i, past);
+    add(income, ledger.income, i);
+    add(expense, ledger.expense, i);
   });
 
   const finish = (target: Map<string, GridRow>): GridRow[] =>
@@ -533,29 +542,73 @@ export interface DailySpending {
   allowance?: Kurus;
   /** Ay sonuna kalan gün, bugün dahil. */
   daysLeft: number;
+  installmentsThisMonth: number;
 }
 
-/** Kaleme bağlı olmayan giderler (serbest harcama); taksitli alım tam tutarıyla alım gününde. */
+/**
+ * Kaleme bağlı olmayan giderler (serbest harcama). Taksitli alım toplamlara girmez (değişken
+ * bütçeden düşmez, Düzenli → Taksitler'de izlenir); bugünün listesinde yine görünür ki geri
+ * alınabilsin. `installmentsThisMonth`: bu ay yapılan taksitli alım sayısı.
+ */
 export function dailySpending(data: ScryeData, today: IsoDate): DailySpending {
   const free = data.transactions.filter((t) => t.kind === "expense" && !t.itemId);
+  // variableSpent ile aynı süzgeç: taksit alanı olan alım değişken harcama değildir.
+  const plain = free.filter((t) => !t.installments);
   const monday = addDays(today, -(weekday(today) - 1));
   const monthStart = `${today.slice(0, 7)}-01`;
   const between = (from: IsoDate) =>
-    sumMoney(free.filter((t) => t.date >= from && t.date <= today).map((t) => t.amount));
+    sumMoney(plain.filter((t) => t.date >= from && t.date <= today).map((t) => t.amount));
   const todayList = free.filter((t) => t.date === today);
-  const month = between(monthStart);
   const daysLeft = diffDays(today, endOfMonth(today)) + 1;
   const result: DailySpending = {
-    today: sumMoney(todayList.map((t) => t.amount)),
+    today: between(today),
     week: between(monday),
-    month,
+    month: between(monthStart),
     todayList,
     daysLeft,
+    installmentsThisMonth: free.filter(
+      (t) => t.installments && t.installments > 1 && t.date >= monthStart && t.date <= today,
+    ).length,
   };
   const budget = data.config.variableBudget;
   if (budget !== undefined) {
-    // Taksitli alım değişken bütçeden düşmez (Faz 5 kararı); tahminle aynı kural.
+    // Tahminle aynı kural (variableSpent).
     result.allowance = Math.floor(Math.max(0, budget - variableSpent(data, today)) / daysLeft);
   }
   return result;
+}
+
+/** Ay tablosunda açılan satırın kayıtları: işlemler ve bu aya düşen taksit payları. */
+export interface MonthEntry {
+  date: IsoDate;
+  tx: Transaction;
+  amount: Kurus;
+  /** Taksit payıysa "2/6". */
+  part?: string;
+}
+
+export function monthEntries(
+  data: ScryeData,
+  ym: string,
+  kind: "income" | "expense",
+  category: string,
+): MonthEntry[] {
+  const cards = cardIds(data);
+  const itemCategory = new Map(data.items.map((i) => [i.id, i.category]));
+  const key = categoryKey(categoryName(category));
+  const out: MonthEntry[] = [];
+  for (const t of data.transactions) {
+    if (t.kind !== kind) continue;
+    if (kind === "income" && t.accountId && cards.has(t.accountId)) continue;
+    const name = t.category ?? (t.itemId ? itemCategory.get(t.itemId) : undefined);
+    if (categoryKey(categoryName(name)) !== key) continue;
+    const n = kind === "expense" && t.installments && t.installments > 1 ? t.installments : 1;
+    const shares = n > 1 ? splitInstallments(t.amount, n) : [t.amount];
+    shares.forEach((amount, i) => {
+      const date = i === 0 ? t.date : addMonths(t.date, i);
+      if (!date.startsWith(ym)) return;
+      out.push(n > 1 ? { date, tx: t, amount, part: `${i + 1}/${n}` } : { date, tx: t, amount });
+    });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date));
 }

@@ -2,7 +2,7 @@
  * Defter: günlük harcamayı pencere açmadan yazma, bugün/hafta/ay toplamı, aylık kategori
  * tablosu (gerçekleşen, bekleyen, bütçe) ve 12 aylık yıl tablosu. Hesaplar `ledger.ts`'de.
  */
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import type { IsoDate, Kurus } from "@/core";
@@ -21,7 +21,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   dailySpending,
+  monthEntries,
   monthLedger,
+  type MonthEntry,
   yearGrid,
   type LedgerRow,
   type MonthLedger,
@@ -29,6 +31,7 @@ import {
 } from "./ledger";
 import {
   amountInput,
+  amountsHidden,
   categoriesOf,
   dayMonth,
   money,
@@ -108,6 +111,7 @@ export function LedgerView({ data, today, store, run, onEditTx }: Props) {
           data={data}
           ledger={monthLedger(data, month, today)}
           month={month}
+          today={today}
           store={store}
           run={run}
           onEditTx={onEditTx}
@@ -138,8 +142,15 @@ function frequentCategories(data: ScryeData, today: IsoDate): string[] {
   // Hiç geçmiş yoksa günlük harcamaya en yakın olanlar önce.
   const daily = ["Market", "Yeme-içme", "Ulaşım", "Eğlence", "Giyim"];
   const rank = (c: string) => (daily.includes(c) ? daily.indexOf(c) : daily.length);
+  // Planlı kalemlere ait türler (kart, fatura, abonelik) günlük girişte sona.
+  const late = ["Kart", "Fatura", "Abonelik"];
   const all = categoriesOf(data).filter((c) => c !== "Maaş");
-  return [...all].sort((a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0) || rank(a) - rank(b));
+  return [...all].sort(
+    (a, b) =>
+      Number(late.includes(a)) - Number(late.includes(b)) ||
+      (count.get(b) ?? 0) - (count.get(a) ?? 0) ||
+      rank(a) - rank(b),
+  );
 }
 
 function defaultAccount(data: ScryeData): string {
@@ -160,21 +171,28 @@ function QuickEntry({
   store: Store;
   run: Run;
 }) {
-  const cats = useMemo(() => frequentCategories(data, today), [data, today]);
+  // Sıra açılışta bir kez belirlenir; her kayıttan sonra çipler yer değiştirmesin.
+  const [cats] = useState(() => frequentCategories(data, today));
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(cats[0] ?? "");
   const [note, setNote] = useState("");
   const [account, setAccount] = useState(() => defaultAccount(data));
-  const [day, setDay] = useState<"today" | "yesterday">("today");
+  const [day, setDay] = useState<"today" | "yesterday" | "other">("today");
+  const [otherDate, setOtherDate] = useState<IsoDate>(() => addDays(today, -2));
   const [error, setError] = useState<string | null>(null);
   const amountRef = useRef<HTMLInputElement>(null);
-  const date = day === "today" ? today : addDays(today, -1);
+  const date = day === "today" ? today : day === "yesterday" ? addDays(today, -1) : otherDate;
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     const value = parseAmount(amount);
     if (value === null) {
-      setError("Tutarı 85 ya da 1.250,50 gibi yaz.");
+      setError(
+        parseAmount(amount.replace(/\d{4,}$/, "1")) !== null &&
+          amount.replace(/\D/g, "").length > 11
+          ? "Tutar en çok 999.999.999,99 ₺ olabilir."
+          : "Tutarı 85 ya da 1.250,50 gibi yaz.",
+      );
       amountRef.current?.focus();
       return;
     }
@@ -198,6 +216,7 @@ function QuickEntry({
     });
     setAmount("");
     setNote("");
+    setDay("today"); // Dün ya da başka gün yalnız bu kayıt için.
     amountRef.current?.focus();
   };
 
@@ -210,7 +229,7 @@ function QuickEntry({
     >
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="quick-amount" className="font-display text-soluk text-xl italic">
-          {day === "today" ? "Bugün" : "Dün"}
+          {day === "today" ? "Bugün" : day === "yesterday" ? "Dün" : "O gün"}
         </label>
         <div className="relative">
           <Input
@@ -255,13 +274,24 @@ function QuickEntry({
         )}
         <ToggleGroup
           value={[day]}
-          onValueChange={(v: string[]) => v[0] && setDay(v[0] as "today" | "yesterday")}
+          onValueChange={(v: string[]) => v[0] && setDay(v[0] as "today" | "yesterday" | "other")}
           variant="outline"
           aria-label="Gün"
         >
           <ToggleGroupItem value="today">Bugün</ToggleGroupItem>
           <ToggleGroupItem value="yesterday">Dün</ToggleGroupItem>
+          <ToggleGroupItem value="other">Başka gün</ToggleGroupItem>
         </ToggleGroup>
+        {day === "other" && (
+          <Input
+            type="date"
+            aria-label="Tarih"
+            value={otherDate}
+            max={today}
+            onChange={(e) => e.target.value && setOtherDate(e.target.value)}
+            className="h-11 w-40"
+          />
+        )}
         <Button type="submit" className="h-11" disabled={data.readOnly} data-testid="quick-save">
           Deftere yaz
         </Button>
@@ -278,7 +308,7 @@ function QuickEntry({
             type="button"
             role="radio"
             aria-checked={category === c}
-            onClick={() => setCategory(category === c ? "" : c)}
+            onClick={() => setCategory(c)}
             className={cn(
               "cursor-pointer rounded-sm border px-2.5 py-0.5 text-sm focus-visible:outline-2",
               category === c
@@ -304,6 +334,9 @@ function Today({ data, today, store, run, onEditTx }: Props) {
     <section className="mt-5 mb-10" aria-label="Bugünün harcaması" data-testid="today">
       <p className="font-display text-[21px] leading-snug">
         {parts.join(", ")}, bu ay {moneyShort(d.month)} harcadın.
+        {d.installmentsThisMonth > 0 && (
+          <span className="text-soluk"> Taksitli alımlar Düzenli sayfasında.</span>
+        )}
         {d.allowance !== undefined && (
           <span className="text-soluk">
             {" "}
@@ -313,6 +346,9 @@ function Today({ data, today, store, run, onEditTx }: Props) {
           </span>
         )}
       </p>
+      {d.allowance === undefined && !data.readOnly && (
+        <VariableBudgetPrompt data={data} store={store} run={run} />
+      )}
       {d.todayList.length > 0 && (
         <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0" data-testid="today-list">
           {d.todayList.map((t) => (
@@ -326,12 +362,21 @@ function Today({ data, today, store, run, onEditTx }: Props) {
                 onClick={() => onEditTx(t)}
               >
                 {t.note || t.category || "Harcama"} {moneyShort(t.amount)}
+                {t.installments && t.installments > 1 ? `, ${t.installments} taksit` : ""}
               </button>
               <button
                 type="button"
                 aria-label={`${t.note || t.category || "Harcama"} kaydını sil`}
                 className="text-soluk hover:text-foreground grid size-5 cursor-pointer place-items-center rounded-sm"
-                onClick={() => void run(() => store.deleteTransaction(t.id), "Silindi.")}
+                onClick={async () => {
+                  if (!(await run(() => store.deleteTransaction(t.id)))) return;
+                  toast.success(`Silindi: ${t.note || t.category || "Harcama"}`, {
+                    action: {
+                      label: "Geri al",
+                      onClick: () => void run(() => store.saveTransaction(t), "Geri alındı."),
+                    },
+                  });
+                }}
               >
                 <X className="size-3.5" />
               </button>
@@ -349,6 +394,7 @@ function MonthTable({
   data,
   ledger,
   month,
+  today,
   store,
   run,
   onEditTx,
@@ -356,6 +402,7 @@ function MonthTable({
   data: ScryeData;
   ledger: MonthLedger;
   month: string;
+  today: IsoDate;
   store: Store;
   run: Run;
   onEditTx: (t: Transaction) => void;
@@ -380,21 +427,8 @@ function MonthTable({
         : `${category} için aylık sınır kaydedildi.`,
     );
   };
-  const txsOf = (row: LedgerRow, kind: "income" | "expense") => {
-    const key = row.category.toLocaleLowerCase("tr");
-    const itemCat = new Map(data.items.map((i) => [i.id, i.category]));
-    return data.transactions
-      .filter((x) => x.kind === kind && x.date.startsWith(month))
-      .filter(
-        (x) =>
-          (
-            x.category ??
-            (x.itemId ? itemCat.get(x.itemId) : undefined) ??
-            "Kategorisiz"
-          ).toLocaleLowerCase("tr") === key,
-      )
-      .sort((a, b) => b.date.localeCompare(a.date));
-  };
+  const entriesOf = (row: LedgerRow, kind: "income" | "expense") =>
+    monthEntries(data, month, kind, row.category);
 
   const section = (kind: "income" | "expense", rows: LedgerRow[], title: string) => (
     <tbody data-testid={`ledger-${kind}`}>
@@ -417,7 +451,7 @@ function MonthTable({
       {rows.map((row) => {
         const id = `${kind}:${row.category}`;
         const expanded = open === id;
-        const txs = expanded ? txsOf(row, kind) : [];
+        const entries = expanded ? entriesOf(row, kind) : [];
         return (
           <LedgerLine
             key={id}
@@ -425,7 +459,8 @@ function MonthTable({
             kind={kind}
             expanded={expanded}
             onToggle={() => setOpen(expanded ? null : id)}
-            txs={txs}
+            entries={entries}
+            past={month < today.slice(0, 7)}
             onEditTx={onEditTx}
             onBudget={kind === "expense" && !data.readOnly ? saveBudget : undefined}
           />
@@ -446,7 +481,7 @@ function MonthTable({
               Gerçekleşen
             </th>
             <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
-              Bekleyen
+              {month < today.slice(0, 7) ? "Ödenmedi" : "Bekleyen"}
             </th>
             <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
               Ay toplamı
@@ -471,7 +506,9 @@ function MonthTable({
           <tr className="text-soluk font-sans text-sm">
             <td colSpan={5} className="px-2 pt-1">
               Gelir {moneyShort(t.income.expected)}, gider {moneyShort(t.expense.expected)}.
-              Bekleyen sütunu henüz ödenmemiş ya da gelmemiş planlı kalemlerdir.
+              {month < today.slice(0, 7)
+                ? "Ödenmedi sütunu, o ay ödendi ya da geldi diye işaretlenmemiş planlı kalemlerdir."
+                : "Bekleyen sütunu henüz ödenmemiş ya da gelmemiş planlı kalemlerdir."}
             </td>
           </tr>
         </tfoot>
@@ -499,7 +536,8 @@ function LedgerLine({
   kind,
   expanded,
   onToggle,
-  txs,
+  entries,
+  past,
   onEditTx,
   onBudget,
 }: {
@@ -507,7 +545,8 @@ function LedgerLine({
   kind: "income" | "expense";
   expanded: boolean;
   onToggle: () => void;
-  txs: Transaction[];
+  entries: MonthEntry[];
+  past: boolean;
   onEditTx: (t: Transaction) => void;
   onBudget?: (category: string, value: Kurus | null) => Promise<boolean>;
 }) {
@@ -529,7 +568,13 @@ function LedgerLine({
           </button>
         </th>
         <td className="px-2 py-2.5 text-right">{row.actual ? money(sign(row.actual)) : "–"}</td>
-        <td className="text-soluk px-2 py-2.5 text-right">
+        <td
+          className={cn(
+            "px-2 py-2.5 text-right",
+            past && row.pending ? "text-muhur-acik" : "text-soluk",
+          )}
+          title={past && row.pending ? "Geçmiş ayda ödendi işaretlenmemiş planlı kalem" : undefined}
+        >
           {row.pending ? money(sign(row.pending)) : "–"}
         </td>
         <td
@@ -548,24 +593,31 @@ function LedgerLine({
       {expanded && (
         <tr className="bg-sayfa border-b">
           <td colSpan={5} className="px-6 pt-1 pb-3">
-            {txs.length === 0 ? (
-              <p className="text-soluk text-sm">Bu ay bu kategoride gerçekleşen işlem yok.</p>
+            {entries.length === 0 ? (
+              <p className="text-soluk text-sm">
+                Bu ay bu kategoride kayıtlı işlem yok
+                {row.pending > 0 && row.items.length > 0
+                  ? `; ${past ? "işaretlenmemiş" : "bekleyen"} planlı kalemler: ${row.items.join(", ")}.`
+                  : "."}
+              </p>
             ) : (
               <ul className="m-0 list-none p-0 text-sm">
-                {txs.map((t) => (
-                  <li key={t.id}>
+                {entries.map(({ tx: t, date, amount, part }) => (
+                  <li key={`${t.id}:${part ?? ""}`}>
                     <button
                       type="button"
                       onClick={() => onEditTx(t)}
                       className="flex w-full cursor-pointer items-baseline gap-2 py-1 text-left hover:underline"
                     >
-                      <span className="text-soluk w-16">{dayMonth(t.date)}</span>
+                      <span className="text-soluk w-16">{dayMonth(date)}</span>
                       <span>{t.note || row.category}</span>
-                      {t.installments && t.installments > 1 && (
-                        <span className="text-soluk">{t.installments} taksit</span>
+                      {part && (
+                        <span className="text-soluk">
+                          taksit {part}, toplam {moneyShort(t.amount)}
+                        </span>
                       )}
                       <span className="leader" aria-hidden="true" />
-                      <span>{money(sign(t.amount))}</span>
+                      <span>{money(sign(amount))}</span>
                     </button>
                   </li>
                 ))}
@@ -613,6 +665,7 @@ function BudgetCell({
         autoFocus
         inputMode="decimal"
         aria-label={`${row.category} aylık sınırı`}
+        type={amountsHidden() ? "password" : "text"}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => void commit()}
@@ -760,7 +813,7 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
           </tr>
           <tr className="text-soluk text-sm">
             <th scope="row" className="px-2 py-1 text-left font-normal">
-              Birikim
+              Yıl içi toplam
             </th>
             {t.cumulative.map((v, i) => cell(v, i, 1, v < 0 ? "text-muhur-acik" : undefined))}
             <td />
@@ -772,5 +825,50 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
         Değişken harcama tahmini dahil değil. Bir aya tıklayınca o ayın tablosu açılır.
       </p>
     </section>
+  );
+}
+
+/** Değişken bütçe yoksa Defter'den tek satırda yazılabilsin (Hesaplar → Ayarlar ile aynı alan). */
+function VariableBudgetPrompt({ data, store, run }: Pick<Props, "data" | "store" | "run">) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-pirinc mt-1 cursor-pointer text-[15px] hover:underline focus-visible:outline-2"
+        data-testid="variable-budget-open"
+      >
+        Aylık harcama bütçeni yaz, günde ne kadar harcayabileceğini göstereyim
+      </button>
+    );
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = parseAmount(text);
+    if (v === null) return toast.error("Bütçeyi 6000 ya da 6.000,00 gibi yaz.");
+    if (
+      await run(
+        () => store.saveConfig({ ...data.config, variableBudget: v }),
+        "Aylık harcama bütçesi kaydedildi.",
+      )
+    )
+      setOpen(false);
+  };
+  return (
+    <form onSubmit={save} className="mt-2 flex items-center gap-2">
+      <Input
+        autoFocus
+        inputMode="decimal"
+        aria-label="Aylık harcama bütçesi"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Market, yemek, ulaşım için ayda… ₺"
+        className="h-9 w-72"
+      />
+      <Button type="submit" variant="outline" className="h-9">
+        Kaydet
+      </Button>
+    </form>
   );
 }

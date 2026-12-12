@@ -54,7 +54,7 @@ export type ItemDraft =
   { mode: "new"; kind: ItemKind; group?: ItemGroup } | { mode: "edit"; item: RuleItem };
 
 const GROUPS: { value: ItemGroup | "none"; label: string }[] = [
-  { value: "none", label: "Düzenli gider" },
+  { value: "none", label: "Sabit gider" },
   { value: "bill", label: "Fatura" },
   { value: "subscription", label: "Abonelik" },
   { value: "installment", label: "Taksit / kredi" },

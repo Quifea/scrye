@@ -44,8 +44,14 @@ describe("metin", () => {
     expect(money(-13_923_5)).toBe("−1.392,35 ₺");
     expect(money(3_000_000, { signed: true })).toBe("+30.000,00 ₺");
     expect(money(0, { signed: true })).toBe("0,00 ₺");
-    expect(moneyShort(1_752_194)).toBe("17.521 ₺");
-    expect(moneyShort(-8_513)).toBe("−85 ₺");
+    // Kuruşsuz yazım en yakın liraya yuvarlar.
+    expect(moneyShort(1_752_194)).toBe("17.522 ₺"); // 17.521,94 → 17.522
+    expect(moneyShort(-8_513)).toBe("−85 ₺"); // 85,13 → 85
+    expect(moneyShort(1_999)).toBe("20 ₺"); // 19,99 → 20
+    expect(moneyShort(1_950)).toBe("20 ₺"); // 19,50 → 20 (yarım yukarı)
+    expect(moneyShort(1_949)).toBe("19 ₺"); // 19,49 → 19
+    expect(moneyShort(99_950)).toBe("1.000 ₺"); // 999,50 → 1.000; gruplama yuvarlamadan sonra
+    expect(moneyShort(-1_950)).toBe("−20 ₺"); // mutlak değer yuvarlanır, işaret sonra
     expect(money(5)).toBe("0,05 ₺");
     expect(money(123_456_789_01)).toBe("123.456.789,01 ₺");
     expect(money(-100, { currency: "EUR" })).toMatch(/^−.*1,00/);

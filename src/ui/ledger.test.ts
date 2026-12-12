@@ -7,6 +7,7 @@ import {
   dailySpending,
   groupOf,
   groupTotals,
+  monthEntries,
   monthLedger,
   monthlyEquivalent,
   recurringList,
@@ -190,18 +191,21 @@ describe("recurringList", () => {
       nextAmount: 60_000,
       monthly: 50_000,
       yearly: 210_000, // 15 Ara (ödenmiş de olsa) + 60.000 + 50.000 + 50.000
-      remaining: { count: 3, amount: 160_000, last: "2027-03-15" },
-      paidCount: 3, // ekim (ödendi), kasım (tarihi geçti), aralık (erken ödendi)
+      // 6 tekrar: 15 Eki … 15 Mar. Ödenen: ekim, aralık (erken). Kasım gecikmiş ama ödenmemiş
+      // → kalan: kasım 50.000 + ocak 60.000 + şubat 50.000 + mart 50.000 = 210.000 (4 tekrar).
+      remaining: { count: 4, amount: 210_000, last: "2027-03-15" },
+      paidCount: 2, // 6 − 4
     });
     expect(r.accountName).toBeUndefined();
   });
 
-  it("bitmiş kalem: sıfırlar, kalan yok", () => {
+  it("bitmiş kalem: sıfırlar; ödenmemiş geçmiş tekrarlar kalan sayılır", () => {
     expect(byId("spor")).toMatchObject({
       status: "ended",
       monthly: 0,
       yearly: 0,
-      remaining: { count: 0, amount: 0, last: "2026-11-01" },
+      // 1 Oca … 1 Kas = 11 tekrar, hiçbiri ödenmedi (kart dışı): 11 × 30.000 = 330.000
+      remaining: { count: 11, amount: 330_000, last: "2026-11-01" },
     });
     expect(byId("spor").next).toBeUndefined();
     expect(byId("spor").paidCount).toBeUndefined();
@@ -237,20 +241,53 @@ describe("recurringList", () => {
     expect(broken.next).toBeUndefined();
   });
 
+  it("karta bağlı kalem: günü gelen tekrar kendiliğinden ödenmiş sayılır", () => {
+    const d = makeData({
+      items: [
+        monthly(
+          "kurs",
+          "expense",
+          10_000,
+          5,
+          { accountId: "kart" },
+          {
+            start: "2026-10-05",
+            count: 6,
+          },
+        ),
+      ],
+    });
+    // 5 Eki, 5 Kas, 5 Ara ≤ 12 Ara → ödendi; 5 Oca, 5 Şub, 5 Mar kalır.
+    expect(recurringList(d, TODAY)[0]).toMatchObject({
+      next: "2027-01-05",
+      remaining: { count: 3, amount: 30_000, last: "2027-03-05" },
+      paidCount: 3,
+    });
+    // Aynı kalem nakitte: hiçbiri ödenmemiş → 6 kalan (3'ü gecikmiş), 0 ödenen.
+    const cash = makeData({
+      items: [monthly("kurs", "expense", 10_000, 5, {}, { start: "2026-10-05", count: 6 })],
+    });
+    expect(recurringList(cash, TODAY)[0]).toMatchObject({
+      remaining: { count: 6, amount: 60_000, last: "2027-03-05" },
+      paidCount: 0,
+    });
+  });
+
   it("ayın 31'i şubatta son güne kayar; bugünkü tekrar 'sonraki'dir", () => {
     const d = makeData({ items: [monthly("ay-sonu", "expense", 10_000, 31)] });
     expect(recurringList(d, "2027-02-10")[0]).toMatchObject({ next: "2027-02-28" });
     expect(recurringList(d, "2026-12-31")[0]).toMatchObject({ next: "2026-12-31" });
   });
 
-  it("groupTotals: yalnız aktif ve yaklaşan; her grup anahtarı var", () => {
+  it("groupTotals: sayı yalnız aktif; tutarlar aktif + yaklaşan; her grup anahtarı var", () => {
+    // Yaklaşan sigorta (bill) ve tatil (once) sayılmaz ama yıllık tutarları girer.
     expect(groupTotals(rows)).toEqual({
       income: { count: 1, monthly: 3_000_000, yearly: 36_000_000 },
       subscription: { count: 1, monthly: 19_999, yearly: 239_988 },
-      bill: { count: 1, monthly: 0, yearly: 240_000 },
+      bill: { count: 0, monthly: 0, yearly: 240_000 },
       installment: { count: 1, monthly: 50_000, yearly: 210_000 },
       regular: { count: 0, monthly: 0, yearly: 0 },
-      once: { count: 1, monthly: 0, yearly: 100_000 },
+      once: { count: 0, monthly: 0, yearly: 100_000 },
     });
   });
 });
@@ -384,9 +421,10 @@ describe("monthLedger", () => {
         items: [],
       },
       {
+        // Kart kalemi, 5 Ara ≤ bugün, ödeme kaydı yok → kendiliğinden çekildi: gerçek.
         category: "Abonelik",
-        actual: 0,
-        pending: 19_999,
+        actual: 19_999,
+        pending: 0,
         expected: 19_999,
         over: false,
         items: ["netflix"],
@@ -424,8 +462,11 @@ describe("monthLedger", () => {
     ]);
     expect(dec.totals).toEqual({
       income: { actual: 10_000, pending: 3_000_000, expected: 3_010_000 },
-      expense: { actual: 1_575_000, pending: 224_999, expected: 1_799_999 },
-      net: { actual: -1_565_000, pending: 2_775_001, expected: 1_210_001 },
+      // gerçek: Ev 1.500.000 + Fatura 30.000 + Market 45.000 + Abonelik 19.999 = 1.594.999
+      // bekleyen: Elektronik 125.000 + Fatura 70.000 + Market 10.000 = 205.000
+      expense: { actual: 1_594_999, pending: 205_000, expected: 1_799_999 },
+      // 10.000 − 1.594.999; 3.000.000 − 205.000; 3.010.000 − 1.799.999
+      net: { actual: -1_584_999, pending: 2_795_000, expected: 1_210_001 },
     });
   });
 
@@ -460,13 +501,23 @@ describe("monthLedger", () => {
     });
   });
 
-  it("categoryBreakdown ile tutarlı (bu ay ve ufuktaki gelecek ay)", () => {
+  it("categoryBreakdown ile kategori başına toplamda tutarlı (bu ay ve ufuktaki gelecek ay)", () => {
+    // Pano günü gelmiş kart kalemini hâlâ "planlanan" sayar, defter "gerçek"e koyar
+    // (ör. aralık netflix'i); dağılım farklı, kategori toplamı (gerçek+bekleyen) aynı olmalı.
     const f = buildForecast(data, TODAY, 120);
     for (const ym of ["2026-12", "2027-01", "2027-03"]) {
       const shares = categoryBreakdown(data, f, ym, TODAY, 99);
       const ledger = monthLedger(data, ym, TODAY);
-      expect(ledger.totals.expense.actual).toBe(sumMoney(shares.map((s) => s.paid)));
-      expect(ledger.totals.expense.pending).toBe(sumMoney(shares.map((s) => s.planned)));
+      const fromLedger = Object.fromEntries(
+        ledger.expense
+          .filter((r) => r.expected > 0)
+          .map((r) => [r.category.toLocaleLowerCase("tr"), r.expected]),
+      );
+      const fromShares = Object.fromEntries(
+        shares.map((s) => [s.category.toLocaleLowerCase("tr"), s.paid + s.planned]),
+      );
+      expect(fromLedger).toEqual(fromShares);
+      expect(ledger.totals.expense.expected).toBe(sumMoney(shares.map((s) => s.paid + s.planned)));
     }
   });
 });
@@ -485,7 +536,7 @@ describe("yearGrid", () => {
       tx("2026-02-01", "income", 100_000, { itemId: "maas", planned: "2026-02-01" }),
       tx("2026-03-01", "income", 100_000, { itemId: "maas", planned: "2026-03-01" }),
       tx("2026-01-01", "expense", 40_000, { itemId: "kira", planned: "2026-01-01" }),
-      // Şubat kirası ödenmedi (geçmiş ay: yalnız gerçek); mart kirası ödenmedi (bu ay: beklenen).
+      // Şubat ve mart kirası ödenmedi: her ay beklenen (gerçek + ödenmemiş) gösterilir.
       tx("2026-02-10", "expense", 5_000, { category: "Market" }),
       tx("2026-03-10", "expense", 3_000, { category: "market" }),
       tx("2026-04-02", "expense", 2_000, { category: "MARKET" }),
@@ -515,7 +566,8 @@ describe("yearGrid", () => {
       { category: "Maaş", values: Array(12).fill(100 * k), total: 1_200 * k },
     ]);
     expect(grid.expense).toEqual([
-      { category: "Ev", values: [40 * k, 0, ...Array(10).fill(40 * k)], total: 440 * k },
+      // Şubat: ödenmemiş kira bekleyen olarak girer → 12 ay × 40.000 = 480.000
+      { category: "Ev", values: Array(12).fill(40 * k), total: 480 * k },
       { category: "Elektronik", values: [...Array(10).fill(0), 30 * k, 30 * k], total: 60 * k },
       { category: "Market", values: [0, 5 * k, 3 * k, 2 * k, ...Array(8).fill(0)], total: 10 * k },
     ]);
@@ -523,18 +575,20 @@ describe("yearGrid", () => {
 
   it("toplamlar, net ve kümülatif", () => {
     expect(grid.totals.income).toEqual(Array(12).fill(100 * k));
+    // Ev 40 her ay; + Market şub 5, mar 3, nis 2; + Elektronik kas/ara 30.
     expect(grid.totals.expense).toEqual([
       40 * k,
-      5 * k,
+      45 * k,
       43 * k,
       42 * k,
       ...Array(6).fill(40 * k),
       70 * k,
       70 * k,
     ]);
+    // 100 − gider
     expect(grid.totals.net).toEqual([
       60 * k,
-      95 * k,
+      55 * k,
       57 * k,
       58 * k,
       ...Array(6).fill(60 * k),
@@ -542,15 +596,18 @@ describe("yearGrid", () => {
       30 * k,
     ]);
     expect(grid.totals.cumulative).toEqual(
-      [60, 155, 212, 270, 330, 390, 450, 510, 570, 630, 660, 690].map((n) => n * k),
+      // 60, +55, +57, +58, +60 × 6, +30, +30
+      [60, 115, 172, 230, 290, 350, 410, 470, 530, 590, 620, 650].map((n) => n * k),
     );
   });
 
   it("monthLedger ile tutarlı; taksit ertesi yılın ocağına geçer", () => {
     const mar = monthLedger(data, "2026-03", today);
     expect(grid.totals.expense[2]).toBe(mar.totals.expense.expected);
+    // Geçmiş ay da beklenen: şubat = 5.000 gerçek + 40.000 ödenmemiş kira.
     const feb = monthLedger(data, "2026-02", today);
-    expect(grid.totals.expense[1]).toBe(feb.totals.expense.actual);
+    expect(feb.totals.expense).toEqual({ actual: 5 * k, pending: 40 * k, expected: 45 * k });
+    expect(grid.totals.expense[1]).toBe(feb.totals.expense.expected);
     const next = yearGrid(data, 2027, today);
     expect(next.kind).toEqual(Array(12).fill("future"));
     expect(next.expense.find((r) => r.category === "Elektronik")?.values[0]).toBe(30 * k);
@@ -567,16 +624,36 @@ describe("dailySpending", () => {
     tx("2026-12-12", "income", 50_000),
     tx("2026-12-07", "expense", 10_000), // pazartesi
     tx("2026-12-06", "expense", 7_000), // önceki haftanın pazarı
-    tx("2026-12-01", "expense", 120_000, { installments: 3 }), // tam tutar
+    tx("2026-12-01", "expense", 120_000, { installments: 3 }), // toplamlara girmez
     tx("2026-11-30", "expense", 3_000),
     tx("2026-12-13", "expense", 9_999), // ileri tarihli
   ];
 
   it("bugün, hafta (pazartesiden), ay; bugünün listesi", () => {
     const r = dailySpending(makeData({ transactions }), TODAY);
-    expect(r).toMatchObject({ today: 20_000, week: 30_000, month: 157_000, daysLeft: 20 });
+    // bugün 15.000 + 5.000; hafta + 7 Ara 10.000; ay + 6 Ara 7.000 (taksitli 120.000 hariç)
+    expect(r).toMatchObject({
+      today: 20_000,
+      week: 30_000,
+      month: 37_000,
+      daysLeft: 20,
+      installmentsThisMonth: 1,
+    });
     expect(r.todayList.map((t) => t.amount)).toEqual([15_000, 5_000]);
     expect(r.allowance).toBeUndefined();
+  });
+
+  it("bugünkü taksitli alım listede görünür, toplamlara girmez", () => {
+    const r = dailySpending(
+      makeData({
+        transactions: [...transactions, tx("2026-12-12", "expense", 40_000, { installments: 2 })],
+      }),
+      TODAY,
+    );
+    expect(r).toMatchObject({ today: 20_000, week: 30_000, month: 37_000 });
+    expect(r.todayList.map((t) => t.amount)).toEqual([15_000, 5_000, 40_000]);
+    // 1 Ara ve 12 Ara; 30 Kasım'daki ya da ileri tarihli olsa sayılmazdı.
+    expect(r.installmentsThisMonth).toBe(2);
   });
 
   it("günlük pay: aşağı yuvarlanır, alt sınır 0", () => {
@@ -600,5 +677,54 @@ describe("dailySpending", () => {
     expect(dailySpending(d, "2026-12-31")).toMatchObject({ daysLeft: 1, today: 0 });
     expect(dailySpending(d, "2027-02-28").daysLeft).toBe(1);
     expect(dailySpending(d, "2028-02-28").daysLeft).toBe(2);
+  });
+});
+
+// ---------- monthEntries ----------
+
+describe("monthEntries", () => {
+  const data = makeData({
+    items: [monthly("kira", "expense", 1_500_000, 1, { category: "Ev" })],
+    transactions: [
+      // Kasımda alındı, 6 taksit: 600.005 → 5 × 100.000 + son 100.005.
+      tx("2026-11-25", "expense", 600_005, {
+        accountId: "kart",
+        installments: 6,
+        category: "Elektronik",
+      }),
+      tx("2026-12-03", "expense", 5_000, { category: " ELEKTRONİK " }),
+      tx("2026-11-10", "expense", 8_000, { category: "Elektronik" }), // başka ay
+      tx("2026-12-04", "expense", 9_000, { category: "Market" }), // başka kategori
+      tx("2026-12-05", "income", 3_000, { category: "Elektronik" }), // başka tür
+      tx("2026-12-01", "expense", 1_500_000, { itemId: "kira", planned: "2026-12-01" }),
+      tx("2026-12-02", "income", 10_000, { category: "Satış" }),
+      tx("2026-12-04", "income", 7_000, { accountId: "kart", category: "Satış" }), // kart iadesi
+    ],
+  });
+
+  it("önceki ayda alınan taksitin bu aya düşen payı ve harf duyarsız kategori", () => {
+    const list = monthEntries(data, "2026-12", "expense", "elektronik");
+    // Aralık: 2. pay (25 Kas + 1 ay = 25 Ara) 100.000; 3 Ara düz işlem. Tarih azalan.
+    expect(list.map(({ date, amount, part }) => ({ date, amount, part }))).toEqual([
+      { date: "2026-12-25", amount: 100_000, part: "2/6" },
+      { date: "2026-12-03", amount: 5_000, part: undefined },
+    ]);
+    expect(list[1]).not.toHaveProperty("part");
+    // Son pay kalan kuruşu taşır: 25 Kas + 5 ay = 25 Nis.
+    expect(monthEntries(data, "2027-04", "expense", "Elektronik")).toMatchObject([
+      { date: "2027-04-25", amount: 100_005, part: "6/6" },
+    ]);
+    // Kaleme bağlı işlem kalemin kategorisiyle eşleşir.
+    expect(monthEntries(data, "2026-12", "expense", "ev").map((e) => e.amount)).toEqual([
+      1_500_000,
+    ]);
+  });
+
+  it("karttaki gelir atlanır", () => {
+    const list = monthEntries(data, "2026-12", "income", "Satış");
+    expect(list.map((e) => e.amount)).toEqual([10_000]);
+    expect(monthEntries(data, "2026-12", "income", "Elektronik").map((e) => e.amount)).toEqual([
+      3_000,
+    ]);
   });
 });
