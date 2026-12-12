@@ -113,6 +113,7 @@ export function Upcoming({
             <ul className="m-0 list-none p-0">
               {events.map((e) => {
                 const warn = neg !== null && date === neg;
+                if (e.card) return <StatementRow key={e.itemId} event={e} warn={warn} />;
                 const gone = leaving.has(e.itemId + e.nominal);
                 return (
                   <li
@@ -151,6 +152,61 @@ export function Upcoming({
         ))}
       </ul>
     </aside>
+  );
+}
+
+/**
+ * Kart ekstresi: işaretlenmez (son ödeme gününde ödendiği varsayılır); tıklayınca içindeki
+ * harcama ve taksitler açılır.
+ */
+function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) {
+  const card = event.card!;
+  // Aynı kalemin tekrarları (haftalık spor gibi) tek satırda: "Spor salonu ×7".
+  const rows: { key: string; text: string; amount: number }[] = [];
+  const planned = new Map<string, { name: string; amount: number; count: number }>();
+  for (const l of card.lines) {
+    if (l.planned) {
+      const g = planned.get(l.sourceId) ?? { name: l.name, amount: 0, count: 0 };
+      g.amount += l.amount;
+      g.count += 1;
+      planned.set(l.sourceId, g);
+    } else {
+      rows.push({
+        key: l.sourceId + (l.index ?? "") + l.sourceDate,
+        text: `${l.name}${l.count && l.count > 1 ? `, ${l.index}/${l.count}` : ""}, ${dayMonth(l.sourceDate)}`,
+        amount: l.amount,
+      });
+    }
+  }
+  for (const [id, g] of planned) {
+    rows.push({ key: id, text: g.count > 1 ? `${g.name} ×${g.count}` : g.name, amount: g.amount });
+  }
+  return (
+    <li className={cn("py-1", warn && "text-muhur-acik")} data-testid="statement-row">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-baseline gap-2 [&::-webkit-details-marker]:hidden">
+          <span
+            className="text-pirinc w-[15px] shrink-0 text-center text-xs transition-transform group-open:rotate-90 motion-reduce:transition-none"
+            aria-hidden="true"
+          >
+            ▸
+          </span>
+          <span className="hover:underline">{event.name}</span>
+          <span className="text-soluk text-sm">kesim {dayMonth(card.closing)}</span>
+          <span className="leader" aria-hidden="true" />
+          <span>{money(event.amount, { signed: true })}</span>
+        </summary>
+        <ul className="text-soluk m-0 mt-0.5 mb-1 list-none py-0 pr-0 pl-[23px] text-sm">
+          {rows.map((r) => (
+            <li key={r.key} className="flex items-baseline gap-2">
+              <span>{r.text}</span>
+              <span className="leader" aria-hidden="true" />
+              <span>{money(-r.amount, { signed: true })}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
   );
 }
 

@@ -10,6 +10,9 @@
  *     yapılacak), gecikmiş gelir bakiyeye eklenmez (gelmemiş olabilir, gelmişse zaten bakiyededir).
  *   - Değişken harcama bütçesi (market, ulaşım…) her aya gün gün eşit yayılır; bu ayın
  *     kalan kısmı, bu ay şimdiye kadar harcanandan sonra kalan bütçedir.
+ *   - Kredi kartı harcaması bankadan ekstrenin son ödeme gününde çıkar; ekstre tam ödenir.
+ *     Karta bağlı planlı kalemler otomatik çekilir (abonelik): gecikmiş sayılmaz; son ödemesi
+ *     bugünden önce olan ekstre ödenmiş kabul edilir ve tahmine girmez.
  */
 import {
   addDays,
@@ -22,6 +25,14 @@ import {
 } from "./date";
 import { assertKurus, splitInstallments, type Kurus } from "./money";
 import { expand, validateRule, type RecurrenceRule } from "./recurrence";
+import {
+  chargeSchedule,
+  statementFor,
+  validateCharge,
+  validateCycle,
+  type CardCharge,
+  type CardCycle,
+} from "./card";
 
 export type ItemKind = "income" | "expense";
 
@@ -58,6 +69,40 @@ export interface ForecastInput {
   variableBudget?: VariableBudget;
   settled?: readonly SettledRef[];
   lookbackFrom?: IsoDate;
+  /**
+   * Kredi kartları. Kart hesabına bağlı planlı kalemler ve kart işlemleri kendi günlerinde değil,
+   * ekstrenin son ödeme gününde tek olay olarak bakiyeden düşer (ekstre tam ödenir varsayılır).
+   */
+  cards?: readonly ForecastCard[];
+}
+
+export interface ForecastCard {
+  accountId: string;
+  name: string;
+  cycle: CardCycle;
+  /** Gerçekleşmiş kart işlemleri (taksitli olabilir). */
+  charges: readonly CardCharge[];
+}
+
+export interface CardEventLine {
+  /** Planlı kalemin ya da kart işleminin kimliği. */
+  sourceId: string;
+  name: string;
+  /** İşaretli borç: harcama +, iade −. */
+  amount: Kurus;
+  /** Harcamanın tarihi (planlı kalemde taşınmış/kaydırılmış gerçek tarih). */
+  sourceDate: IsoDate;
+  /** Planlı kalemde tekrarın nominal tarihi (gerçekleşti işaretlemek için). */
+  nominal?: IsoDate;
+  index?: number;
+  count?: number;
+  planned: boolean;
+}
+
+export interface CardEventInfo {
+  accountId: string;
+  closing: IsoDate;
+  lines: CardEventLine[];
 }
 
 export interface ForecastEvent {
@@ -69,6 +114,8 @@ export interface ForecastEvent {
   nominal: IsoDate;
   date: IsoDate;
   overdue: boolean;
+  /** Kart ekstresi olayıysa ekstrenin dökümü. */
+  card?: CardEventInfo;
 }
 
 export interface ForecastDay {
@@ -130,6 +177,19 @@ function validateInput(input: ForecastInput): void {
     }
     for (const error of validateRule(item.rule)) errors.push(`${item.name}: ${error}`);
   }
+  const accounts = new Set<string>();
+  for (const card of input.cards ?? []) {
+    if (accounts.has(card.accountId)) errors.push(`Aynı hesaba iki kart: ${card.accountId}`);
+    accounts.add(card.accountId);
+    for (const error of validateCycle(card.cycle)) errors.push(`${card.name}: ${error}`);
+    const chargeIds = new Set<string>();
+    for (const charge of card.charges) {
+      if (chargeIds.has(charge.id))
+        errors.push(`${card.name}: aynı kimlikte iki işlem: ${charge.id}`);
+      chargeIds.add(charge.id);
+      for (const error of validateCharge(charge)) errors.push(`${card.name}: ${error}`);
+    }
+  }
   const budget = input.variableBudget;
   if (budget) {
     if (!Number.isSafeInteger(budget.monthly) || budget.monthly < 0) {
@@ -190,7 +250,68 @@ export function forecast(input: ForecastInput): Forecast {
   const windowStart =
     input.lookbackFrom !== undefined && input.lookbackFrom < today ? input.lookbackFrom : today;
 
+  const pushEvent = (day: IsoDate, event: ForecastEvent): void => {
+    const list = byDay.get(day);
+    if (list) list.push(event);
+    else byDay.set(day, [event]);
+  };
+
+  const cards = new Map((input.cards ?? []).map((card) => [card.accountId, card]));
+  const cardStatements = new Map<string, CardStatementDraft>();
+  const addCardLine = (
+    key: string,
+    card: ForecastCard,
+    closing: IsoDate,
+    due: IsoDate,
+    line: CardEventLine,
+  ): void => {
+    let draft = cardStatements.get(key);
+    if (!draft) {
+      draft = { card, closing, due, lines: [] };
+      cardStatements.set(key, draft);
+    }
+    draft.lines.push(line);
+  };
+
+  for (const card of cards.values()) {
+    for (const charge of card.charges) {
+      for (const installment of chargeSchedule(card.cycle, charge)) {
+        const { closing, due } = installment.statement;
+        if (due < today || due > horizonEnd) continue;
+        addCardLine(`${card.accountId}\u0000${closing}`, card, closing, due, {
+          sourceId: charge.id,
+          name: charge.name,
+          amount: installment.amount,
+          sourceDate: charge.date,
+          index: installment.index,
+          count: installment.count,
+          planned: false,
+        });
+      }
+    }
+  }
+
   for (const item of input.items) {
+    const card = item.accountId !== undefined ? cards.get(item.accountId) : undefined;
+    if (card) {
+      for (const occurrence of expand(item.rule, windowStart, horizonEnd)) {
+        if (settled.has(settledKey(item.id, occurrence.nominal))) continue;
+        const magnitude = occurrence.amount ?? item.amount;
+        const debt = item.kind === "income" ? -magnitude : magnitude;
+        const { closing, due } = statementFor(card.cycle, occurrence.date);
+        // Kart kalemi otomatik çekilir: son ödemesi geçmiş ekstre ödenmiştir, gecikme yoktur.
+        if (due < today || due > horizonEnd) continue;
+        addCardLine(`${card.accountId}\u0000${closing}`, card, closing, due, {
+          sourceId: item.id,
+          name: item.name,
+          amount: debt,
+          sourceDate: occurrence.date,
+          nominal: occurrence.nominal,
+          planned: true,
+        });
+      }
+      continue;
+    }
     for (const occurrence of expand(item.rule, windowStart, horizonEnd)) {
       if (settled.has(settledKey(item.id, occurrence.nominal))) continue;
       const magnitude = occurrence.amount ?? item.amount;
@@ -206,11 +327,13 @@ export function forecast(input: ForecastInput): Forecast {
       };
       if (isOverdue) overdue.push(event);
       if (isOverdue && item.kind === "income") continue;
-      const day = isOverdue ? today : occurrence.date;
-      const list = byDay.get(day);
-      if (list) list.push(event);
-      else byDay.set(day, [event]);
+      pushEvent(isOverdue ? today : occurrence.date, event);
     }
+  }
+
+  for (const draft of cardStatements.values()) {
+    const event = statementEvent(draft);
+    if (event) pushEvent(draft.due, event);
   }
 
   const variable = input.variableBudget
@@ -250,6 +373,36 @@ export function forecast(input: ForecastInput): Forecast {
   }
 
   return { today, days, overdue, firstNegativeDay, lowest, months: summarizeMonths(days) };
+}
+
+interface CardStatementDraft {
+  card: ForecastCard;
+  closing: IsoDate;
+  due: IsoDate;
+  lines: CardEventLine[];
+}
+
+/** Ekstre taslağından tek olay; toplam sıfırsa null. */
+function statementEvent(draft: CardStatementDraft): ForecastEvent | null {
+  let total = 0;
+  for (const line of draft.lines) total += line.amount;
+  assertKurus(total, "ekstre toplamı");
+  if (total === 0) return null;
+  const lines = [...draft.lines].sort(
+    (a, b) =>
+      (a.sourceDate < b.sourceDate ? -1 : a.sourceDate > b.sourceDate ? 1 : 0) ||
+      a.name.localeCompare(b.name, "tr"),
+  );
+  return {
+    itemId: `card:${draft.card.accountId}:${draft.due}`,
+    name: `${draft.card.name} ekstresi`,
+    kind: total > 0 ? "expense" : "income",
+    amount: -total,
+    nominal: draft.closing,
+    date: draft.due,
+    overdue: false,
+    card: { accountId: draft.card.accountId, closing: draft.closing, lines },
+  };
 }
 
 export function summarizeMonths(days: readonly ForecastDay[]): MonthSummary[] {

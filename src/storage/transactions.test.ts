@@ -113,3 +113,30 @@ describe("encodeTransactions", () => {
     );
   });
 });
+
+describe("taksit sütunu", () => {
+  it("isteğe bağlı: okunur, gerekince yazılır, geçersizi satırıyla hata", () => {
+    const text =
+      "id,tarih,tur,tutar,hesap,taksit\n" +
+      "t1,2026-12-03,gider,12000.00,kart,12\n" +
+      "t2,2026-12-04,gider,50.00,kart,\n" +
+      "t3,2026-12-05,gider,10.00,kart,1\n" +
+      "t4,2026-12-06,gider,10.00,kart,on\n" +
+      "t5,2026-12-07,gider,10.00,kart,49\n";
+    const d = decodeTransactions(text, FILE, "tr");
+    expect(d.transactions.map((t) => [t.id, t.installments])).toEqual([
+      ["t1", 12],
+      ["t2", undefined],
+      ["t3", undefined],
+    ]);
+    expect(d.issues.items.filter((i) => i.severity === "error").map((i) => i.line)).toEqual([5, 6]);
+
+    const plain = [{ id: "a", date: "2026-12-01", kind: "expense" as const, amount: 1 }];
+    expect(encodeTransactions(plain, "tr").split("\n")[0]).not.toContain("taksit");
+    expect(encodeTransactions(plain, "tr", d.header).split("\n")[0]).toContain("taksit");
+    const withPlan = encodeTransactions([{ ...plain[0]!, installments: 6 }], "en");
+    expect(withPlan.split("\n")[0]!.endsWith(",installments")).toBe(true);
+    expect(withPlan.split("\n")[1]!.endsWith(",6")).toBe(true);
+    expect(decodeTransactions(withPlan, FILE, "en").transactions[0]!.installments).toBe(6);
+  });
+});

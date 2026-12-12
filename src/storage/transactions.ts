@@ -120,6 +120,14 @@ export function decodeTransactions(text: string, file: string, lang: Lang): Deco
     const item = cell("item");
     if (planned && !item) fail(`planlanan tarih var ama kalem yok`);
     if (item && !planned) fail(`kalem "${item}" var ama planlanan tarih yok`);
+    const installmentsText = cell("installments");
+    let installments: number | undefined;
+    if (installmentsText) {
+      installments = /^\d{1,2}$/.test(installmentsText) ? Number(installmentsText) : NaN;
+      if (!(installments >= 1 && installments <= 48)) {
+        fail(`taksit 1 ile 48 arasında tam sayı olmalı: "${installmentsText}"`);
+      }
+    }
 
     if (issues.items.length > before) continue;
     const tx: Transaction = { id: id!, date: date!, kind: kind!, amount: amount! };
@@ -131,6 +139,7 @@ export function decodeTransactions(text: string, file: string, lang: Lang): Deco
     if (planned) tx.planned = planned;
     const note = cell("note");
     if (note) tx.note = note;
+    if (installments !== undefined && installments > 1) tx.installments = installments;
     if (extras.length) {
       tx.extra = Object.fromEntries(extras.map((e) => [e.name, row.cells[e.index]!]));
     }
@@ -162,23 +171,29 @@ export function encodeTransactions(
   for (const tx of transactions) {
     for (const key of Object.keys(tx.extra ?? {})) if (!extras.includes(key)) extras.push(key);
   }
-  const header = [
-    ...FIELD_ORDER.map((f) => names.get(f) ?? TRANSACTION_FIELDS[f][lang]),
-    ...extras,
-  ];
+  // Taksit sütunu isteğe bağlı: dosyada zaten varsa ya da taksitli işlem varsa yazılır.
+  const fields = FIELD_ORDER.filter(
+    (f) =>
+      f !== "installments" || names.has(f) || transactions.some((t) => (t.installments ?? 1) > 1),
+  );
+  const header = [...fields.map((f) => names.get(f) ?? TRANSACTION_FIELDS[f][lang]), ...extras];
   const sorted = [...transactions].sort((a, b) =>
     a.date === b.date ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.date < b.date ? -1 : 1,
   );
+  const value: Record<Field, (tx: Transaction) => string> = {
+    id: (tx) => tx.id,
+    date: (tx) => tx.date,
+    kind: (tx) => KIND_VALUES[tx.kind][lang],
+    amount: (tx) => formatMoneyText(tx.amount),
+    account: (tx) => tx.accountId ?? "",
+    category: (tx) => tx.category ?? "",
+    item: (tx) => tx.itemId ?? "",
+    planned: (tx) => tx.planned ?? "",
+    note: (tx) => tx.note ?? "",
+    installments: (tx) => ((tx.installments ?? 1) > 1 ? String(tx.installments) : ""),
+  };
   const rows = sorted.map((tx) => [
-    tx.id,
-    tx.date,
-    KIND_VALUES[tx.kind][lang],
-    formatMoneyText(tx.amount),
-    tx.accountId ?? "",
-    tx.category ?? "",
-    tx.itemId ?? "",
-    tx.planned ?? "",
-    tx.note ?? "",
+    ...fields.map((f) => value[f](tx)),
     ...extras.map((e) => tx.extra?.[e] ?? ""),
   ]);
   return formatCsv([header, ...rows]);

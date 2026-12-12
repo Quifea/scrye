@@ -46,7 +46,7 @@ function startApp(): ChildProcess {
       env: {
         ...process.env,
         SCRYE_DATA_DIR: dataDir,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}`,
+        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --disable-features=CalculateNativeWinOcclusion --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`,
         WEBVIEW2_USER_DATA_FOLDER: join(work, "webview"),
       },
       stdio: ["ignore", "pipe", "pipe"],
@@ -120,13 +120,13 @@ async function main() {
     );
   await page.waitForLoadState("domcontentloaded");
 
-  // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 5 kalem.
+  // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 4 kalem.
   await page.getByTestId("calendar").waitFor({ timeout: 60_000 });
   if (await page.getByTestId("issues").isVisible()) throw new Error("Örnek veride sorun görünüyor");
   await page.screenshot({ path: join(OUT, "1-almanak.png"), fullPage: true });
   await page.getByTestId("nav-items").click();
-  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
-  ok("örnek klasör yüklendi: Almanak takvimi, 5 kalem, sorun yok");
+  await until("4 kalem", async () => (await count(page, itemRows)) === 4);
+  ok("örnek klasör yüklendi: Almanak takvimi, 4 kalem, sorun yok");
 
   // 1b. Pano (Faz 4): ufuk çizgisi, aralık seçici, tıkla-ay-değiştir, ay düğmeleri, kartlar.
   await page.getByTestId("nav-almanac").click();
@@ -194,7 +194,7 @@ async function main() {
   // Ödeme bugünün ayına yazılır (gelecek kalem bugün ödendi sayılır).
   await until("ödeme satırı", async () => lines().length === before.size + 1);
   const paidLine = lines().find((l) => !before.has(l)) ?? "";
-  if (!/,gider,\d+\.\d{2},[a-z-]*,[^,]*,[a-z0-9-]+,\d{4}-\d{2}-\d{2},/.test(paidLine))
+  if (!/,(gelir|gider),\d+\.\d{2},[a-z-]*,[^,]*,[a-z0-9-]+,\d{4}-\d{2}-\d{2},/.test(paidLine))
     throw new Error(`Ödeme satırı kaleme bağlı değil: ${paidLine}`);
   await page.screenshot({ path: join(OUT, "3-odendi.png"), fullPage: true });
   await toastUndo.click();
@@ -225,14 +225,14 @@ async function main() {
     );
   });
   await page.getByTestId("nav-items").click();
-  await until("6 kalem", async () => (await count(page, itemRows)) === 6);
-  ok("Ctrl K → yeni kalem: duman-aboneligi.md yazıldı (99.90, ayın 15'i), listede 6 kalem");
+  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
+  ok("Ctrl K → yeni kalem: duman-aboneligi.md yazıldı (99.90, ayın 15'i), listede 5 kalem");
 
   // 6. Bozuk dosya: satırıyla gösterilir, uygulama çökmez, dosyaya dokunulmaz.
   const broken = kira.replace('tutar: "15000.00"', "tutar: 15.000,00");
   writeFileSync(kiraPath, broken);
   await page.getByText("kurallar/kira.md, 4. satır").waitFor({ timeout: STEP_TIMEOUT });
-  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
+  await until("4 kalem", async () => (await count(page, itemRows)) === 4);
   ok("bozuk kira.md: '4. satır' hatası gösterildi, diğer kalemler çalışıyor");
   await page.screenshot({ path: join(OUT, "5-bozuk-dosya.png"), fullPage: true });
   if (readFileSync(kiraPath, "utf8") !== broken) throw new Error("Bozuk dosyanın üstüne yazılmış");
@@ -240,8 +240,41 @@ async function main() {
   // 7. Düzeltince geri gelir.
   writeFileSync(kiraPath, kira);
   await until("sorun kalkması", async () => !(await page.getByTestId("issues").isVisible()));
-  await until("6 kalem", async () => (await count(page, itemRows)) === 6);
+  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
   ok("düzeltilen dosya geri yüklendi");
+
+  // 8. Faz 5: kartla 6 taksitli harcama, ekstre satırı, senaryo çizgisi.
+  await page.getByTestId("nav-almanac").click();
+  await page.getByTestId("statement-row").first().waitFor({ timeout: STEP_TIMEOUT });
+  await page.getByTestId("add-expense").click();
+  await page.getByTestId("tx-amount").fill("6.000");
+  await page.getByTestId("tx-note").fill("Duman taksidi");
+  await page.locator("#tx-account").click();
+  await page.getByRole("option", { name: "Kredi kartı" }).click();
+  await page.getByTestId("tx-installments").click();
+  await page.getByRole("option", { name: "6 taksit" }).click();
+  await page.getByTestId("tx-statement").getByText("İlk taksit").waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "6-taksit.png"), fullPage: true });
+  await page.getByTestId("tx-submit").click();
+  await until("taksit sütunu", async () => {
+    const csv = readFileSync(monthCsv(), "utf8");
+    return csv.split("\n")[0]!.endsWith(",taksit") && /,gider,6000\.00,kart,.*,6$/m.test(csv);
+  });
+  const stmt = page.getByTestId("statement-row").filter({ hasText: "Duman taksidi, 1/6" });
+  await until("taksitli ekstre", async () => (await stmt.count()) === 1);
+  await stmt.locator("summary").click();
+  await stmt.getByText("Duman taksidi, 1/6").waitFor({ timeout: STEP_TIMEOUT });
+  const lineCount = () => page.getByTestId("scenario-line").count();
+  await page.getByTestId("scenario-open").click();
+  await page.getByTestId("scenario-amount").fill("60.000");
+  await until("senaryo çizgisi", async () => (await lineCount()) === 1);
+  await page.getByTestId("scenario-text").getByText("Alırsan").waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "7-senaryo.png"), fullPage: true });
+  await page.getByRole("button", { name: "Kapat" }).click();
+  await until("senaryo kapandı", async () => (await lineCount()) === 0);
+  ok(
+    "kartla 6 taksit: CSV'de taksit sütunu, ekstrede 1/6 satırı; senaryo ikinci çizgi çizdi, kapanınca sildi",
+  );
 
   await browser.close().catch(() => {});
 }

@@ -81,7 +81,7 @@ export function monthPlanActual(
     },
     variable: {
       budget: data.config.variableBudget ?? 0,
-      spent: amounts((t) => t.kind === "expense" && !t.itemId),
+      spent: amounts((t) => t.kind === "expense" && !t.itemId && !t.installments),
     },
     closing: closingOf(forecast, month),
   };
@@ -116,7 +116,9 @@ function variableAverage(data: ScryeData, today: IsoDate): Kurus | null {
     totals.push(
       sumMoney(
         data.transactions
-          .filter((t) => t.kind === "expense" && !t.itemId && t.date.startsWith(month))
+          .filter(
+            (t) => t.kind === "expense" && !t.itemId && !t.installments && t.date.startsWith(month),
+          )
           .map((t) => t.amount),
       ),
     );

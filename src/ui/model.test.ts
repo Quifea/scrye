@@ -99,11 +99,57 @@ describe("metin", () => {
 describe("hesap", () => {
   it("örnek veride bugünkü bakiye ve tahmin motorla aynı", async () => {
     const data = await sample();
-    expect(currentBalance(data, "2026-12-11")).toBe(1_915_765);
+    // 6 Aralık kart harcaması (842,35) 20 Aralık ekstresinde, pazardan 21ine kayar; o güne kadar bakiyede.
+    expect(currentBalance(data, "2026-12-11")).toBe(2_000_000);
+    expect(currentBalance(data, "2026-12-22")).toBe(1_915_765);
     expect(variableSpent(data, "2026-12-11")).toBe(84_235);
     const f = buildForecast(data, "2026-12-11", 90);
-    expect(f.firstNegativeDay).not.toBeNull();
+    expect(f.lowest.balance).toBeLessThan(2_000_000);
     expect(f.days).toHaveLength(90);
+  });
+
+  it("kart: ekstre olayı son ödeme gününde; senaryo kaydedilmeden ikinci tahmin", async () => {
+    const data = await sample();
+    const f = buildForecast(data, "2026-12-11", 60);
+    const dec20 = f.days.find((d) => d.date === "2026-12-20")!;
+    expect(dec20.events.some((e) => e.card)).toBe(false);
+    const stmt = f.days.flatMap((d) => d.events).find((e) => e.card)!;
+    expect(stmt.date).toBe("2026-12-21"); // 20 Aralık pazar → pazartesi
+    expect(stmt.card!.lines.some((l) => l.sourceId === "t-market-1206")).toBe(true);
+
+    const onCard = buildForecast(data, "2026-12-11", 60, {
+      name: "Telefon",
+      amount: 1_200_000,
+      installments: 12,
+      date: "2026-12-11",
+      accountId: "kart",
+    });
+    const sum = (x: typeof f) => x.days.reduce((s, d) => s + d.expense, 0);
+    // 11 Aralık kesimden (10'u) sonra: 1. taksit 20 Ocak ekstresinde, 2. taksit 60 günün dışında.
+    expect(sum(f) - sum(onCard)).toBe(100_000);
+    const cash = buildForecast(data, "2026-12-11", 60, {
+      name: "Telefon",
+      amount: 300_000,
+      installments: 3,
+      date: "2026-12-11",
+    });
+    expect(sum(f) - sum(cash)).toBe(200_000); // 11 Aralık + 11 Ocak
+    expect(data.transactions).toHaveLength(3);
+    const big = {
+      ...data,
+      transactions: [
+        ...data.transactions,
+        {
+          id: "t-tel",
+          date: "2026-12-11",
+          kind: "expense" as const,
+          amount: 600_000,
+          accountId: "kart",
+          installments: 6,
+        },
+      ],
+    };
+    expect(variableSpent(big, "2026-12-11")).toBe(84_235); // taksitli alım değişken sayılmaz
   });
 
   it("kategoriler: hazır liste + veride kullanılanlar, büyük/küçük harf duyarsız", async () => {

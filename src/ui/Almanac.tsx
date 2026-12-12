@@ -11,6 +11,7 @@ import type { ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  buildForecast,
   dayMonth,
   dayMonthWeekday,
   money,
@@ -20,9 +21,11 @@ import {
   monthTitle,
   shiftMonth,
   WEEKDAYS,
+  type Scenario,
 } from "./model";
 import { DashCards } from "./DashCards";
 import { Horizon } from "./Horizon";
+import { ScenarioBar, scenarioSentence } from "./Scenario";
 import { Upcoming } from "./Upcoming";
 
 interface Props {
@@ -72,6 +75,11 @@ export function Almanac({
   onEditPay,
 }: Props) {
   const byDate = useMemo(() => new Map(forecast.days.map((d) => [d.date, d])), [forecast]);
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const alt = useMemo(
+    () => (scenario ? buildForecast(data, today, forecast.days.length, scenario) : null),
+    [data, today, scenario, forecast.days.length],
+  );
   const pastByDate = useMemo(() => {
     const map = new Map<IsoDate, { name: string; amount: Kurus }[]>();
     for (const t of data.transactions) {
@@ -163,7 +171,14 @@ export function Almanac({
           )}
         </p>
 
-        <Horizon forecast={forecast} month={month} setMonth={setMonth} />
+        <Horizon
+          forecast={forecast}
+          month={month}
+          setMonth={setMonth}
+          compare={alt}
+          compareText={alt ? (n) => scenarioSentence(forecast, alt, n) : undefined}
+          scenario={<ScenarioBar data={data} today={today} onChange={setScenario} />}
+        />
 
         <div
           key={month}

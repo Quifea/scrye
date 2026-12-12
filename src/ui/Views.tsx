@@ -270,6 +270,9 @@ function AccountsSection({
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("bank");
   const [opening, setOpening] = useState("");
+  const [statementDay, setStatementDay] = useState("");
+  const [dueDay, setDueDay] = useState("");
+  const isCard = type === "card";
   const add = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
@@ -277,12 +280,21 @@ function AccountsSection({
     const amount = opening.trim() ? parseAmount(opening) : null;
     const account: Account = { id, name: name.trim(), type };
     if (amount !== null) {
-      account.openingBalance = amount;
+      // Kartta girilen tutar borçtur; toplam bakiyeden düşer.
+      account.openingBalance = isCard ? -Math.abs(amount) : amount;
       account.openingDate = today;
+    }
+    if (isCard) {
+      const s = dayOf(statementDay);
+      const d = dayOf(dueDay);
+      if (s) account.statementDay = s;
+      if (d) account.dueDay = d;
     }
     if (await save([...data.accounts, account], `${account.name} eklendi.`)) {
       setName("");
       setOpening("");
+      setStatementDay("");
+      setDueDay("");
     }
   };
   return (
@@ -292,12 +304,18 @@ function AccountsSection({
         {data.accounts.map((a) => (
           <li key={a.id} className="flex items-baseline gap-3 border-b px-2 py-2.5">
             <span className="text-[17px]">{a.name}</span>
-            <span className="text-soluk text-sm">
-              {ACCOUNT_TYPES[a.type]}
-              {a.type === "card" &&
-                a.statementDay &&
-                `, kesim ${a.statementDay}, son ödeme ${a.dueDay ?? "?"}`}
-            </span>
+            <span className="text-soluk text-sm">{ACCOUNT_TYPES[a.type]}</span>
+            {a.type === "card" && (
+              <CardDays
+                account={a}
+                save={(next) =>
+                  save(
+                    data.accounts.map((x) => (x.id === a.id ? next : x)),
+                    `${a.name} günleri kaydedildi.`,
+                  )
+                }
+              />
+            )}
             <span className="leader" aria-hidden="true" />
             <span className="text-soluk text-sm">
               {a.openingBalance !== undefined
@@ -349,7 +367,31 @@ function AccountsSection({
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Şu anki bakiye (₺)" id="acc-opening">
+        {isCard && (
+          <>
+            <Field label="Kesim günü" id="acc-statement">
+              <Input
+                id="acc-statement"
+                inputMode="numeric"
+                value={statementDay}
+                onChange={(e) => setStatementDay(e.target.value)}
+                placeholder="10"
+                className="w-20"
+              />
+            </Field>
+            <Field label="Son ödeme" id="acc-due">
+              <Input
+                id="acc-due"
+                inputMode="numeric"
+                value={dueDay}
+                onChange={(e) => setDueDay(e.target.value)}
+                placeholder="20"
+                className="w-20"
+              />
+            </Field>
+          </>
+        )}
+        <Field label={isCard ? "Şu anki borç (₺)" : "Şu anki bakiye (₺)"} id="acc-opening">
           <Input
             id="acc-opening"
             inputMode="decimal"
@@ -363,8 +405,65 @@ function AccountsSection({
           <Plus /> Ekle
         </Button>
       </form>
-      <p className="text-soluk mt-3 text-sm">Kart ekstresi ve taksit hesabı Faz 5'te gelecek.</p>
+      <p className="text-soluk mt-3 max-w-[62ch] text-sm">
+        Kartla yapılan harcama bakiyeden kesim gününe göre düştüğü ekstrenin son ödeme gününde
+        çıkar; ekstrenin o gün tamamen ödendiği varsayılır. Kesim ya da son ödeme günü yazılmamış
+        kartın harcaması yapıldığı gün düşer.
+      </p>
     </section>
+  );
+}
+
+function dayOf(text: string): number | undefined {
+  const n = /^\d{1,2}$/.test(text.trim()) ? Number(text.trim()) : NaN;
+  return n >= 1 && n <= 31 ? n : undefined;
+}
+
+/** Kart satırında kesim ve son ödeme günü; alandan çıkınca geçerliyse kaydedilir. */
+function CardDays({ account, save }: { account: Account; save: (a: Account) => void }) {
+  const [statement, setStatement] = useState(String(account.statementDay ?? ""));
+  const [due, setDue] = useState(String(account.dueDay ?? ""));
+  const commit = () => {
+    const s = dayOf(statement);
+    const d = dayOf(due);
+    if (s === account.statementDay && d === account.dueDay) return;
+    if ((statement.trim() && !s) || (due.trim() && !d)) {
+      setStatement(String(account.statementDay ?? ""));
+      setDue(String(account.dueDay ?? ""));
+      return;
+    }
+    const next: Account = { ...account };
+    if (s) next.statementDay = s;
+    else delete next.statementDay;
+    if (d) next.dueDay = d;
+    else delete next.dueDay;
+    save(next);
+  };
+  const box = "h-7 w-12 px-1.5 text-center text-sm";
+  return (
+    <span
+      className="text-soluk flex items-center gap-1.5 text-sm"
+      data-testid={`card-days-${account.id}`}
+    >
+      kesim
+      <Input
+        aria-label={`${account.name} kesim günü`}
+        inputMode="numeric"
+        value={statement}
+        onChange={(e) => setStatement(e.target.value)}
+        onBlur={commit}
+        className={box}
+      />
+      son ödeme
+      <Input
+        aria-label={`${account.name} son ödeme günü`}
+        inputMode="numeric"
+        value={due}
+        onChange={(e) => setDue(e.target.value)}
+        onBlur={commit}
+        className={box}
+      />
+    </span>
   );
 }
 

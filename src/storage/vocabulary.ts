@@ -78,6 +78,8 @@ export const TRANSACTION_FIELDS = {
   item: { tr: "kalem", en: "item" },
   planned: { tr: "planlanan", en: "planned" },
   note: { tr: "aciklama", en: "note" },
+  /** Kart taksit sayısı; isteğe bağlı sütun, yalnız gerektiğinde yazılır. */
+  installments: { tr: "taksit", en: "installments" },
 } as const satisfies FieldSet<string>;
 
 /** Kanonik değer → iki dildeki yazım. */

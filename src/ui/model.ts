@@ -4,6 +4,9 @@
  */
 import {
   addDays,
+  addMonths,
+  debtDueFrom,
+  splitInstallments,
   daysInMonth,
   forecast,
   formatMoney,
@@ -12,16 +15,20 @@ import {
   parseIsoDate,
   sumMoney,
   weekday,
+  type CardCharge,
+  type CardCycle,
   type Forecast,
+  type ForecastCard,
   type IsoDate,
   type Kurus,
   type MonthDay,
   type Occurrence,
   type RecurrenceRule,
   type SettledRef,
+  type PlannedItem,
   type Weekday,
 } from "@/core";
-import { ID_PATTERN, type ScryeData } from "@/storage";
+import { ID_PATTERN, type Account, type ScryeData, type Transaction } from "@/storage";
 
 export const MONTHS = [
   "Ocak",
@@ -185,13 +192,55 @@ export function describeRule(rule: RecurrenceRule): string {
 
 // ---------- hesap ----------
 
-/** Bugünkü toplam bakiye: hesapların açılış bakiyesi + bugüne kadarki işlemler. */
+/** Kesim ve son ödeme günü yazılmış kartın döngüsü; eksikse kart sıradan hesap gibi davranır. */
+export function cardCycleOf(account: Account): CardCycle | undefined {
+  return account.type === "card" && account.statementDay && account.dueDay
+    ? { statementDay: account.statementDay, dueDay: account.dueDay }
+    : undefined;
+}
+
+function chargeOf(t: Transaction): CardCharge {
+  const charge: CardCharge = {
+    id: t.id,
+    name: t.note || t.category || "Kart harcaması",
+    date: t.date,
+    amount: t.amount,
+    kind: t.kind,
+  };
+  if (t.installments && t.installments > 1) charge.installments = t.installments;
+  return charge;
+}
+
+/** Döngüsü olan kartlar ve gerçekleşmiş kart işlemleri; `extra` senaryo harcaması içindir. */
+export function forecastCards(
+  data: ScryeData,
+  today: IsoDate,
+  extra: readonly { accountId: string; charge: CardCharge }[] = [],
+): ForecastCard[] {
+  return data.accounts.flatMap((a) => {
+    const cycle = cardCycleOf(a);
+    if (!cycle) return [];
+    const charges = [
+      ...data.transactions.filter((t) => t.accountId === a.id && t.date <= today).map(chargeOf),
+      ...extra.filter((e) => e.accountId === a.id).map((e) => e.charge),
+    ];
+    return [{ accountId: a.id, name: a.name, cycle, charges }];
+  });
+}
+
+/**
+ * Bugünkü toplam bakiye: hesapların açılış bakiyesi + bugüne kadarki işlemler. Döngüsü olan
+ * kartın harcaması, son ödeme günü gelmemiş taksitleri kadar geri eklenir: o para henüz
+ * hesaptan çıkmadı, tahminde ekstre gününde çıkar.
+ */
 export function currentBalance(data: ScryeData, today: IsoDate): Kurus {
+  const notYetDue = forecastCards(data, today).map((c) => debtDueFrom(c.cycle, c.charges, today));
   return sumMoney([
     ...data.accounts.map((a) => a.openingBalance ?? 0),
     ...data.transactions
       .filter((t) => t.date <= today)
       .map((t) => (t.kind === "income" ? t.amount : -t.amount)),
+    ...notYetDue,
   ]);
 }
 
@@ -201,24 +250,77 @@ export function settledRefs(data: ScryeData): SettledRef[] {
   );
 }
 
-/** Bu ay yapılmış, bir kaleme bağlı olmayan giderler (değişken bütçeden düşer). */
+/**
+ * Bu ay yapılmış, bir kaleme bağlı olmayan giderler (değişken bütçeden düşer). Taksitli alım
+ * değişken harcama değildir: taksitleri ekstrelerde ayrıca görünür.
+ */
 export function variableSpent(data: ScryeData, today: IsoDate): Kurus {
   const month = today.slice(0, 7);
   return sumMoney(
     data.transactions
       .filter(
-        (t) => t.kind === "expense" && !t.itemId && t.date.startsWith(month) && t.date <= today,
+        (t) =>
+          t.kind === "expense" &&
+          !t.itemId &&
+          !t.installments &&
+          t.date.startsWith(month) &&
+          t.date <= today,
       )
       .map((t) => t.amount),
   );
 }
 
-export function buildForecast(data: ScryeData, today: IsoDate, horizonDays = 120): Forecast {
+/** "Bunu alırsam?" sorusu: kaydedilmez, yalnız ikinci tahmin çizgisi için. */
+export interface Scenario {
+  name: string;
+  /** Toplam tutar, pozitif kuruş. */
+  amount: Kurus;
+  installments: number;
+  date: IsoDate;
+  /** Kart seçilirse taksitler ekstrelere, değilse ayda bir tarihten itibaren düşer. */
+  accountId?: string;
+}
+
+export const SCENARIO_ID = "senaryo";
+
+export function buildForecast(
+  data: ScryeData,
+  today: IsoDate,
+  horizonDays = 120,
+  scenario?: Scenario,
+): Forecast {
   const budget = data.config.variableBudget;
+  const account = scenario && data.accounts.find((a) => a.id === scenario.accountId);
+  const onCard = scenario && account && cardCycleOf(account) ? scenario : undefined;
+  const extraItems: PlannedItem[] =
+    scenario && !onCard
+      ? splitInstallments(scenario.amount, Math.max(1, scenario.installments)).map((amount, i) => ({
+          id: `${SCENARIO_ID}-${i + 1}`,
+          name: scenario.name,
+          kind: "expense",
+          amount,
+          rule: { freq: "once", start: addMonths(scenario.date, i) },
+        }))
+      : [];
+  const extraCharges = onCard
+    ? [
+        {
+          accountId: onCard.accountId!,
+          charge: {
+            id: SCENARIO_ID,
+            name: onCard.name,
+            date: onCard.date,
+            amount: onCard.amount,
+            installments: Math.max(1, onCard.installments),
+          },
+        },
+      ]
+    : [];
   return forecast({
     today,
     openingBalance: currentBalance(data, today),
-    items: data.items,
+    cards: forecastCards(data, today, extraCharges),
+    items: [...data.items, ...extraItems],
     horizonDays,
     settled: settledRefs(data),
     lookbackFrom: `${today.slice(0, 7)}-01`,

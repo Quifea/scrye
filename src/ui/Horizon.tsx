@@ -7,7 +7,7 @@
  * yol komutları aynı kalır ve CSS `d` geçişi çizgiyi kaydırır. `d` hem öznitelik hem stil olarak
  * verilir: CSS `d` desteklemeyen motorda (WebKit) çizgi yine görünür, yalnız kaymaz.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Forecast, IsoDate } from "@/core";
 import { cn } from "@/lib/utils";
 import { dateLocative, horizonSummary } from "./dashboard";
@@ -26,6 +26,12 @@ interface Props {
   /** Takvimde açık ay ("2026-12"); ufukta hafifçe vurgulanır. */
   month: string;
   setMonth: (ym: string) => void;
+  /** Senaryo tahmini: varsa ikinci, kesik pirinç çizgi. */
+  compare?: Forecast | null;
+  /** Senaryo satırı (uyarının altında). */
+  scenario?: ReactNode;
+  /** Senaryo farkı, tek cümle. */
+  compareText?: (n: number) => string;
 }
 
 function useWidth(ref: React.RefObject<HTMLElement | null>): number {
@@ -52,7 +58,7 @@ function pathProps(d: string): { d: string; style: CSSProperties } {
   return { d, style: { d: `path("${d}")` } as CSSProperties };
 }
 
-export function Horizon({ forecast, month, setMonth }: Props) {
+export function Horizon({ forecast, month, setMonth, compare, scenario, compareText }: Props) {
   const [range, setRange] = useState<Range>(90);
   const [hover, setHover] = useState<number | null>(null);
   const [drawn, setDrawn] = useState(0); // aralık değişince etiketler solarak gelsin
@@ -63,9 +69,14 @@ export function Horizon({ forecast, month, setMonth }: Props) {
   const n = Math.min(range, days.length);
   const summary = useMemo(() => horizonSummary(forecast, n), [forecast, n]);
 
+  const alt = useMemo(() => compare?.days.slice(0, days.length) ?? null, [compare, days.length]);
+
   const geo = useMemo(() => {
     if (W === 0 || days.length < 2) return null;
-    const vis = days.slice(0, n).map((d) => d.closing);
+    const vis = [
+      ...days.slice(0, n).map((d) => d.closing),
+      ...(alt ?? []).slice(0, n).map((d) => d.closing),
+    ];
     let hi = Math.max(...vis, 0);
     let lo = Math.min(...vis, 0);
     const step = niceStep(hi - lo || 100_00);
@@ -79,11 +90,16 @@ export function Horizon({ forecast, month, setMonth }: Props) {
     let line = `M${x(0)},${y(days[0]!.closing)}`;
     for (let i = 1; i < days.length; i++) line += ` L${x(i)},${y(days[i]!.closing)}`;
     const area = `${line} L${x(days.length - 1)},${y0} L${x(0)},${y0} Z`;
+    let altLine: string | null = null;
+    if (alt && alt.length === days.length) {
+      altLine = `M${x(0)},${y(alt[0]!.closing)}`;
+      for (let i = 1; i < alt.length; i++) altLine += ` L${x(i)},${y(alt[i]!.closing)}`;
+    }
     const idx = days.flatMap((d, i) => (i < n && d.date.startsWith(month) ? [i] : []));
     const band =
       idx.length > 0 ? { x1: x(idx[0]!), x2: x(Math.min(idx.at(-1)! + 1, n - 1)) } : null;
-    return { x, y, y0, line, area, band };
-  }, [W, days, n, month]);
+    return { x, y, y0, line, area, band, altLine };
+  }, [W, days, n, month, alt]);
 
   const choose = (r: Range) => {
     setRange(r);
@@ -145,7 +161,16 @@ export function Horizon({ forecast, month, setMonth }: Props) {
           {first ? "En kötü gün" : "En düşük nokta"} {dayMonth(summary.worst.date)}:{" "}
           {moneyShort(summary.worst.balance)}.
         </small>
+        {compare && compareText && (
+          <small
+            className="text-pirinc mt-0.5 block font-sans text-sm not-italic"
+            data-testid="scenario-text"
+          >
+            {compareText(n)}
+          </small>
+        )}
       </p>
+      {scenario}
 
       <div ref={box} className="horizon relative">
         {geo && (
@@ -237,6 +262,18 @@ export function Horizon({ forecast, month, setMonth }: Props) {
                 clipPath="url(#hz-below)"
                 {...pathProps(geo.line)}
               />
+              {geo.altLine && (
+                <path
+                  className="hz-anim hz-fade"
+                  fill="none"
+                  stroke="var(--pirinc)"
+                  strokeWidth={1.8}
+                  strokeDasharray="5 4"
+                  strokeLinejoin="round"
+                  data-testid="scenario-line"
+                  {...pathProps(geo.altLine)}
+                />
+              )}
             </g>
             <line
               x1={PAD_L}

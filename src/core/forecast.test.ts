@@ -286,3 +286,214 @@ describe("girdi doğrulama", () => {
     expect(() => forecast({ ...base, ...patch })).toThrow(ForecastError);
   });
 });
+
+describe("kredi kartı", () => {
+  // Kesim 20, son ödeme 5 (hafta sonu → pazartesi). 2026-12-20 kesimli ekstrenin son ödemesi
+  // 2027-01-05 salı; 2026-11-20 kesimlinin 2026-12-05 cumartesi → 2026-12-07 (bugünden önce).
+  const kk = {
+    accountId: "kk",
+    name: "Bonus",
+    cycle: { statementDay: 20, dueDay: 5 },
+    charges: [],
+  };
+  const netflix: PlannedItem = {
+    id: "netflix",
+    name: "Netflix",
+    kind: "expense",
+    amount: TL(200),
+    rule: { freq: "monthly", start: "2026-01-12" },
+    accountId: "kk",
+  };
+  const cardBase: ForecastInput = {
+    today: "2026-12-11",
+    openingBalance: TL(1000),
+    items: [netflix],
+    horizonDays: 31,
+    cards: [kk],
+  };
+  const eventsOn = (result: ReturnType<typeof forecast>, date: string) =>
+    result.days.find((d) => d.date === date)?.events ?? [];
+
+  it("karta bağlı kalem son ödeme gününe ekstre olarak kayar", () => {
+    const result = forecast(cardBase);
+    expect(eventsOn(result, "2026-12-12")).toEqual([]);
+    const [event] = eventsOn(result, "2027-01-05");
+    expect(event).toEqual({
+      itemId: "card:kk:2027-01-05",
+      name: "Bonus ekstresi",
+      kind: "expense",
+      amount: -TL(200),
+      nominal: "2026-12-20",
+      date: "2027-01-05",
+      overdue: false,
+      card: {
+        accountId: "kk",
+        closing: "2026-12-20",
+        lines: [
+          {
+            sourceId: "netflix",
+            name: "Netflix",
+            amount: TL(200),
+            sourceDate: "2026-12-12",
+            nominal: "2026-12-12",
+            planned: true,
+          },
+        ],
+      },
+    });
+    expect(closingOn(result, "2027-01-04")).toBe(TL(1000));
+    expect(closingOn(result, "2027-01-05")).toBe(TL(800));
+  });
+
+  it("kalemin taşınmış tarihi ekstreyi belirler", () => {
+    const moved: PlannedItem = {
+      ...netflix,
+      rule: { ...netflix.rule, exceptions: [{ date: "2026-12-12", moveTo: "2026-12-21" }] },
+    };
+    const result = forecast({ ...cardBase, items: [moved], horizonDays: 70 });
+    expect(eventsOn(result, "2027-01-05")).toEqual([]);
+    const [event] = eventsOn(result, "2027-02-05");
+    expect(event?.card?.lines.map((l) => [l.sourceDate, l.nominal])).toEqual([
+      ["2026-12-21", "2026-12-12"],
+      ["2027-01-12", "2027-01-12"],
+    ]);
+    expect(event?.amount).toBe(-TL(400));
+  });
+
+  it("gerçekleşmiş kart kalemi ekstreye girmez", () => {
+    const result = forecast({
+      ...cardBase,
+      settled: [{ itemId: "netflix", nominal: "2026-12-12" }],
+    });
+    expect(result.days.flatMap((d) => d.events)).toEqual([]);
+  });
+
+  it("taksitler aylara yayılır", () => {
+    const result = forecast({
+      ...cardBase,
+      items: [],
+      horizonDays: 100,
+      cards: [
+        {
+          ...kk,
+          charges: [
+            { id: "tel", name: "Telefon", date: "2026-11-25", amount: TL(3600), installments: 3 },
+          ],
+        },
+      ],
+    });
+    const cardEvents = result.days.flatMap((d) => d.events);
+    expect(cardEvents.map((e) => [e.date, e.amount])).toEqual([
+      ["2027-01-05", -TL(1200)],
+      ["2027-02-05", -TL(1200)],
+      ["2027-03-05", -TL(1200)],
+    ]);
+    expect(cardEvents[1]?.card?.lines[0]).toMatchObject({ sourceId: "tel", index: 2, count: 3 });
+    expect(result.months.find((m) => m.month === "2027-02")?.expense).toBe(-TL(1200));
+  });
+
+  it("son ödemesi bugünden önce olan ekstre yok sayılır; gecikme yoktur", () => {
+    const result = forecast({
+      ...cardBase,
+      lookbackFrom: "2026-11-01",
+      cards: [
+        {
+          ...kk,
+          charges: [{ id: "eski", name: "Eski", date: "2026-11-10", amount: TL(999) }],
+        },
+      ],
+    });
+    // 2026-11-12 tekrarı 2026-11-20 ekstresinde (son ödeme 2026-12-07): ödenmiş.
+    expect(result.overdue).toEqual([]);
+    const events = result.days.flatMap((d) => d.events);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.card?.lines.map((l) => l.sourceDate)).toEqual(["2026-12-12"]);
+  });
+
+  it("bugünden önceki kalem ekstresi açıksa sayılır", () => {
+    const item: PlannedItem = { ...netflix, rule: { freq: "once", start: "2026-12-01" } };
+    const withLookback = forecast({ ...cardBase, items: [item], lookbackFrom: "2026-11-01" });
+    expect(eventsOn(withLookback, "2027-01-05")[0]?.amount).toBe(-TL(200));
+    expect(withLookback.overdue).toEqual([]);
+    // Geriye bakış yoksa pencere bugünden başlar.
+    const without = forecast({ ...cardBase, items: [item] });
+    expect(without.days.flatMap((d) => d.events)).toEqual([]);
+  });
+
+  it("son ödeme ufkun son günü dahildir, sonrası değil", () => {
+    expect(forecast({ ...cardBase, horizonDays: 25 }).days.flatMap((d) => d.events)).toEqual([]);
+    const result = forecast({ ...cardBase, horizonDays: 26 });
+    expect(result.days.at(-1)?.date).toBe("2027-01-05");
+    expect(eventsOn(result, "2027-01-05")).toHaveLength(1);
+  });
+
+  it("kart ve banka kalemleri birlikte", () => {
+    const result = forecast({ ...cardBase, items: [netflix, kira, maas] });
+    const day = result.days.find((d) => d.date === "2027-01-05");
+    expect(day?.events.map((e) => e.itemId).sort()).toEqual(["card:kk:2027-01-05", "kira"]);
+    expect(day?.expense).toBe(-TL(15200));
+    expect(closingOn(result, "2027-01-05")).toBe(TL(1000) + TL(30000) - TL(15200));
+    expect(result.firstNegativeDay).toBeNull();
+  });
+
+  it("kart hesabı olmayan accountId normal kalemdir", () => {
+    const bank: PlannedItem = { ...netflix, accountId: "banka" };
+    const result = forecast({ ...cardBase, items: [bank] });
+    expect(eventsOn(result, "2026-12-12")[0]?.itemId).toBe("netflix");
+  });
+
+  it("iade borcu azaltır; yalnız iade gelir olayıdır; sıfır ekstre atlanır", () => {
+    const refund: PlannedItem = {
+      id: "iade",
+      name: "İade",
+      kind: "income",
+      amount: TL(50),
+      rule: { freq: "once", start: "2026-12-14" },
+      accountId: "kk",
+    };
+    const mixed = forecast({ ...cardBase, items: [netflix, refund] });
+    expect(eventsOn(mixed, "2027-01-05")[0]?.amount).toBe(-TL(150));
+
+    const only = forecast({ ...cardBase, items: [refund] });
+    const [event] = eventsOn(only, "2027-01-05");
+    expect(event).toMatchObject({ kind: "income", amount: TL(50) });
+    expect(event?.card?.lines[0]?.amount).toBe(-TL(50));
+
+    const zero = forecast({
+      ...cardBase,
+      cards: [
+        {
+          ...kk,
+          charges: [{ id: "c", name: "İade", date: "2026-12-13", amount: TL(200), kind: "income" }],
+        },
+      ],
+    });
+    expect(zero.days.flatMap((d) => d.events)).toEqual([]);
+  });
+
+  it("iki kartın ekstreleri ayrı olaylardır", () => {
+    const other = { ...kk, accountId: "kk2", name: "Maximum" };
+    const item2: PlannedItem = { ...netflix, id: "spotify", accountId: "kk2" };
+    const result = forecast({ ...cardBase, items: [netflix, item2], cards: [kk, other] });
+    expect(
+      eventsOn(result, "2027-01-05")
+        .map((e) => e.itemId)
+        .sort(),
+    ).toEqual(["card:kk2:2027-01-05", "card:kk:2027-01-05"]);
+  });
+
+  it("kart girdisi doğrulanır", () => {
+    expect(() => forecast({ ...cardBase, cards: [kk, kk] })).toThrow(ForecastError);
+    expect(() =>
+      forecast({ ...cardBase, cards: [{ ...kk, cycle: { statementDay: 32, dueDay: 5 } }] }),
+    ).toThrow(/kesim/);
+    const bad = { id: "x", name: "X", date: "2026-12-01", amount: -5 };
+    expect(() => forecast({ ...cardBase, cards: [{ ...kk, charges: [bad] }] })).toThrow(
+      ForecastError,
+    );
+    const ok = { id: "x", name: "X", date: "2026-12-01", amount: 5 };
+    expect(() => forecast({ ...cardBase, cards: [{ ...kk, charges: [ok, ok] }] })).toThrow(
+      /iki işlem/,
+    );
+  });
+});

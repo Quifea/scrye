@@ -15,13 +15,7 @@ describe("ScryeStore · örnek klasör", () => {
     expect(data.initialized).toBe(true);
     expect(data.config).toMatchObject({ lang: "tr", nick: "Lilith", variableBudget: 600_000 });
     expect(data.accounts.map((a) => a.id)).toEqual(["nakit", "banka", "kart"]);
-    expect(data.items.map((i) => i.id)).toEqual([
-      "kart-ekstresi",
-      "kira",
-      "maas",
-      "spor",
-      "telefon-taksit",
-    ]);
+    expect(data.items.map((i) => i.id)).toEqual(["kira", "maas", "spor", "telefon-taksit"]);
     expect(data.transactions.map((t) => t.id)).toEqual([
       "t-maas-1201",
       "t-kira-1205",

@@ -77,6 +77,14 @@ hesaplar: # accounts
     son_odeme_gunu: 20 # due_day (1-31)
 ```
 
+**Kart:** kesim ve son ödeme günü yazılmış kartta harcama, bakiyeden yapıldığı gün değil, düştüğü
+ekstrenin son ödeme gününde çıkar. Kesim gününe kadar (dahil) yapılan harcama o ayın ekstresine,
+sonrası ertesi ayınkine girer; 31 gibi olmayan günler ayın son gününe iner. Son ödeme, kesimden
+sonraki ilk `son_odeme_gunu`dür; hafta sonuna düşerse pazartesiye kayar. Ekstrenin son ödeme
+gününde tamamen ödendiği varsayılır. Karta bağlı kalemler (abonelik) kendiliğinden çekilmiş sayılır,
+"ödendi" işareti istemez. Kartın `acilis_bakiyesi` borçtur (eksi yazılır). Günleri eksik kart
+sıradan hesap gibi davranır.
+
 ## kurallar/<id>.md
 
 Dosya adı (uzantısız) kalemin kimliğidir. `---` satırları arasında alanlar, altında serbest not.
@@ -114,22 +122,28 @@ Serbest not; uygulama dokunmaz.
 Gerçekleşen işlemler. İlk satır başlıktır; sütun sırası serbesttir, bilinmeyen sütunlar korunur.
 
 ```csv
-id,tarih,tur,tutar,hesap,kategori,kalem,planlanan,aciklama
-t-kira-1205,2026-12-05,gider,15000.00,banka,Ev,kira,2026-12-05,
-t-market-1206,2026-12-06,gider,842.35,kart,Market,,,"Haftalık market, ""indirimli"""
+id,tarih,tur,tutar,hesap,kategori,kalem,planlanan,aciklama,taksit
+t-kira-1205,2026-12-05,gider,15000.00,banka,Ev,kira,2026-12-05,,
+t-market-1206,2026-12-06,gider,842.35,kart,Market,,,"Haftalık market, ""indirimli""",
+t-telefon-1212,2026-12-12,gider,24000.00,kart,Elektronik,,,Telefon,12
 ```
 
-| Sütun       | en         | Zorunlu | Açıklama                                                             |
-| ----------- | ---------- | ------- | -------------------------------------------------------------------- |
-| `id`        | `id`       | evet    | dosyada tekil; küçük harf, rakam, `-`, `_`                           |
-| `tarih`     | `date`     | evet    | dosyanın ayında olmalı                                               |
-| `tur`       | `kind`     | evet    | `gelir` / `gider`                                                    |
-| `tutar`     | `amount`   | evet    | sıfırdan büyük                                                       |
-| `hesap`     | `account`  |         | hesap id'si                                                          |
-| `kategori`  | `category` |         |                                                                      |
-| `kalem`     | `item`     |         | planlanmış bir kalemin ödemesiyse kalemin id'si                      |
-| `planlanan` | `planned`  |         | o tekrarın kalemin takvimindeki tarihi; `kalem` ile birlikte yazılır |
-| `aciklama`  | `note`     |         | virgül ya da tırnak içeriyorsa çift tırnakla                         |
+| Sütun       | en             | Zorunlu | Açıklama                                                             |
+| ----------- | -------------- | ------- | -------------------------------------------------------------------- |
+| `id`        | `id`           | evet    | dosyada tekil; küçük harf, rakam, `-`, `_`                           |
+| `tarih`     | `date`         | evet    | dosyanın ayında olmalı                                               |
+| `tur`       | `kind`         | evet    | `gelir` / `gider`                                                    |
+| `tutar`     | `amount`       | evet    | sıfırdan büyük                                                       |
+| `hesap`     | `account`      |         | hesap id'si                                                          |
+| `kategori`  | `category`     |         |                                                                      |
+| `kalem`     | `item`         |         | planlanmış bir kalemin ödemesiyse kalemin id'si                      |
+| `planlanan` | `planned`      |         | o tekrarın kalemin takvimindeki tarihi; `kalem` ile birlikte yazılır |
+| `aciklama`  | `note`         |         | virgül ya da tırnak içeriyorsa çift tırnakla                         |
+| `taksit`    | `installments` |         | kartla taksitli alımda taksit sayısı (2-48); `tutar` toplamdır       |
+
+`taksit` sütunu isteğe bağlıdır: uygulama onu yalnız dosyada zaten varsa ya da taksitli bir işlem
+eklenince yazar. Taksitler eşit bölünür, kuruş farkı son taksite eklenir; 1. taksit harcamanın
+ekstresine, sonrakiler birer ay sonraki ekstrelere girer.
 
 `kalem` + `planlanan` bir tekrarı "ödendi" yapar: tahmin o tekrarı artık beklemez. Kural sonradan
 değişse de bu bağ bozulmaz.

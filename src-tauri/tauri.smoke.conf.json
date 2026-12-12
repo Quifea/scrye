@@ -7,7 +7,10 @@
         "height": 860,
         "minWidth": 900,
         "minHeight": 600,
-        "focus": false
+        "focus": false,
+        "x": -6000,
+        "y": 40,
+        "skipTaskbar": true
       }
     ]
   }

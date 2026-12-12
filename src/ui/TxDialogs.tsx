@@ -2,7 +2,7 @@
  * İşlem pencereleri: serbest harcama/gelir ekleme ve düzenleme, planlı kalemi "ödendi" işaretleme.
  */
 import { useState, type FormEvent, type ReactNode } from "react";
-import type { ForecastEvent, IsoDate, ItemKind } from "@/core";
+import { chargeSchedule, type ForecastEvent, type IsoDate, type ItemKind } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,7 +23,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { amountInput, categoriesOf, dayMonth, money, newTransactionId, parseAmount } from "./model";
+import {
+  amountInput,
+  cardCycleOf,
+  categoriesOf,
+  dayMonth,
+  money,
+  newTransactionId,
+  parseAmount,
+} from "./model";
+
+const INSTALLMENT_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12, 18, 24];
 
 export type TxDraft =
   | { mode: "new"; kind: ItemKind; date: IsoDate }
@@ -111,10 +121,25 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
   const [category, setCategory] = useState(base.category ?? "");
   const [account, setAccount] = useState(base.accountId ?? "");
   const [note, setNote] = useState(base.note ?? "");
+  const [installments, setInstallments] = useState(base.installments ?? 1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const linked = base.itemId ? data.items.find((i) => i.id === base.itemId) : undefined;
+  const card = data.accounts.find((a) => a.id === account && a.type === "card");
+  const cycle = card ? cardCycleOf(card) : undefined;
+  const canSplit = card !== undefined && kind === "expense" && !base.itemId;
+  const parsed = parseAmount(amount);
+  const schedule =
+    cycle && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      ? chargeSchedule(cycle, {
+          id: base.id,
+          name: "",
+          date,
+          amount: parsed ?? 0,
+          installments: canSplit ? installments : 1,
+        })
+      : [];
   const title =
     draft.mode === "pay"
       ? `${draft.event.name}: ${draft.event.kind === "income" ? "geldi" : "ödendi"}`
@@ -138,6 +163,7 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
       category: category || undefined,
       accountId: account || undefined,
       note: note.trim() || undefined,
+      installments: canSplit && installments > 1 ? installments : undefined,
     };
     const done =
       draft.mode === "pay"
@@ -231,6 +257,35 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
           </Select>
         </Field>
       </div>
+
+      {canSplit && (
+        <Field label="Taksit" id="tx-installments">
+          <Select
+            value={String(installments)}
+            onValueChange={(v) => setInstallments(Number(v ?? 1))}
+          >
+            <SelectTrigger id="tx-installments" className="w-full" data-testid="tx-installments">
+              <SelectValue>{(v: string) => (v === "1" ? "Tek çekim" : `${v} taksit`)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {INSTALLMENT_CHOICES.map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n === 1 ? "Tek çekim" : `${n} taksit`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
+      {card && schedule[0] && (
+        <p className="text-soluk -mt-1 text-sm" data-testid="tx-statement">
+          {cycle!.statementDay
+            ? schedule.length > 1
+              ? `İlk taksit ${dayMonth(schedule[0].statement.due)} ekstresinde, son taksit ${dayMonth(schedule[schedule.length - 1]!.statement.due)} ${schedule[schedule.length - 1]!.statement.due.slice(0, 4)}; ayda ${money(schedule[0].amount)}.`
+              : `${dayMonth(schedule[0].statement.closing)} kesimli ekstreye düşer, ${dayMonth(schedule[0].statement.due)} günü ödenir.`
+            : null}
+        </p>
+      )}
 
       <Field label="Not" id="tx-note">
         <Input

@@ -53,6 +53,8 @@ export interface Transaction {
   itemId?: string;
   planned?: IsoDate;
   note?: string;
+  /** Kartla taksitli alım: taksit sayısı (2-48); tutar toplamdır. */
+  installments?: number;
   /** Uygulamanın tanımadığı sütunlar; yeniden yazarken korunur. */
   extra?: Record<string, string>;
 }
