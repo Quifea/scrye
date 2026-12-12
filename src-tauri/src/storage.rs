@@ -47,8 +47,8 @@ pub struct DataDirInfo {
 
 #[derive(Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-struct Settings {
-    data_dir: Option<PathBuf>,
+pub(crate) struct Settings {
+    pub(crate) data_dir: Option<PathBuf>,
 }
 
 // ---------- yol denetimi ----------
@@ -282,7 +282,7 @@ impl DataDir {
             .ok_or_else(|| "Veri klasörü seçilmedi".to_string())
     }
 
-    fn info(&self) -> DataDirInfo {
+    pub(crate) fn info(&self) -> DataDirInfo {
         let inner = self.inner.lock().expect("durum kilidi");
         DataDirInfo {
             path: inner.root.as_ref().map(|p| display_path(p)),
@@ -290,7 +290,12 @@ impl DataDir {
         }
     }
 
-    fn set_root(&self, app: &AppHandle, root: PathBuf, from_env: bool) -> Result<(), String> {
+    pub(crate) fn set_root(
+        &self,
+        app: &AppHandle,
+        root: PathBuf,
+        from_env: bool,
+    ) -> Result<(), String> {
         let root = root
             .canonicalize()
             .map_err(|e| format!("Klasör açılamadı: {e}"))?;
@@ -346,7 +351,7 @@ fn load_settings(app: &AppHandle) -> Settings {
         .unwrap_or_default()
 }
 
-fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
+pub(crate) fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String> {
     let path = settings_path(app).ok_or("Ayar klasörü bulunamadı")?;
     let dir = path.parent().ok_or("Ayar klasörü bulunamadı")?;
     fs::create_dir_all(dir).map_err(|e| format!("Ayar klasörü açılamadı: {e}"))?;

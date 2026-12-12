@@ -333,6 +333,55 @@ export class ScryeStore {
     await this.put(path, encodeTransactions(list, this.lang, this.files.get(path)?.header));
   }
 
+  /**
+   * Klasördeki veri dosyalarının metni (yedek için). `.scrye/` altı (göç yedekleri) alınmaz.
+   * Diskten okunur: henüz yüklenmemiş dış değişiklik de yedeğe girer.
+   */
+  async snapshot(): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    for (const path of await this.adapter.list()) {
+      if (path.startsWith(".scrye/") || !/\.(md|yaml|csv)$/.test(path)) continue;
+      const text = await this.adapter.read(path);
+      if (text !== null) out[path] = text;
+    }
+    return out;
+  }
+
+  /**
+   * Toplu işlem ekleme (banka ekstresi): her ay dosyası bir kez yazılır. Aynı id'li işlem
+   * varsa değiştirilmez, eklenmez (çağıran tekilleştirmiş olmalı); eklenen sayıyı döner.
+   */
+  async addTransactions(txs: readonly Transaction[]): Promise<number> {
+    const lang = this.lang;
+    const taken = new Set(this.current.transactions.map((t) => t.id));
+    const fresh = txs.filter((t) => !taken.has(t.id));
+    const byPath = new Map<string, Transaction[]>();
+    for (const t of fresh) {
+      const path = transactionsPath(monthKey(t.date), lang);
+      byPath.set(path, [...(byPath.get(path) ?? []), t]);
+    }
+    for (const path of byPath.keys()) this.writable(path);
+    for (const path of byPath.keys()) await this.ensureUnchanged(path);
+    for (const [path, added] of byPath) {
+      const list = this.current.transactions.filter(
+        (t) => transactionsPath(monthKey(t.date), lang) === path,
+      );
+      const header = this.files.get(path)?.header;
+      await this.put(path, encodeTransactions([...list, ...added], lang, header), true);
+    }
+    await this.load();
+    return fresh.length;
+  }
+
+  /** Yedekle birleştirme: verilen dosyaları yazar (her biri yazılabilirlik denetiminden geçer). */
+  async writeFiles(files: Readonly<Record<string, string>>): Promise<void> {
+    const paths = Object.keys(files);
+    for (const path of paths) this.writable(path);
+    for (const path of paths) if (this.files.has(path)) await this.ensureUnchanged(path);
+    for (const path of paths) await this.put(path, files[path]!, true);
+    await this.load();
+  }
+
   /** Eski şemalı klasörü günceller; değişen dosyaların eski hâli `.scrye/yedek/` altına. */
   async migrate(): Promise<ScryeData> {
     const data = this.current;

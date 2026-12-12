@@ -48,6 +48,7 @@ export interface ScryeState {
   pickDir: () => Promise<void>;
   useDefaultDir: () => Promise<void>;
   defaultDirPath: string | null;
+  adoptDir: (info: DataDirInfo) => void;
 }
 
 export function useScrye(): ScryeState {
@@ -143,5 +144,19 @@ export function useScrye(): ScryeState {
     }
   }, []);
 
-  return { store, dir, dirKnown, data, today, run, pickDir, useDefaultDir, defaultDirPath };
+  /** Başka yoldan (yedeği yeni klasöre açma) seçilen klasörü kullan. */
+  const adoptDir = useCallback((info: DataDirInfo) => setDir(info), []);
+
+  return {
+    store,
+    dir,
+    dirKnown,
+    data,
+    today,
+    run,
+    pickDir,
+    useDefaultDir,
+    defaultDirPath,
+    adoptDir,
+  };
 }

@@ -3,8 +3,10 @@
  * ufuk özeti ve Türkçe bulunma ekli tarih. React bilmez; testleri dashboard.test.ts.
  */
 import {
+  addMonths,
   endOfMonth,
   expand,
+  splitInstallments,
   parseIsoDate,
   sumMoney,
   type Forecast,
@@ -12,7 +14,12 @@ import {
   type Kurus,
 } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
-import { MONTHS, shiftMonth } from "./model";
+import { cardCycleOf, MONTHS, shiftMonth } from "./model";
+
+/** Kesim/son ödeme günü olan kartların id'leri. */
+function cardIds(data: ScryeData): Set<string> {
+  return new Set(data.accounts.filter((a) => cardCycleOf(a)).map((a) => a.id));
+}
 
 const OTHER = "Diğer";
 
@@ -31,7 +38,10 @@ function plannedTotals(data: ScryeData, month: string): { income: Kurus; expense
   const { first, last } = monthRange(month);
   const income: Kurus[] = [];
   const expense: Kurus[] = [];
+  const cards = cardIds(data);
   for (const item of data.items) {
+    // Karttaki iade kalemi nakit gelir değildir, ekstreden düşer.
+    if (item.kind === "income" && item.accountId && cards.has(item.accountId)) continue;
     for (const occurrence of expand(item.rule, first, last)) {
       (item.kind === "income" ? income : expense).push(occurrence.amount ?? item.amount);
     }
@@ -74,7 +84,12 @@ export function monthPlanActual(
     sumMoney(past.filter(pred).map((t) => t.amount));
   return {
     month,
-    income: { planned: planned.income, actual: amounts((t) => t.kind === "income") },
+    income: {
+      planned: planned.income,
+      actual: amounts(
+        (t) => t.kind === "income" && !(t.accountId && cardIds(data).has(t.accountId)),
+      ),
+    },
     expense: {
       planned: planned.expense,
       paid: amounts((t) => t.kind === "expense" && !!t.itemId),
@@ -217,14 +232,38 @@ export function categoryBreakdown(
     return found;
   };
 
-  for (const t of pastInMonth(data, month, today)) {
+  // Harcama tarihine göre: işlem kendi ayında (taksitli alımda her taksit kendi ayında),
+  // kart ekstresi ayrıca sayılmaz; karttaki kalemler tekrar günlerinde planlanan sayılır.
+  const cards = cardIds(data);
+  for (const t of data.transactions) {
     if (t.kind !== "expense") continue;
-    row(t.category ?? (t.itemId ? itemCategory.get(t.itemId) : undefined)).paid += t.amount;
+    const category = t.category ?? (t.itemId ? itemCategory.get(t.itemId) : undefined);
+    const shares =
+      t.installments && t.installments > 1
+        ? splitInstallments(t.amount, t.installments)
+        : [t.amount];
+    shares.forEach((amount, i) => {
+      const date = i === 0 ? t.date : addMonths(t.date, i);
+      if (!date.startsWith(month)) return;
+      if (date <= today) row(category).paid += amount;
+      else row(category).planned += amount;
+    });
+  }
+  const { first, last } = monthRange(month);
+  const settled = new Set(
+    data.transactions.flatMap((t) => (t.itemId && t.planned ? [`${t.itemId}|${t.planned}`] : [])),
+  );
+  for (const item of data.items) {
+    if (item.kind !== "expense" || !item.accountId || !cards.has(item.accountId)) continue;
+    for (const o of expand(item.rule, first, last)) {
+      if (settled.has(`${item.id}|${o.nominal}`)) continue;
+      row(item.category).planned += o.amount ?? item.amount;
+    }
   }
   for (const day of forecast.days) {
     if (!day.date.startsWith(month)) continue;
     for (const event of day.events) {
-      if (event.kind !== "expense") continue;
+      if (event.kind !== "expense" || event.card || event.itemId.startsWith("islem:")) continue;
       row(itemCategory.get(event.itemId)).planned += Math.abs(event.amount);
     }
   }

@@ -295,3 +295,46 @@ describe("isSafeRelativePath", () => {
     ["", false],
   ])("%s → %s", (path, ok) => expect(isSafeRelativePath(path)).toBe(ok));
 });
+
+describe("ScryeStore · yedek ve toplu ekleme", () => {
+  it("snapshot veri dosyalarını verir, .scrye altını almaz", async () => {
+    const adapter = sampleAdapter();
+    await adapter.write(".scrye/yedek/surum-0/scrye.yaml", "surum: 0\n");
+    const store = new ScryeStore(adapter);
+    await store.load();
+    const snap = await store.snapshot();
+    expect(Object.keys(snap)).toContain("scrye.yaml");
+    expect(Object.keys(snap).some((p) => p.startsWith(".scrye/"))).toBe(false);
+    expect(snap["kurallar/kira.md"]).toContain("ad: Kira");
+  });
+
+  it("addTransactions ay dosyası başına bir yazma, aynı id'yi atlar", async () => {
+    const adapter = sampleAdapter();
+    const store = new ScryeStore(adapter);
+    await store.load();
+    const before = adapter.writes;
+    const added = await store.addTransactions([
+      { id: "b-1", date: "2026-12-07", kind: "expense", amount: 1000, note: "Kafe" },
+      { id: "b-2", date: "2026-12-08", kind: "expense", amount: 2000 },
+      { id: "b-3", date: "2026-11-30", kind: "income", amount: 500 },
+      { id: "t-kira-1205", date: "2026-12-05", kind: "expense", amount: 1 },
+    ]);
+    expect(added).toBe(3);
+    expect(adapter.writes - before).toBe(2);
+    const data = store.current;
+    expect(data.transactions.map((t) => t.id)).toEqual(
+      expect.arrayContaining(["b-1", "b-2", "b-3", "t-kira-1205"]),
+    );
+    expect(data.transactions.find((t) => t.id === "t-kira-1205")!.amount).toBe(1_500_000);
+  });
+
+  it("writeFiles dosyaları yazar ve yeniden yükler", async () => {
+    const store = new ScryeStore(sampleAdapter());
+    await store.load();
+    await store.writeFiles({
+      "kurallar/yeni.md":
+        '---\nad: Yeni\ntur: gider\ntutar: "10"\ntekrar: tek\nbaslangic: 2026-12-20\n---\n',
+    });
+    expect(store.current.items.map((i) => i.id)).toContain("yeni");
+  });
+});

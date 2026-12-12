@@ -203,7 +203,7 @@ describe("categoryBreakdown", () => {
     expect(categoryBreakdown(data, f, "2026-12", TODAY, 10)).toEqual([
       { category: "Ev", paid: 0, planned: 1_200_000 },
       { category: "Fatura", paid: 70_000, planned: 0 },
-      { category: "Market", paid: 50_000, planned: 0 },
+      { category: "Market", paid: 50_000, planned: 8_888 }, // 25 Aralık ileri tarihli
       { category: "Ulaşım", paid: 40_000, planned: 0 },
       { category: "Sağlık", paid: 5_000, planned: 0 },
       { category: "Diğer", paid: 1_000, planned: 0 },
@@ -214,8 +214,36 @@ describe("categoryBreakdown", () => {
     expect(categoryBreakdown(data, f, "2026-12", TODAY, 3)).toEqual([
       { category: "Ev", paid: 0, planned: 1_200_000 },
       { category: "Fatura", paid: 70_000, planned: 0 },
-      { category: "Diğer", paid: 96_000, planned: 0 },
+      { category: "Diğer", paid: 96_000, planned: 8_888 },
     ]);
+  });
+
+  it("kart: taksit kendi ayında, ekstre ayrıca sayılmaz", () => {
+    const withCard = {
+      ...data,
+      accounts: [
+        ...data.accounts,
+        { id: "kk", name: "Kart", type: "card" as const, statementDay: 10, dueDay: 20 },
+      ],
+      transactions: [
+        ...data.transactions,
+        tx("2026-12-05", "expense", 600_000, {
+          category: "Elektronik",
+          accountId: "kk",
+          installments: 6,
+        }),
+      ],
+    };
+    const fc = buildForecast(withCard, TODAY, 60);
+    const dec = categoryBreakdown(withCard, fc, "2026-12", TODAY, 10);
+    expect(dec.find((r) => r.category === "Elektronik")).toEqual({
+      category: "Elektronik",
+      paid: 100_000,
+      planned: 0,
+    });
+    expect(dec.some((r) => r.category === "Diğer" && r.planned > 0)).toBe(false);
+    const jan = categoryBreakdown(withCard, fc, "2027-01", TODAY, 10);
+    expect(jan.find((r) => r.category === "Elektronik")?.planned).toBe(100_000);
   });
 
   it("gelecek ay yalnız planlı giderler", () => {

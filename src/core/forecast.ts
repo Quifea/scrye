@@ -19,6 +19,7 @@ import {
   daysInMonth,
   diffDays,
   isValidIsoDate,
+  minDate,
   monthKey,
   parseIsoDate,
   type IsoDate,
@@ -294,7 +295,10 @@ export function forecast(input: ForecastInput): Forecast {
   for (const item of input.items) {
     const card = item.accountId !== undefined ? cards.get(item.accountId) : undefined;
     if (card) {
-      for (const occurrence of expand(item.rule, windowStart, horizonEnd)) {
+      // Son ödemesi bugün ya da sonra olan ekstre, en çok ~2 ay önceki harcamayı içerir
+      // (kesimden önceki ay + kesimden son ödemeye kadar); geçen ayın tekrarları da girsin.
+      const cardStart = minDate(windowStart, addDays(input.today, -70));
+      for (const occurrence of expand(item.rule, cardStart, horizonEnd)) {
         if (settled.has(settledKey(item.id, occurrence.nominal))) continue;
         const magnitude = occurrence.amount ?? item.amount;
         const debt = item.kind === "income" ? -magnitude : magnitude;
@@ -387,7 +391,9 @@ function statementEvent(draft: CardStatementDraft): ForecastEvent | null {
   let total = 0;
   for (const line of draft.lines) total += line.amount;
   assertKurus(total, "ekstre toplamı");
-  if (total === 0) return null;
+  // Sıfır ya da eksi (iade borçtan büyük): ödeme yok. Fazla iade kartta alacak olarak kalır;
+  // temkinli taraf: nakde dönmüş sayılmaz.
+  if (total <= 0) return null;
   const lines = [...draft.lines].sort(
     (a, b) =>
       (a.sourceDate < b.sourceDate ? -1 : a.sourceDate > b.sourceDate ? 1 : 0) ||

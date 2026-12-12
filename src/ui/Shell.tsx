@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   CalendarDays,
+  Eye,
+  EyeOff,
   FolderOpen,
   ListChecks,
   Plus,
@@ -29,13 +31,16 @@ import { cn } from "@/lib/utils";
 import { Almanac } from "./Almanac";
 import { ItemDialog, type ItemDraft } from "./ItemDialog";
 import { Mark } from "./Mark";
-import { buildForecast, currentBalance, money } from "./model";
+import { buildForecast, currentBalance, money, setAmountsHidden } from "./model";
 import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
 import { AccountsView, ItemsView, TransactionsView } from "./Views";
+import { TransferSection } from "./Transfer";
 
 type Page = "almanac" | "items" | "transactions" | "accounts";
+
+const PRIVACY_KEY = "scrye.gizlilik";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "almanac", label: "Almanak" },
@@ -51,6 +56,13 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const [tx, setTx] = useState<TxDraft | null>(null);
   const [item, setItem] = useState<ItemDraft | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => localStorage.getItem(PRIVACY_KEY) === "1");
+  setAmountsHidden(hidden); // tutar metinleri bu çizimde buna göre yazılır
+  const togglePrivacy = () =>
+    setHidden((h) => {
+      localStorage.setItem(PRIVACY_KEY, h ? "0" : "1");
+      return !h;
+    });
 
   const balance = useMemo(() => currentBalance(data, today), [data, today]);
   const forecast = useMemo(() => {
@@ -67,6 +79,10 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCommandOpen((o) => !o);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        togglePrivacy();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -132,6 +148,18 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
         <div className="flex-1" />
         {data.readOnly && <span className="text-muhur-acik text-sm">Salt okunur</span>}
         <Button
+          variant="ghost"
+          size="icon"
+          onClick={togglePrivacy}
+          aria-pressed={hidden}
+          aria-label={hidden ? "Tutarları göster (Ctrl H)" : "Tutarları gizle (Ctrl H)"}
+          title={hidden ? "Tutarları göster (Ctrl H)" : "Tutarları gizle (Ctrl H)"}
+          className={hidden ? "text-pirinc" : "text-soluk"}
+          data-testid="privacy-toggle"
+        >
+          {hidden ? <EyeOff /> : <Eye />}
+        </Button>
+        <Button
           variant="outline"
           onClick={() => setCommandOpen(true)}
           className="text-soluk"
@@ -196,7 +224,20 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
           onEdit={(t) => setTx({ mode: "edit", tx: t })}
         />
       )}
-      {page === "accounts" && <AccountsView data={data} today={today} store={store} run={run} />}
+      {page === "accounts" && (
+        <>
+          <AccountsView data={data} today={today} store={store} run={run} />
+          <div className="max-w-5xl px-8 pb-12">
+            <TransferSection
+              data={data}
+              store={store}
+              today={today}
+              run={run}
+              adoptDir={state.adoptDir}
+            />
+          </div>
+        </>
+      )}
 
       <TxDialog
         draft={tx}

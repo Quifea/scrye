@@ -415,9 +415,10 @@ describe("kredi kartı", () => {
     const withLookback = forecast({ ...cardBase, items: [item], lookbackFrom: "2026-11-01" });
     expect(eventsOn(withLookback, "2027-01-05")[0]?.amount).toBe(-TL(200));
     expect(withLookback.overdue).toEqual([]);
-    // Geriye bakış yoksa pencere bugünden başlar.
+    // Geriye bakış olmasa da kart kalemleri ~70 gün geriden açılır: geçen ayın tekrarı
+    // henüz ödenmemiş ekstrede.
     const without = forecast({ ...cardBase, items: [item] });
-    expect(without.days.flatMap((d) => d.events)).toEqual([]);
+    expect(eventsOn(without, "2027-01-05")[0]?.amount).toBe(-TL(200));
   });
 
   it("son ödeme ufkun son günü dahildir, sonrası değil", () => {
@@ -442,7 +443,7 @@ describe("kredi kartı", () => {
     expect(eventsOn(result, "2026-12-12")[0]?.itemId).toBe("netflix");
   });
 
-  it("iade borcu azaltır; yalnız iade gelir olayıdır; sıfır ekstre atlanır", () => {
+  it("iade borcu azaltır; sıfır ya da eksi ekstre olay değildir", () => {
     const refund: PlannedItem = {
       id: "iade",
       name: "İade",
@@ -454,10 +455,9 @@ describe("kredi kartı", () => {
     const mixed = forecast({ ...cardBase, items: [netflix, refund] });
     expect(eventsOn(mixed, "2027-01-05")[0]?.amount).toBe(-TL(150));
 
+    // Yalnız iade: ödeme yok, fazla iade kartta alacak kalır (nakde dönmüş sayılmaz).
     const only = forecast({ ...cardBase, items: [refund] });
-    const [event] = eventsOn(only, "2027-01-05");
-    expect(event).toMatchObject({ kind: "income", amount: TL(50) });
-    expect(event?.card?.lines[0]?.amount).toBe(-TL(50));
+    expect(eventsOn(only, "2027-01-05")).toEqual([]);
 
     const zero = forecast({
       ...cardBase,

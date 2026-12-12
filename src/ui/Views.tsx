@@ -1,6 +1,7 @@
 /**
  * Liste sayfaları: Kalemler, İşlemler, Hesaplar (hesaplar, kategoriler, ayarlar).
  */
+import { toast } from "sonner";
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { nextOccurrences, sumMoney, type IsoDate, type ItemKind } from "@/core";
@@ -277,7 +278,17 @@ function AccountsSection({
     e.preventDefault();
     if (!name.trim()) return;
     const id = uniqueId(slugify(name), new Set(data.accounts.map((a) => a.id)));
-    const amount = opening.trim() ? parseAmount(opening) : null;
+    const amount = opening.trim() ? parseAmount(opening.replace(/^[-−]/, "")) : null;
+    if (opening.trim() && amount === null) {
+      toast.error("Tutarı 250 ya da 1.250,50 gibi yaz.");
+      return;
+    }
+    if (isCard && (statementDay.trim() || dueDay.trim())) {
+      if (!dayOf(statementDay) || !dayOf(dueDay)) {
+        toast.error("Kesim ve son ödeme günü 1 ile 31 arasında olmalı.");
+        return;
+      }
+    }
     const account: Account = { id, name: name.trim(), type };
     if (amount !== null) {
       // Kartta girilen tutar borçtur; toplam bakiyeden düşer.
@@ -375,8 +386,8 @@ function AccountsSection({
                 inputMode="numeric"
                 value={statementDay}
                 onChange={(e) => setStatementDay(e.target.value)}
-                placeholder="10"
-                className="w-20"
+                placeholder="örn. 10"
+                className="w-24"
               />
             </Field>
             <Field label="Son ödeme" id="acc-due">
@@ -385,8 +396,8 @@ function AccountsSection({
                 inputMode="numeric"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                placeholder="20"
-                className="w-20"
+                placeholder="örn. 20"
+                className="w-24"
               />
             </Field>
           </>
@@ -428,6 +439,7 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
     const d = dayOf(due);
     if (s === account.statementDay && d === account.dueDay) return;
     if ((statement.trim() && !s) || (due.trim() && !d)) {
+      toast.error("Kesim ve son ödeme günü 1 ile 31 arasında olmalı.");
       setStatement(String(account.statementDay ?? ""));
       setDue(String(account.dueDay ?? ""));
       return;

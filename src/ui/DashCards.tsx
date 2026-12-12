@@ -8,7 +8,7 @@ import type { Forecast, IsoDate, Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
 import { cn } from "@/lib/utils";
 import { categoryBreakdown, monthEstimate, monthPlanActual } from "./dashboard";
-import { moneyShort, MONTHS, shiftMonth } from "./model";
+import { amountsHidden, HIDDEN_AMOUNT, moneyShort, MONTHS, shiftMonth } from "./model";
 
 interface Props {
   data: ScryeData;
@@ -151,6 +151,8 @@ function Total({ label, value, empty }: { label: string; value: Kurus | null; em
       <span className="text-base">{label}</span>
       {value === null ? (
         <span className="text-soluk text-sm">{empty}</span>
+      ) : amountsHidden() ? (
+        <span className="font-display text-right text-2xl font-medium">{HIDDEN_AMOUNT}</span>
       ) : (
         <NumberFlow
           value={Math.abs(value) / 100}

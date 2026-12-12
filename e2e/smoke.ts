@@ -26,6 +26,8 @@ if (process.platform !== "win32") {
 
 const work = mkdtempSync(join(tmpdir(), "scrye-smoke-"));
 const dataDir = join(work, "veri");
+const transferDir = join(work, "aktar");
+mkdirSync(transferDir, { recursive: true });
 cpSync(join(ROOT, "examples", "ornek-veri"), dataDir, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
@@ -46,6 +48,7 @@ function startApp(): ChildProcess {
       env: {
         ...process.env,
         SCRYE_DATA_DIR: dataDir,
+        SCRYE_TRANSFER_DIR: transferDir,
         WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --disable-features=CalculateNativeWinOcclusion --disable-renderer-backgrounding --disable-backgrounding-occluded-windows`,
         WEBVIEW2_USER_DATA_FOLDER: join(work, "webview"),
       },
@@ -274,6 +277,68 @@ async function main() {
   await until("senaryo kapandı", async () => (await lineCount()) === 0);
   ok(
     "kartla 6 taksit: CSV'de taksit sütunu, ekstrede 1/6 satırı; senaryo ikinci çizgi çizdi, kapanınca sildi",
+  );
+
+  // 9. Faz 6: gizlilik modu, yedek (düz + şifreli), banka ekstresi, yedekten birleştirme.
+  const prophecy = () => page.getByTestId("prophecy").innerText();
+  await page.getByTestId("nav-almanac").click();
+  await page.getByTestId("privacy-toggle").click();
+  await until("tutarlar gizli", async () => (await prophecy()).includes("••••"));
+  await page.screenshot({ path: join(OUT, "8-gizlilik.png"), fullPage: true });
+  await page.getByTestId("privacy-toggle").click();
+  await until("tutarlar açık", async () => !(await prophecy()).includes("••••"));
+
+  await page.getByTestId("nav-accounts").click();
+  await page.getByTestId("transfer").waitFor({ timeout: STEP_TIMEOUT });
+  const zipPath = join(transferDir, "disa-aktar.zip");
+  await page.getByTestId("backup-save").click();
+  await until("zip yedeği", async () => readFileSync(zipPath).subarray(0, 2).toString() === "PK");
+  await page.getByTestId("backup-encrypt").check();
+  await page.locator("#bk-pw").fill("duman-parola-1");
+  await page.locator("#bk-pw2").fill("duman-parola-1");
+  await page.getByTestId("backup-save").click();
+  await until(
+    "şifreli yedek",
+    async () =>
+      readFileSync(join(transferDir, "disa-aktar.scrye")).subarray(0, 9).toString() === "SCRYEENC1",
+  );
+
+  writeFileSync(
+    join(transferDir, "ice-aktar.csv"),
+    "Hesap Hareketleri\nMüşteri;Duman\n\nTarih;Açıklama;Borç;Alacak;Bakiye\n" +
+      "10.12.2026;KAFE DUMAN;85,50;;1.000,00\n11.12.2026;HAVALE GELEN;;1.250,00;2.164,50\n",
+  );
+  await page.getByTestId("bank-open").click();
+  await page.getByTestId("bank-summary").getByText("2 yeni").waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "9-banka.png"), fullPage: true });
+  await page.getByTestId("bank-add").click();
+  await until("banka satırları", async () => {
+    const csv = readFileSync(monthCsv(), "utf8");
+    return csv.includes(",gider,85.50,") && csv.includes(",gelir,1250.00,");
+  });
+  await page.getByTestId("bank-open").click();
+  await page.getByTestId("bank-summary").getByText("0 yeni").waitFor({ timeout: STEP_TIMEOUT });
+  await page.keyboard.press("Escape");
+
+  const maasPath = join(dataDir, "kurallar", "maas.md");
+  rmSync(maasPath);
+  cpSync(zipPath, join(transferDir, "ice-aktar.zip"));
+  await page.getByTestId("restore-open").click();
+  await page
+    .getByTestId("restore-plan")
+    .getByText("Yalnız yedekte (eklenecek)")
+    .waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "10-geri-yukle.png"), fullPage: true });
+  await page.getByTestId("restore-merge").click();
+  await until("maas.md geri geldi", async () => {
+    try {
+      return readFileSync(maasPath, "utf8").includes("ad: Maaş");
+    } catch {
+      return false;
+    }
+  });
+  ok(
+    "gizlilik modu tutarları gizledi; .zip ve şifreli .scrye yedeği yazıldı; banka CSV'sinden 2 işlem, ikinci seferde 0 yeni; silinen maas.md yedekten birleştirmeyle geri geldi",
   );
 
   await browser.close().catch(() => {});

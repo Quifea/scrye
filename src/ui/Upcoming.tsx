@@ -114,6 +114,26 @@ export function Upcoming({
               {events.map((e) => {
                 const warn = neg !== null && date === neg;
                 if (e.card) return <StatementRow key={e.itemId} event={e} warn={warn} />;
+                if (e.itemId.startsWith("islem:")) {
+                  // İleri tarihli, zaten kayıtlı işlem: işaretlenecek bir şey yok.
+                  return (
+                    <li
+                      key={e.itemId}
+                      className={cn(
+                        "flex items-baseline gap-2 py-1",
+                        e.amount > 0 && "text-yosun",
+                        warn && "text-muhur-acik",
+                      )}
+                      title="İleri tarihli kayıtlı işlem"
+                    >
+                      <span className="w-[15px] shrink-0" aria-hidden="true" />
+                      <span>{e.name}</span>
+                      <span className="text-soluk text-sm">kayıtlı</span>
+                      <span className="leader" aria-hidden="true" />
+                      <span>{money(e.amount, { signed: true })}</span>
+                    </li>
+                  );
+                }
                 const gone = leaving.has(e.itemId + e.nominal);
                 return (
                   <li
@@ -191,8 +211,10 @@ function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) 
           >
             ▸
           </span>
-          <span className="hover:underline">{event.name}</span>
-          <span className="text-soluk text-sm">kesim {dayMonth(card.closing)}</span>
+          <span className="min-w-0 truncate hover:underline">{event.name}</span>
+          <span className="text-soluk shrink-0 text-sm whitespace-nowrap">
+            kesim {dayMonth(card.closing)}
+          </span>
           <span className="leader" aria-hidden="true" />
           <span>{money(event.amount, { signed: true })}</span>
         </summary>

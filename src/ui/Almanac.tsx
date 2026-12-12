@@ -22,6 +22,8 @@ import {
   shiftMonth,
   WEEKDAYS,
   type Scenario,
+  amountsHidden,
+  HIDDEN_AMOUNT,
 } from "./model";
 import { DashCards } from "./DashCards";
 import { Horizon } from "./Horizon";
@@ -144,13 +146,17 @@ export function Almanac({
           data-testid="prophecy"
         >
           Elinde{" "}
-          <NumberFlow
-            value={balance / 100}
-            locales="tr-TR"
-            format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-            suffix=" ₺"
-            className={cn(balance < 0 && "text-muhur-acik")}
-          />{" "}
+          {amountsHidden() ? (
+            <span>{HIDDEN_AMOUNT}</span>
+          ) : (
+            <NumberFlow
+              value={balance / 100}
+              locales="tr-TR"
+              format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+              suffix=" ₺"
+              className={cn(balance < 0 && "text-muhur-acik")}
+            />
+          )}{" "}
           var.{" "}
           {monthNeg ? (
             <>

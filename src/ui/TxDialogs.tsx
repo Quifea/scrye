@@ -128,7 +128,8 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
   const linked = base.itemId ? data.items.find((i) => i.id === base.itemId) : undefined;
   const card = data.accounts.find((a) => a.id === account && a.type === "card");
   const cycle = card ? cardCycleOf(card) : undefined;
-  const canSplit = card !== undefined && kind === "expense" && !base.itemId;
+  // Taksit yalnız kesim/son ödeme günü yazılmış kartta anlamlı.
+  const canSplit = cycle !== undefined && kind === "expense" && !base.itemId;
   const parsed = parseAmount(amount);
   const schedule =
     cycle && /^\d{4}-\d{2}-\d{2}$/.test(date)

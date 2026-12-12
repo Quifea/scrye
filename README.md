@@ -77,6 +77,20 @@ Her tekrarın iki tarihi vardır: **nominal** (kuralın takvimindeki gün, tekra
 **date** (paranın gerçekten hareket ettiği gün, hafta sonu kaydırması ya da elle taşıma sonrası).
 Ödenen işlem kurala `kalem + nominal` ile bağlanır; kural sonradan değişse de geçmiş bozulmaz.
 
+## Yedek, aktarma ve gizlilik (`src/io/`, `src-tauri/src/transfer.rs`)
+
+- **Tam yedek:** veri klasörünün `.zip` kopyası. İstenirse parolayla şifreli `.scrye` dosyası
+  (PBKDF2-SHA256 600.000 tur + AES-256-GCM, tarayıcının kendi WebCrypto'su). Parola unutulursa
+  yedek açılamaz.
+- **Dışa aktarma:** tek JSON (tutarlar metin, ondalıklı sayı yok) ve Excel için CSV (`;`, virgüllü
+  tutar, GG.AA.YYYY).
+- **Geri yükleme:** önce önizleme (yeni, aynı, çakışan dosyalar); sonra yeni boş bir klasöre açma ya
+  da bu klasörle birleştirme (işlemler id ile birleşir, çakışan diğer dosyalarda mevcut olan kalır).
+- **Banka ekstresi CSV'si:** sütunlar eşlenir, aynı işlem iki kez eklenmez.
+- **Gizlilik modu:** göz düğmesi ya da `Ctrl H`; tutarlar `•••• ₺` olur.
+- **Sıfır dış istek:** CSP yalnız uygulamanın kendisine izin verir, fontlar pakette, telemetri yok.
+  `src/privacy.test.ts` bunu kaynakta ve derlenmiş pakette denetler.
+
 ## Lisans
 
 MIT

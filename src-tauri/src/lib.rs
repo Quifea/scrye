@@ -1,4 +1,5 @@
 mod storage;
+mod transfer;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -18,6 +19,9 @@ pub fn run() {
             storage::storage_read,
             storage::storage_write,
             storage::storage_remove,
+            transfer::export_save,
+            transfer::import_pick,
+            transfer::restore_new_folder,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

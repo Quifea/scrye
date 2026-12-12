@@ -102,11 +102,27 @@ function groupKurus(abs: Kurus, decimals: boolean): string {
   return decimals ? `${grouped},${String(abs % 100).padStart(2, "0")}` : grouped;
 }
 
+// ---------- gizlilik ----------
+
+/**
+ * Gizlilik modu: açıkken ekrandaki tutarlar "•••• ₺" olur (bulanıklaştırmak yerine hiç
+ * yazılmaz; ekran görüntüsünden geri okunamaz). Kabuk her çizimde ayarlar.
+ */
+let amountsAreHidden = false;
+export const HIDDEN_AMOUNT = "•••• ₺";
+export function setAmountsHidden(hidden: boolean): void {
+  amountsAreHidden = hidden;
+}
+export function amountsHidden(): boolean {
+  return amountsAreHidden;
+}
+
 /**
  * Tam tutar, almanak biçiminde "1.392,35 ₺"; eksi işareti gerçek eksi (−).
  * `signed` ise artıya + konur. TRY dışındaki para birimi Intl ile yazılır.
  */
 export function money(kurus: Kurus, opts: { signed?: boolean; currency?: string } = {}): string {
+  if (amountsAreHidden) return HIDDEN_AMOUNT;
   const currency = opts.currency ?? "TRY";
   const abs = Math.abs(kurus);
   const text = currency === "TRY" ? `${groupKurus(abs, true)} ₺` : formatMoney(abs, currency);
@@ -116,6 +132,7 @@ export function money(kurus: Kurus, opts: { signed?: boolean; currency?: string 
 
 /** Takvim hücresi için kuruşsuz kısa tutar: "17.522 ₺", "−85 ₺". */
 export function moneyShort(kurus: Kurus): string {
+  if (amountsAreHidden) return HIDDEN_AMOUNT;
   const text = `${groupKurus(Math.abs(kurus), false)} ₺`;
   return kurus < 0 ? `−${text}` : text;
 }
@@ -211,17 +228,22 @@ function chargeOf(t: Transaction): CardCharge {
   return charge;
 }
 
-/** Döngüsü olan kartlar ve gerçekleşmiş kart işlemleri; `extra` senaryo harcaması içindir. */
+/**
+ * Döngüsü olan kartlar ve kart işlemleri; `extra` senaryo harcaması içindir. `upTo` verilirse
+ * yalnız o tarihe kadarki işlemler (bakiye hesabı); verilmezse ileri tarihliler de (tahmin).
+ */
 export function forecastCards(
   data: ScryeData,
-  today: IsoDate,
+  upTo?: IsoDate,
   extra: readonly { accountId: string; charge: CardCharge }[] = [],
 ): ForecastCard[] {
   return data.accounts.flatMap((a) => {
     const cycle = cardCycleOf(a);
     if (!cycle) return [];
     const charges = [
-      ...data.transactions.filter((t) => t.accountId === a.id && t.date <= today).map(chargeOf),
+      ...data.transactions
+        .filter((t) => t.accountId === a.id && (upTo === undefined || t.date <= upTo))
+        .map(chargeOf),
       ...extra.filter((e) => e.accountId === a.id).map((e) => e.charge),
     ];
     return [{ accountId: a.id, name: a.name, cycle, charges }];
@@ -302,6 +324,17 @@ export function buildForecast(
           rule: { freq: "once", start: addMonths(scenario.date, i) },
         }))
       : [];
+  // İleri tarihli işlemler (kart dışı): tarihlerinde tek seferlik kalem gibi.
+  const cardIds = new Set(data.accounts.filter((a) => cardCycleOf(a)).map((a) => a.id));
+  const futureItems: PlannedItem[] = data.transactions
+    .filter((t) => t.date > today && !(t.accountId && cardIds.has(t.accountId)))
+    .map((t) => ({
+      id: `islem:${t.id}`,
+      name: t.note || t.category || (t.kind === "income" ? "Gelir" : "Harcama"),
+      kind: t.kind,
+      amount: t.amount,
+      rule: { freq: "once", start: t.date },
+    }));
   const extraCharges = onCard
     ? [
         {
@@ -319,8 +352,8 @@ export function buildForecast(
   return forecast({
     today,
     openingBalance: currentBalance(data, today),
-    cards: forecastCards(data, today, extraCharges),
-    items: [...data.items, ...extraItems],
+    cards: forecastCards(data, undefined, extraCharges),
+    items: [...data.items, ...futureItems, ...extraItems],
     horizonDays,
     settled: settledRefs(data),
     lookbackFrom: `${today.slice(0, 7)}-01`,
