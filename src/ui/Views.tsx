@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   amountInput,
+  amountsHidden,
   categoriesOf,
   dayMonth,
   dayMonthWeekday,
@@ -577,6 +578,7 @@ function SettingsSection({
         <Field label="Aylık değişken harcama bütçesi (₺)" id="set-budget">
           <Input
             id="set-budget"
+            type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}

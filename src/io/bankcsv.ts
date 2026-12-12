@@ -53,6 +53,34 @@ export interface BankRowError {
   message: string;
 }
 
+// ---- kodlama ----
+
+export type BankTextEncoding = "utf-8" | "windows-1254" | "utf-16le" | "utf-16be";
+
+/**
+ * Banka dosyasının baytlarını metne çevirir. Türk bankaları ekstreyi çoğu zaman UTF-8 değil
+ * Windows-1254 (ya da Türkçe harflerde aynı baytları kullanan ISO-8859-9) ile verir.
+ * Sıra: UTF-16 BOM'u → UTF-8 BOM'u → katı UTF-8 → Windows-1254. BOM metne girmez.
+ * Windows-1254 her baytı bir karaktere eşler; bu yüzden son çare olarak hiç hata vermez.
+ */
+export function decodeBankText(bytes: Uint8Array): { text: string; encoding: BankTextEncoding } {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return { text: new TextDecoder("utf-16le").decode(bytes.subarray(2)), encoding: "utf-16le" };
+  }
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return { text: new TextDecoder("utf-16be").decode(bytes.subarray(2)), encoding: "utf-16be" };
+  }
+  const body =
+    bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? bytes.subarray(3) : bytes;
+  try {
+    // ignoreBOM: BOM'u yukarıda kendimiz attık; ikinci bir BOM varsa metinde kalsın.
+    const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(body);
+    return { text, encoding: "utf-8" };
+  } catch {
+    return { text: new TextDecoder("windows-1254").decode(body), encoding: "windows-1254" };
+  }
+}
+
 // ---- CSV okuma ----
 
 /** Hoşgörülü ayrıştırıcı: hücre ortasındaki tırnak düz karakter sayılır, kapanmamış tırnak dosya sonuna kadar sürer. */

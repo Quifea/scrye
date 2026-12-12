@@ -53,6 +53,7 @@ function data(partial: Partial<ScryeData> = {}): ScryeData {
     ],
     issues: [],
     brokenFiles: [],
+    skippedFiles: [],
     readOnly: false,
     needsMigration: false,
     ...partial,

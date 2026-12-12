@@ -37,6 +37,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   amountInput,
+  amountsHidden,
   categoriesOf,
   fullDate,
   describeRule,
@@ -254,6 +255,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         >
           <Input
             id="item-amount"
+            type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}

@@ -8,7 +8,7 @@
  *  - Uygulamanın kendi yazdığı değişiklik izleyiciden gelince yeniden yükleme yapılmaz.
  */
 import { monthKey } from "../core";
-import { StorageError, type StorageAdapter } from "./adapter";
+import { asciiFileName, StorageError, type StorageAdapter } from "./adapter";
 import { decodeAccounts, encodeAccounts } from "./accounts";
 import { decodeConfig, defaultConfig, encodeConfig } from "./config";
 import type { Issue } from "./issues";
@@ -34,9 +34,36 @@ export interface ScryeData {
   issues: Issue[];
   /** Hatalı, bu yüzden üstüne yazılmayacak dosyalar. */
   brokenFiles: string[];
+  /**
+   * Adı kurala uymadığı (Türkçe harf, boşluk…) için okunmayan veri dosyaları; her biri için
+   * `issues` içinde bir uyarı da var. Bunlar tam yedeğe de giremez (bkz. `backupSnapshot`).
+   */
+  skippedFiles: string[];
   readOnly: boolean;
   /** Şema eski; `migrate()` çağrılmalı. */
   needsMigration: boolean;
+}
+
+/** Tam yedeğin içeriği ve adı yüzünden dışarıda kalan dosyalar. */
+export interface BackupSnapshot {
+  /** Yol → metin; `createBackup`a verilir. */
+  files: Record<string, string>;
+  /** Adı kurala uymadığı için okunamayan, yedeğe girmeyen dosyalar (gösterim için). */
+  skipped: string[];
+}
+
+/** Okunmayan dosya için kullanıcıya gösterilecek uyarı. */
+export function skippedFileIssue(path: string): Issue {
+  const parts = path.split("/");
+  const name = parts[parts.length - 1]!;
+  const fileOk = /^[A-Za-z0-9._-]+$/.test(name);
+  return {
+    severity: "warning",
+    file: path,
+    message: fileOk
+      ? "klasör adında Türkçe harf, boşluk ya da desteklenmeyen işaret var; okunmadı. Klasörün adını yalnız küçük harf, rakam, - ve _ ile değiştir."
+      : `dosya adında Türkçe harf, boşluk ya da desteklenmeyen işaret var; okunmadı. Adını yalnız küçük harf, rakam, - ve _ ile değiştir (ör. ${asciiFileName(name)}).`,
+  };
 }
 
 export class ConflictError extends StorageError {
@@ -85,7 +112,11 @@ export class ScryeStore {
   async load(): Promise<ScryeData> {
     const files = new Map<string, FileState>();
     const issues: Issue[] = [];
-    const paths = await this.adapter.list();
+    const [paths, skippedFiles] = await Promise.all([
+      this.adapter.list(),
+      this.adapter.listSkipped(),
+    ]);
+    for (const path of skippedFiles) issues.push(skippedFileIssue(path));
     const read = async (path: string) => (await this.adapter.read(path)) ?? "";
 
     const configText = await this.adapter.read(CONFIG_FILE);
@@ -192,6 +223,7 @@ export class ScryeStore {
       transactions,
       issues,
       brokenFiles: [...files].filter(([, s]) => s.broken).map(([p]) => p),
+      skippedFiles,
       readOnly: decoded?.tooNew ?? false,
       needsMigration: initialized && !decoded?.tooNew && config.version < this.schemaVersion,
     };
@@ -338,13 +370,23 @@ export class ScryeStore {
    * Diskten okunur: henüz yüklenmemiş dış değişiklik de yedeğe girer.
    */
   async snapshot(): Promise<Record<string, string>> {
-    const out: Record<string, string> = {};
-    for (const path of await this.adapter.list()) {
-      if (path.startsWith(".scrye/") || !/\.(md|yaml|csv)$/.test(path)) continue;
+    return (await this.backupSnapshot()).files;
+  }
+
+  /**
+   * `snapshot` ile aynı dosyalar, ek olarak adı yüzünden okunamayıp yedeğe girmeyenlerin
+   * listesi (yedek ekranı "N dosya adı yüzünden yedeğe girmedi" diyebilsin). Uzantı büyük/küçük
+   * harf duyarsız: `kurallar/x.MD` yüklenirken okunuyorsa yedeğe de girer.
+   */
+  async backupSnapshot(): Promise<BackupSnapshot> {
+    const files: Record<string, string> = {};
+    const [paths, skipped] = await Promise.all([this.adapter.list(), this.adapter.listSkipped()]);
+    for (const path of paths) {
+      if (path.startsWith(".scrye/") || !/\.(md|yaml|csv)$/i.test(path)) continue;
       const text = await this.adapter.read(path);
-      if (text !== null) out[path] = text;
+      if (text !== null) files[path] = text;
     }
-    return out;
+    return { files, skipped };
   }
 
   /**

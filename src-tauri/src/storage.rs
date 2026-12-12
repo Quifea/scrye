@@ -25,6 +25,9 @@ const MAX_FILES: usize = 20_000;
 const MAX_DEPTH: usize = 8;
 const ALLOWED_EXTENSIONS: [&str; 3] = ["md", "yaml", "csv"];
 const TMP_MARKER: &str = ".scrye-tmp-";
+/// Adı kurala uymadığı için okunmayan dosyalar yalnız bu klasörlerde bildirilir (iki dil).
+const KNOWN_DATA_DIRS: [&str; 4] = ["kurallar", "rules", "islemler", "transactions"];
+const MAX_SKIPPED: usize = 1_000;
 
 #[derive(Default)]
 pub struct DataDir {
@@ -126,14 +129,42 @@ fn to_relative(root: &Path, path: &Path) -> Option<String> {
 
 // ---------- dosya işleri ----------
 
+/// Klasör taraması: okunabilen dosyalar ve adı kurala uymadığı için atlananlar.
+#[derive(Default, Debug, PartialEq)]
+pub struct Listing {
+    /// Güvenli göreli yollar (okuma/yazma komutlarının kabul ettiği).
+    pub files: Vec<String>,
+    /// Tanıdık veri klasörlerinde (kurallar, islemler…) uzantısı uygun ama adı ASCII kuralına
+    /// uymayan (Türkçe harf, boşluk…) dosyalar; yalnız gösterim içindir, okunamaz.
+    pub skipped: Vec<String>,
+}
+
 pub fn list_files(root: &Path) -> Result<Vec<String>, String> {
-    let mut out = Vec::new();
+    Ok(scan(root)?.files)
+}
+
+pub fn scan(root: &Path) -> Result<Listing, String> {
+    let mut out = Listing::default();
     walk(root, root, 0, &mut out)?;
-    out.sort();
+    out.files.sort();
+    out.skipped.sort();
     Ok(out)
 }
 
-fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<String>) -> Result<(), String> {
+/// Kurala uymayan adı gösterim için göreli metne çevirir; tanıdık bir veri klasöründe değilse None.
+fn skipped_relative(root: &Path, path: &Path) -> Option<String> {
+    let rel = path.strip_prefix(root).ok()?;
+    let parts: Vec<String> = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    if parts.len() < 2 || !KNOWN_DATA_DIRS.contains(&parts[0].as_str()) {
+        return None;
+    }
+    Some(parts.join("/"))
+}
+
+fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Listing) -> Result<(), String> {
     if depth > MAX_DEPTH {
         return Ok(());
     }
@@ -155,14 +186,16 @@ fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<String>) -> Result<
                 continue;
             }
             walk(root, &path, depth + 1, out)?;
-        } else if kind.is_file()
-            && has_allowed_extension(&path)
-            && !name.contains(TMP_MARKER)
-            && let Some(rel) = to_relative(root, &path)
-        {
-            out.push(rel);
-            if out.len() > MAX_FILES {
-                return Err("Veri klasöründe çok fazla dosya var".into());
+        } else if kind.is_file() && has_allowed_extension(&path) && !name.contains(TMP_MARKER) {
+            if let Some(rel) = to_relative(root, &path) {
+                out.files.push(rel);
+                if out.files.len() > MAX_FILES {
+                    return Err("Veri klasöründe çok fazla dosya var".into());
+                }
+            } else if out.skipped.len() < MAX_SKIPPED
+                && let Some(rel) = skipped_relative(root, &path)
+            {
+                out.skipped.push(rel);
             }
         }
     }
@@ -449,6 +482,12 @@ pub async fn storage_list(state: State<'_, DataDir>) -> Result<Vec<String>, Stri
     list_files(&state.root()?)
 }
 
+/// Adı kural dışı olduğu için `storage_list`e girmeyen veri dosyaları (yalnız uyarı için).
+#[tauri::command]
+pub async fn storage_list_skipped(state: State<'_, DataDir>) -> Result<Vec<String>, String> {
+    Ok(scan(&state.root()?)?.skipped)
+}
+
 #[tauri::command]
 pub async fn storage_read(
     state: State<'_, DataDir>,
@@ -539,6 +578,59 @@ mod tests {
         remove_file(&root, "kurallar/kira.md").unwrap();
         remove_file(&root, "kurallar/kira.md").unwrap();
         assert_eq!(read_file(&root, "kurallar/kira.md").unwrap(), None);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn unsafe_names_are_reported_not_listed() {
+        let root = temp_root("skipped");
+        fs::create_dir_all(root.join("kurallar")).unwrap();
+        fs::create_dir_all(root.join("islemler/2026 eski")).unwrap();
+        fs::create_dir_all(root.join("notlar")).unwrap();
+        for name in [
+            "kurallar/öğle-çay.md",
+            "kurallar/Kira Ödemesi.md",
+            "kurallar/BUYUK.MD",
+            "kurallar/kira.md",
+            "kurallar/resim çay.png",
+            "islemler/2026 eski/2026-01.CSV",
+            "notlar/çay.md",
+            "kök çay.md",
+        ] {
+            fs::write(root.join(name), "x").unwrap();
+        }
+        fs::write(
+            root.join("kurallar")
+                .join(format!(".öğle.md{TMP_MARKER}1-0")),
+            "x",
+        )
+        .unwrap();
+        let listing = scan(&root).unwrap();
+        assert_eq!(listing.files, vec!["kurallar/BUYUK.MD", "kurallar/kira.md"]);
+        assert_eq!(
+            listing.skipped,
+            vec![
+                "islemler/2026 eski/2026-01.CSV",
+                "kurallar/Kira Ödemesi.md",
+                "kurallar/öğle-çay.md",
+            ]
+        );
+        assert_eq!(list_files(&root).unwrap(), listing.files);
+        // Okuma/yazma kuralı gevşemedi: atlanan adlar yine reddedilir.
+        for rel in &listing.skipped {
+            assert!(read_file(&root, rel).is_err(), "{rel}");
+            assert!(write_atomic(&root, rel, "y").is_err(), "{rel}");
+            assert!(remove_file(&root, rel).is_err(), "{rel}");
+        }
+        assert_eq!(
+            fs::read_to_string(root.join("kurallar/öğle-çay.md")).unwrap(),
+            "x"
+        );
+        // Büyük harfli uzantılı ASCII ad okunur.
+        assert_eq!(
+            read_file(&root, "kurallar/BUYUK.MD").unwrap().as_deref(),
+            Some("x")
+        );
         fs::remove_dir_all(root).unwrap();
     }
 

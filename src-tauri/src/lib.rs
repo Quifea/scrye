@@ -16,6 +16,7 @@ pub fn run() {
             storage::data_dir_default,
             storage::data_dir_use_default,
             storage::storage_list,
+            storage::storage_list_skipped,
             storage::storage_read,
             storage::storage_write,
             storage::storage_remove,

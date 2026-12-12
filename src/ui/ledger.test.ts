@@ -39,6 +39,7 @@ function makeData(opts: {
     transactions: opts.transactions ?? [],
     issues: [],
     brokenFiles: [],
+    skippedFiles: [],
     readOnly: false,
     needsMigration: false,
   };

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { forecast } from "../core";
-import { MemoryAdapter, isSafeRelativePath } from "./adapter";
+import { MemoryAdapter, asciiFileName, isSafeRelativePath, isSkippedDataPath } from "./adapter";
 import type { Migration } from "./migrations";
-import { ConflictError, ScryeStore } from "./store";
+import { ConflictError, ScryeStore, skippedFileIssue } from "./store";
 import { sampleAdapter } from "./testing";
 
 const errorsOf = (store: ScryeStore) => store.current.issues.filter((i) => i.severity === "error");
@@ -344,5 +344,79 @@ describe("ScryeStore · yedek ve toplu ekleme", () => {
         '---\nad: Yeni\ntur: gider\ntutar: "10"\ntekrar: tek\nbaslangic: 2026-12-20\n---\n',
     });
     expect(store.current.items.map((i) => i.id)).toContain("yeni");
+  });
+});
+
+describe("kural dışı dosya adları", () => {
+  const RULE = '---\nad: Çay\ntur: gider\ntutar: "10"\ntekrar: tek\nbaslangic: 2026-12-20\n---\n';
+
+  it("asciiFileName: Türkçe harf, boşluk, büyük harfli uzantı", () => {
+    expect(asciiFileName("öğle-çay.md")).toBe("ogle-cay.md");
+    expect(asciiFileName("Kira Ödemesi.md")).toBe("kira-odemesi.md");
+    expect(asciiFileName("ŞİŞLİ Aidat.MD")).toBe("sisli-aidat.md");
+    expect(asciiFileName("Aralık 2026.csv")).toBe("aralik-2026.csv");
+    expect(asciiFileName("!!.yaml")).toBe("dosya.yaml");
+    for (const name of ["öğle-çay.md", "Kira Ödemesi.md", "x y z.csv"]) {
+      expect(isSafeRelativePath(`kurallar/${asciiFileName(name)}`)).toBe(true);
+    }
+  });
+
+  it("isSkippedDataPath: yalnız tanıdık klasör, uygun uzantı, kural dışı ad", () => {
+    expect(isSkippedDataPath("kurallar/öğle-çay.md")).toBe(true);
+    expect(isSkippedDataPath("rules/Rent Payment.MD")).toBe(true);
+    expect(isSkippedDataPath("islemler/2026 eski/2026-01.CSV")).toBe(true);
+    expect(isSkippedDataPath("transactions/ä.yaml")).toBe(true);
+    expect(isSkippedDataPath("kurallar/kira.md")).toBe(false);
+    expect(isSkippedDataPath("kurallar/BUYUK.MD")).toBe(false);
+    expect(isSkippedDataPath("kurallar/resim çay.png")).toBe(false);
+    expect(isSkippedDataPath("notlar/çay.md")).toBe(false);
+    expect(isSkippedDataPath("kök çay.md")).toBe(false);
+    expect(isSkippedDataPath("kurallar/../çay.md")).toBe(false);
+  });
+
+  it("okunmayan dosyalar uyarı olarak görünür, okuma yine reddedilir", async () => {
+    const adapter = sampleAdapter();
+    adapter.externalWrite("kurallar/öğle-çay.md", RULE);
+    adapter.externalWrite("kurallar/Kira Ödemesi.md", RULE);
+    adapter.externalWrite("islemler/2026 eski/2026-01.csv", "id\n");
+    adapter.externalWrite("notlar/çay.md", "x");
+    const store = new ScryeStore(adapter);
+    const data = await store.load();
+    expect(data.skippedFiles).toEqual([
+      "islemler/2026 eski/2026-01.csv",
+      "kurallar/Kira Ödemesi.md",
+      "kurallar/öğle-çay.md",
+    ]);
+    const warnings = data.issues.filter((i) => i.severity === "warning");
+    expect(warnings).toContainEqual({
+      severity: "warning",
+      file: "kurallar/öğle-çay.md",
+      message:
+        "dosya adında Türkçe harf, boşluk ya da desteklenmeyen işaret var; okunmadı. Adını yalnız küçük harf, rakam, - ve _ ile değiştir (ör. ogle-cay.md).",
+    });
+    expect(warnings).toContainEqual(skippedFileIssue("kurallar/Kira Ödemesi.md"));
+    expect(skippedFileIssue("kurallar/Kira Ödemesi.md").message).toContain("ör. kira-odemesi.md");
+    expect(skippedFileIssue("islemler/2026 eski/2026-01.csv").message).toMatch(/^klasör adında/);
+    expect(errorsOf(store)).toEqual([]);
+    expect(data.items.map((i) => i.id)).not.toContain("ogle-cay");
+    await expect(adapter.read("kurallar/öğle-çay.md")).rejects.toThrow(/Geçersiz yol/);
+  });
+
+  it("tam yedek: .MD girer, kural dışı adlar sayılarak dışarıda kalır", async () => {
+    const adapter = sampleAdapter();
+    adapter.externalWrite("kurallar/buyuk.MD", RULE);
+    adapter.externalWrite("islemler/2026/2026-11.CSV", "id,tarih,tur,tutar\n");
+    adapter.externalWrite("kurallar/öğle-çay.md", RULE);
+    adapter.externalWrite("kurallar/Kira Ödemesi.md", RULE);
+    const store = new ScryeStore(adapter);
+    const data = await store.load();
+    // .MD yüklenirken okunuyor; yedek de aynı dosyayı almalı.
+    expect(data.items.map((i) => i.id)).toContain("buyuk");
+    const backup = await store.backupSnapshot();
+    expect(backup.files["kurallar/buyuk.MD"]).toBe(RULE);
+    expect(backup.files["islemler/2026/2026-11.CSV"]).toBeDefined();
+    expect(backup.skipped).toEqual(["kurallar/Kira Ödemesi.md", "kurallar/öğle-çay.md"]);
+    expect(Object.keys(backup.files).some((p) => !isSafeRelativePath(p))).toBe(false);
+    expect(await store.snapshot()).toEqual(backup.files);
   });
 });

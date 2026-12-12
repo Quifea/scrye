@@ -29,6 +29,10 @@ export class TauriAdapter implements StorageAdapter {
     return invoke<string[]>("storage_list");
   }
 
+  listSkipped(): Promise<string[]> {
+    return invoke<string[]>("storage_list_skipped");
+  }
+
   read(path: string): Promise<string | null> {
     return invoke<string | null>("storage_read", { path });
   }

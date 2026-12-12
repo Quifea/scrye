@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ID_PATTERN, type Transaction } from "../storage";
 import {
   assignIds,
+  decodeBankText,
   dedupe,
   guessMapping,
   parseBankAmount,
@@ -351,5 +352,97 @@ describe("assignIds", () => {
     }));
     const ids = assignIds(drafts, []).map((t) => t.id);
     expect(new Set(ids).size).toBe(500);
+  });
+});
+
+describe("decodeBankText", () => {
+  // Windows-1254 kodlayıcı (TextEncoder yalnız UTF-8 yazar): çözücünün tablosunu tersine çevir.
+  const CP1254 = new Map<string, number>();
+  for (let b = 0; b < 256; b++) {
+    const ch = new TextDecoder("windows-1254").decode(new Uint8Array([b]));
+    if (!CP1254.has(ch)) CP1254.set(ch, b);
+  }
+  const encode1254 = (text: string) =>
+    Uint8Array.from([...text], (ch) => {
+      const b = CP1254.get(ch);
+      if (b === undefined) throw new Error(`1254'te yok: ${ch}`);
+      return b;
+    });
+  const utf8 = (text: string) => new TextEncoder().encode(text);
+  const withPrefix = (prefix: number[], body: Uint8Array) => Uint8Array.from([...prefix, ...body]);
+
+  const GARANTI = [
+    "Hesap Hareketleri",
+    "Tarih;Açıklama;Etiket;İşlem Tutarı;Bakiye",
+    "01.12.2026;ÇİÇEKÇİ GÜLŞEN;Çiçek;-450,00;9.550,00",
+    "02.12.2026;MAAŞ ÖDEMESİ ŞİRKET;;25.000,00;34.550,00",
+    "03.12.2026;Öğle yemeği çay şeker;;-120,50;34.429,50",
+  ].join("\r\n");
+
+  it("ŞĞİÜÖÇşğıüöç gidiş-dönüş: UTF-8 ve Windows-1254", () => {
+    const letters = "ŞĞİÜÖÇşğıüöç";
+    expect(decodeBankText(utf8(letters))).toEqual({ text: letters, encoding: "utf-8" });
+    expect(decodeBankText(encode1254(letters))).toEqual({
+      text: letters,
+      encoding: "windows-1254",
+    });
+  });
+
+  it("BOM'lar atılır; UTF-16 LE/BE tanınır", () => {
+    const text = "Tarih;Açıklama";
+    expect(decodeBankText(withPrefix([0xef, 0xbb, 0xbf], utf8(text)))).toEqual({
+      text,
+      encoding: "utf-8",
+    });
+    const le = new Uint8Array(text.length * 2);
+    const be = new Uint8Array(text.length * 2);
+    for (let i = 0; i < text.length; i++) {
+      const code = text.charCodeAt(i);
+      le[i * 2] = code & 0xff;
+      le[i * 2 + 1] = code >> 8;
+      be[i * 2] = code >> 8;
+      be[i * 2 + 1] = code & 0xff;
+    }
+    expect(decodeBankText(withPrefix([0xff, 0xfe], le))).toEqual({ text, encoding: "utf-16le" });
+    expect(decodeBankText(withPrefix([0xfe, 0xff], be))).toEqual({ text, encoding: "utf-16be" });
+  });
+
+  it("saf ASCII UTF-8 sayılır; boş dosya boş metin", () => {
+    expect(decodeBankText(utf8("Date,Amount"))).toEqual({
+      text: "Date,Amount",
+      encoding: "utf-8",
+    });
+    expect(decodeBankText(new Uint8Array())).toEqual({ text: "", encoding: "utf-8" });
+  });
+
+  it("aynı ekstrenin UTF-8 ve 1254 sürümü aynı metni ve aynı işlemleri verir", () => {
+    const fromUtf8 = decodeBankText(withPrefix([0xef, 0xbb, 0xbf], utf8(GARANTI)));
+    const from1254 = decodeBankText(encode1254(GARANTI));
+    expect(from1254.encoding).toBe("windows-1254");
+    expect(from1254.text).toBe(fromUtf8.text);
+    expect(from1254.text).toBe(GARANTI);
+
+    const a = importText(fromUtf8.text, "banka");
+    const b = importText(from1254.text, "banka");
+    expect(b.sniff.columns).toEqual(["Tarih", "Açıklama", "Etiket", "İşlem Tutarı", "Bakiye"]);
+    expect(b.mapping.description).toBe(1);
+    expect(b.errors).toEqual([]);
+    expect(b.drafts.map((d) => d.note)).toEqual([
+      "ÇİÇEKÇİ GÜLŞEN",
+      "MAAŞ ÖDEMESİ ŞİRKET",
+      "Öğle yemeği çay şeker",
+    ]);
+    expect(b.drafts.map((d) => d.amount)).toEqual([45000, 2500000, 12050]);
+    expect(b.drafts).toEqual(a.drafts);
+  });
+
+  it("1254 sonra UTF-8 içe aktarılınca ikincisi 0 yeni verir (parmak izi aynı)", () => {
+    const first = importText(decodeBankText(encode1254(GARANTI)).text, "banka").drafts;
+    const saved = assignIds(dedupe(first, []).fresh, []);
+    expect(saved).toHaveLength(3);
+    const second = importText(decodeBankText(utf8(GARANTI)).text, "banka").drafts;
+    const result = dedupe(second, saved);
+    expect(result.fresh).toEqual([]);
+    expect(result.duplicates).toHaveLength(3);
   });
 });

@@ -25,6 +25,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   amountInput,
+  amountsHidden,
   cardCycleOf,
   categoriesOf,
   dayMonth,
@@ -206,6 +207,7 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
         <Field label="Tutar (₺)" id="tx-amount">
           <Input
             id="tx-amount"
+            type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}

@@ -9,6 +9,7 @@ import {
   assignIds,
   BackupPasswordError,
   createBackup,
+  decodeBankText,
   decryptBackup,
   dedupe,
   encryptBackup,
@@ -88,7 +89,12 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
       if (password !== password2) return toast.error("Parolalar aynı değil.");
     }
     await run(async () => {
-      const zip = createBackup(await store.snapshot(), {
+      const snap = await store.backupSnapshot();
+      if (snap.skipped.length)
+        toast.warning(
+          `${snap.skipped.length} dosya adı yüzünden yedeğe girmedi (Türkçe harf ya da boşluk); sorun listesine bak.`,
+        );
+      const zip = createBackup(snap.files, {
         appVersion: APP_VERSION,
         createdAt: new Date().toISOString(),
       });
@@ -116,7 +122,7 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
     await run(async () => {
       const file = await pickFile(["csv"]);
       if (!file) return;
-      const text = new TextDecoder("utf-8").decode(file.bytes);
+      const { text } = decodeBankText(file.bytes);
       setBank({ name: file.name, sniff: sniffBankCsv(text) });
     });
   };
@@ -255,13 +261,28 @@ function UnlockDialog({
       onOpen(readBackup(await decryptBackup(file.bytes, pw)));
       setPw("");
     } catch (err) {
-      setError(err instanceof BackupPasswordError ? "Parola yanlış." : String(err));
+      setError(
+        err instanceof BackupPasswordError
+          ? "Parola yanlış ya da yedek dosyası bozulmuş."
+          : err instanceof Error
+            ? err.message
+            : String(err),
+      );
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Dialog open={file !== null} onOpenChange={(o) => !o && onClose()}>
+    <Dialog
+      open={file !== null}
+      onOpenChange={(o) => {
+        if (o) return;
+        // Yeniden açılınca eski parola ve hata kalmasın.
+        setPw("");
+        setError(null);
+        onClose();
+      }}
+    >
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
@@ -360,7 +381,7 @@ function RestoreDialog({
           </DialogTitle>
           <DialogDescription>
             {contents?.manifest
-              ? `${dayMonth(contents.manifest.createdAt.slice(0, 10))} ${contents.manifest.createdAt.slice(0, 4)} tarihli yedek, ${contents.manifest.fileCount} dosya.`
+              ? `${localDateText(contents.manifest.createdAt)} tarihli yedek, ${contents.manifest.fileCount} dosya.`
               : "Yedek bilgisi okunamadı; dosyalar yine de listelendi."}
           </DialogDescription>
         </DialogHeader>
@@ -398,7 +419,17 @@ function RestoreDialog({
             Vazgeç
           </Button>
           {canRestoreToNewFolder && (
-            <Button type="button" variant="outline" onClick={toNewFolder}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={toNewFolder}
+              disabled={!contents || Object.keys(contents.files).length === 0}
+              title={
+                contents && Object.keys(contents.files).length === 0
+                  ? "Yedekte dosya yok"
+                  : undefined
+              }
+            >
               Yeni klasöre aç
             </Button>
           )}
@@ -644,4 +675,12 @@ function BankDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+/** Yedeğin UTC zaman damgasını yerel güne çevirir: "12 Aralık 2026". */
+function localDateText(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  return `${dayMonth(ymd)} ${d.getFullYear()}`;
 }
