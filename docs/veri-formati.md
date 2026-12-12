@@ -6,7 +6,7 @@ düzenleyebilirsiniz; Scrye değişikliği görür ve yeniden yükler.
 
 ```
 Scrye/
-  scrye.yaml                    ← şema sürümü, dil, nick, para birimi, değişken bütçe
+  scrye.yaml                    ← şema sürümü, dil, nick, para birimi, bütçeler
   hesaplar.yaml                 ← nakit, banka, kart
   kurallar/kira.md              ← her tekrarlı ya da tek seferlik kalem bir not
   islemler/2026/2026-12.csv     ← gerçekleşen işlemler, ay başına bir dosya
@@ -35,11 +35,14 @@ alanıdır; varsayılan `tr`. Okurken iki dildeki anahtarlar da tanınır, uygul
 dilini kullanır (var olan bir alanı yazıldığı dilde bırakır). Aynı alanı iki dilde birden yazmak
 hatadır (`ad` ve `name`).
 
-| Kanonik       | tr              | en              |
-| ------------- | --------------- | --------------- |
-| hesap dosyası | `hesaplar.yaml` | `accounts.yaml` |
-| kalem klasörü | `kurallar/`     | `rules/`        |
-| işlem klasörü | `islemler/`     | `transactions/` |
+| Kanonik                           | tr                             | en                                    |
+| --------------------------------- | ------------------------------ | ------------------------------------- |
+| hesap dosyası                     | `hesaplar.yaml`                | `accounts.yaml`                       |
+| kalem klasörü                     | `kurallar/`                    | `rules/`                              |
+| işlem klasörü                     | `islemler/`                    | `transactions/`                       |
+| kategori bütçeleri (`scrye.yaml`) | `butceler`                     | `budgets`                             |
+| kalem grubu (`kurallar/<id>.md`)  | `grup`                         | `group`                               |
+| grup değerleri                    | `abonelik`, `fatura`, `taksit` | `subscription`, `bill`, `installment` |
 
 ## scrye.yaml
 
@@ -50,12 +53,21 @@ nick: Lilith
 para_birimi: TRY # ISO 4217 (currency)
 degisken_butce: "6000.00" # aylık planlanmamış harcama (variable_budget), isteğe bağlı
 kategoriler: [Maaş, Ev, Market, Sağlık] # categories, isteğe bağlı
+butceler: # budgets, isteğe bağlı: kategori başına aylık harcama sınırı
+  Market: "4000.00"
+  Dışarıda yemek: "1500.00" # kategori adı olduğu gibi; Türkçe harf ve boşluk olabilir
 ```
 
 `kategoriler` yoksa uygulama hazır bir liste önerir; listede olmayan ama bir kalemde ya da işlemde
 kullanılan kategori de seçeneklerde görünür. Aynı ad (büyük/küçük harf farkı dahil) iki kez
 yazılmışsa ikincisi uyarıyla atlanır. Listeye ilk ekleme ya da çıkarma Hesaplar ekranından yapılınca
 alan dosyaya yazılır.
+
+`butceler` her satırda bir kategori adı ve o kategorinin aylık sınırını taşır; tutar kuralları
+`degisken_butce` ile aynıdır (metin, sıfırdan büyük). Kategorinin `kategoriler` listesinde olması
+gerekmez. Geçersiz tutar satırıyla hata verir; aynı kategori (büyük/küçük harf farkı dahil) iki kez
+yazılmışsa ikincisi uyarıyla atlanır. Hiç sınır yoksa alan yazılmaz. Alan isteğe bağlıdır, şema
+sürümünü değiştirmez: onsuz dosyalar aynen okunur.
 
 Sürüm, uygulamanın bildiğinden büyükse klasör **salt okunur** açılır (daha yeni bir Scrye ile
 yazılmış). Küçükse klasör güncellenmeden yazılmaz, önce göç yapılır (açılışta "Klasörü güncelle" düğmesi); göç değişen her dosyanın eski hâlini
@@ -104,6 +116,7 @@ bitis: 2027-12-31 # end, isteğe bağlı (dahil)
 adet: 12 # count: en çok bu kadar tekrar, atlananlar da sayılır
 hafta_sonu: sonra # yok | once | sonra (weekend): cumartesi/pazar ödemesini cumaya ya da pazartesiye kaydır
 olmayan_gun: son_gun # son_gun | atla (missing_day): 31'i olmayan ayda son güne kaydır ya da o ayı atla
+grup: fatura # abonelik | fatura | taksit (group: subscription | bill | installment), isteğe bağlı
 istisnalar: # exceptions: tek bir tekrarı değiştir
   - tarih: 2026-03-05 # date: tekrarın kendi takvimindeki tarihi
     atla: evet # skip
@@ -116,6 +129,10 @@ Serbest not; uygulama dokunmaz.
 ```
 
 `gunler` yazılmazsa gün `baslangic`tan gelir. Haftalık günler sayıyla da yazılabilir (1 = pazartesi).
+
+`grup` kalemin listede hangi grupta görüneceğini söyler; yazılmazsa uygulama grubu kalemin
+kendisinden çıkarır. Tanınmayan değer satırıyla hatadır. Alan isteğe bağlıdır, şema sürümünü
+değiştirmez.
 
 ## islemler/YYYY/YYYY-AA.csv
 

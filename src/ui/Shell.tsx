@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
+  BookOpen,
   CalendarDays,
   Eye,
   EyeOff,
@@ -35,16 +36,19 @@ import { buildForecast, currentBalance, money, setAmountsHidden } from "./model"
 import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
-import { AccountsView, ItemsView, TransactionsView } from "./Views";
+import { AccountsView, TransactionsView } from "./Views";
+import { LedgerView } from "./LedgerView";
+import { RecurringView } from "./Recurring";
 import { TransferSection } from "./Transfer";
 
-type Page = "almanac" | "items" | "transactions" | "accounts";
+type Page = "almanac" | "ledger" | "items" | "transactions" | "accounts";
 
 const PRIVACY_KEY = "scrye.gizlilik";
 
 const PAGES: { id: Page; label: string }[] = [
   { id: "almanac", label: "Almanak" },
-  { id: "items", label: "Kalemler" },
+  { id: "ledger", label: "Defter" },
+  { id: "items", label: "Düzenli" },
   { id: "transactions", label: "İşlemler" },
   { id: "accounts", label: "Hesaplar" },
 ];
@@ -209,11 +213,20 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
           <p className="text-soluk p-8">Tahmin hesaplanamadı; kalemleri kontrol et.</p>
         ))}
       {page === "items" && (
-        <ItemsView
+        <RecurringView
           data={data}
           today={today}
-          onNew={(kind) => setItem({ mode: "new", kind })}
+          onNew={(kind, group) => setItem({ mode: "new", kind, group })}
           onEdit={(i) => setItem({ mode: "edit", item: i })}
+        />
+      )}
+      {page === "ledger" && (
+        <LedgerView
+          data={data}
+          today={today}
+          store={store}
+          run={run}
+          onEditTx={(t) => setTx({ mode: "edit", tx: t })}
         />
       )}
       {page === "transactions" && (
@@ -289,7 +302,23 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                   setItem({ mode: "new", kind: "expense" });
                 }}
               >
-                <Plus /> Tekrarlı gider (kira, abonelik…)
+                <Plus /> Tekrarlı gider (kira, fatura…)
+              </CommandItem>
+              <CommandItem
+                onSelect={() => {
+                  setCommandOpen(false);
+                  setItem({ mode: "new", kind: "expense", group: "subscription" });
+                }}
+              >
+                <Plus /> Abonelik ekle
+              </CommandItem>
+              <CommandItem
+                onSelect={() => {
+                  setCommandOpen(false);
+                  setItem({ mode: "new", kind: "expense", group: "installment" });
+                }}
+              >
+                <Plus /> Taksit / kredi ekle
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -304,8 +333,11 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
               <CommandItem onSelect={() => go("almanac")}>
                 <CalendarDays /> Almanak
               </CommandItem>
+              <CommandItem onSelect={() => go("ledger")}>
+                <BookOpen /> Defter
+              </CommandItem>
               <CommandItem onSelect={() => go("items")}>
-                <ListChecks /> Kalemler
+                <ListChecks /> Düzenli (abonelik, taksit, fatura)
               </CommandItem>
               <CommandItem onSelect={() => go("transactions")}>
                 <Receipt /> İşlemler

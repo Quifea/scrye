@@ -14,7 +14,7 @@ import {
   type Weekday,
   type WeekendPolicy,
 } from "@/core";
-import type { RuleItem, ScryeData } from "@/storage";
+import type { ItemGroup, RuleItem, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -49,7 +49,15 @@ import {
 } from "./model";
 import { Field } from "./TxDialogs";
 
-export type ItemDraft = { mode: "new"; kind: ItemKind } | { mode: "edit"; item: RuleItem };
+export type ItemDraft =
+  { mode: "new"; kind: ItemKind; group?: ItemGroup } | { mode: "edit"; item: RuleItem };
+
+const GROUPS: { value: ItemGroup | "none"; label: string }[] = [
+  { value: "none", label: "Düzenli gider" },
+  { value: "bill", label: "Fatura" },
+  { value: "subscription", label: "Abonelik" },
+  { value: "installment", label: "Taksit / kredi" },
+];
 
 interface Props {
   draft: ItemDraft | null;
@@ -77,6 +85,24 @@ const SHIFTED_FROM: Partial<Record<Weekday, string>> = { 6: "cumartesiden", 7: "
 
 type EndMode = "never" | "date" | "count";
 
+const GROUP_CATEGORY: Partial<Record<ItemGroup, string>> = {
+  bill: "Fatura",
+  subscription: "Abonelik",
+};
+
+const PLACEHOLDER: Partial<Record<ItemGroup | "none" | "income", string>> = {
+  income: "Maaş",
+  bill: "Elektrik faturası",
+  subscription: "Müzik aboneliği",
+  installment: "Telefon taksidi",
+};
+
+const NEW_TITLE: Partial<Record<ItemGroup | "none", string>> = {
+  bill: "Yeni fatura",
+  subscription: "Yeni abonelik",
+  installment: "Yeni taksit",
+};
+
 export function ItemDialog(props: Props) {
   const { draft, onClose } = props;
   return (
@@ -98,14 +124,21 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
     item?.kind ?? (draft.mode === "new" ? draft.kind : "expense"),
   );
   const [amount, setAmount] = useState(item ? amountInput(item.amount) : "");
-  const [category, setCategory] = useState(item?.category ?? "");
+  const [category, setCategory] = useState(
+    item?.category ??
+      (draft.mode === "new" && draft.group ? (GROUP_CATEGORY[draft.group] ?? "") : ""),
+  );
   const [account, setAccount] = useState(item?.accountId ?? data.accounts[0]?.id ?? "");
   const [freq, setFreq] = useState<Frequency>(r?.freq ?? "monthly");
   const [start, setStart] = useState<IsoDate>(r?.start ?? today);
   const [interval, setInterval] = useState(String(r?.interval ?? 1));
   const [monthDays, setMonthDays] = useState<MonthDay[]>(r?.monthDays ?? [Number(today.slice(8))]);
   const [weekdays, setWeekdays] = useState<Weekday[]>(r?.weekdays ?? [weekday(today)]);
-  const [endMode, setEndMode] = useState<EndMode>(r?.count ? "count" : r?.end ? "date" : "never");
+  const newGroup = draft.mode === "new" ? draft.group : undefined;
+  const [group, setGroup] = useState<ItemGroup | "none">(item?.group ?? newGroup ?? "none");
+  const [endMode, setEndMode] = useState<EndMode>(
+    r?.count || newGroup === "installment" ? "count" : r?.end ? "date" : "never",
+  );
   const [end, setEnd] = useState<IsoDate>(r?.end ?? "");
   const [count, setCount] = useState(String(r?.count ?? 6));
   const [weekend, setWeekend] = useState<WeekendPolicy>(r?.weekend ?? "none");
@@ -158,6 +191,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       accountId: account || undefined,
       note,
     };
+    if (kind === "expense" && group !== "none") saved.group = group;
     const ok = await onSave(saved, item ? `${saved.name} kaydedildi.` : `${saved.name} eklendi.`);
     setBusy(false);
     if (ok) onClose();
@@ -167,7 +201,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
     <form onSubmit={submit} className="grid gap-5" data-testid="item-form">
       <DialogHeader>
         <DialogTitle className="font-display text-2xl font-medium">
-          {item ? item.name : kind === "income" ? "Yeni gelir" : "Yeni gider"}
+          {item ? item.name : kind === "income" ? "Yeni gelir" : (NEW_TITLE[group] ?? "Yeni gider")}
         </DialogTitle>
         <DialogDescription>
           Kira, maaş, abonelik, taksit gibi düzenli ya da tarihi belli kalemler. Her kalem veri
@@ -181,7 +215,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             id="item-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Kira"
+            placeholder={PLACEHOLDER[kind === "income" ? "income" : group] ?? "Kira"}
             autoFocus
             data-testid="item-name"
           />
@@ -197,8 +231,27 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         </ToggleGroup>
       </div>
 
+      {kind === "expense" && (
+        <ToggleGroup
+          value={[group]}
+          onValueChange={(v: string[]) => v[0] && setGroup(v[0] as ItemGroup | "none")}
+          variant="outline"
+          aria-label="Gider türü"
+          data-testid="item-group"
+        >
+          {GROUPS.map((g) => (
+            <ToggleGroupItem key={g.value} value={g.value}>
+              {g.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
+
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Tutar (₺)" id="item-amount">
+        <Field
+          label={kind === "expense" && group === "installment" ? "Aylık taksit (₺)" : "Tutar (₺)"}
+          id="item-amount"
+        >
           <Input
             id="item-amount"
             inputMode="decimal"

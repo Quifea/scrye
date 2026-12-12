@@ -158,6 +158,24 @@ describe("decodeRule", () => {
     ]);
   });
 
+  it("grup: iki dil, Türkçe harf toleransı, bilinmeyen değer hata", () => {
+    const head = '---\nad: X\ntur: gider\ntutar: "1"\ntekrar: aylik\nbaslangic: 2026-01-01\n';
+    expect(decodeRule(`${head}grup: Abonelik\n---\n`, "kurallar/x.md", "tr").item?.group).toBe(
+      "subscription",
+    );
+    expect(decodeRule(`${head}group: bill\n---\n`, "rules/x.md", "en").item?.group).toBe("bill");
+    expect(decodeRule(`${head}grup: TAKSİT\n---\n`, "kurallar/x.md", "tr").item?.group).toBe(
+      "installment",
+    );
+    expect(decodeRule(`${head}---\n`, "kurallar/x.md", "tr").item).not.toHaveProperty("group");
+    const bad = errors(`${head}grup: kira\n---\n`);
+    expect(bad).toMatchObject([{ line: 7 }]);
+    expect(bad[0]!.message).toContain("abonelik, fatura, taksit");
+    expect(errors(`${head}group: rent\n---\n`, "rules/x.md", "en")[0]!.message).toContain(
+      "subscription, bill, installment",
+    );
+  });
+
   it("istisna hataları", () => {
     const head = '---\nad: X\ntur: gider\ntutar: "1"\ntekrar: aylik\nbaslangic: 2026-01-01\n';
     expect(errors(`${head}istisnalar: evet\n---\n`)[0]!.message).toMatch(/liste/);
@@ -239,6 +257,22 @@ describe("encodeRule", () => {
       text,
     );
     expect(trimmed).not.toMatch(/kategori|istisnalar|hafta_sonu|her:/);
+  });
+
+  it("grubu yazar, yerinde değiştirir ve kaldırır; yorum korunur", () => {
+    expect(encodeRule(base, "tr")).not.toMatch(/grup|group/);
+    for (const lang of ["tr", "en"] as const) {
+      const text = encodeRule({ ...base, group: "installment" }, lang);
+      expect(text).toContain(lang === "tr" ? "grup: taksit" : "group: installment");
+      expect(decodeRule(text, "x/spor.md", lang).item?.group).toBe("installment");
+    }
+    const prev = `---\nad: Spor\ngroup: bill # elle\ntur: gider\ntutar: "450.00"\ntekrar: tek\nbaslangic: 2026-01-01\n---\n`;
+    const { item } = decodeRule(prev, "kurallar/spor.md", "tr");
+    expect(item?.group).toBe("bill");
+    const next = encodeRule({ ...item!, group: "subscription" }, "tr", prev);
+    expect(next).toContain("group: abonelik # elle");
+    expect(next.indexOf("group")).toBeLessThan(next.indexOf("tur:"));
+    expect(encodeRule({ ...item!, group: undefined }, "tr", prev)).not.toContain("group");
   });
 
   it("bozuk önceki dosyanın üstüne yazmaz", () => {

@@ -37,6 +37,58 @@ describe("config", () => {
     expect(encodeConfig({ ...config, categories: undefined }, tr)).not.toContain("kategoriler");
   });
 
+  it("kategori bütçelerini okur (Türkçe ad, boşluk), iki dilde yazar", () => {
+    const { config, issues } = decodeConfig(
+      'surum: 1\nbutceler:\n  Market: "4000.00"\n  Dışarıda yemek: 1500\n  boş:\n',
+    );
+    expect(issues.items).toEqual([]);
+    expect(config.budgets).toEqual({ Market: 400_000, "Dışarıda yemek": 150_000 });
+    const tr = encodeConfig(config);
+    expect(tr).toContain('butceler:\n  Market: "4000.00"\n  Dışarıda yemek: "1500.00"\n');
+    const en = encodeConfig({ ...config, lang: "en" });
+    expect(en).toContain("budgets:");
+    expect(decodeConfig(en).config.budgets).toEqual(config.budgets);
+    expect(decodeConfig("surum: 1\nbudgets:\n").config).not.toHaveProperty("budgets");
+    expect(encodeConfig({ ...config, budgets: {} }, tr)).not.toContain("butceler");
+    expect(encodeConfig({ ...config, budgets: undefined }, tr)).not.toContain("butceler");
+    expect(encodeConfig({ version: 1, lang: "tr", currency: "TRY" })).not.toContain("butce");
+  });
+
+  it("bütçe hataları satırıyla; tekrar eden kategori uyarı", () => {
+    const bad = decodeConfig(
+      'surum: 1\nbutceler:\n  Market: 4.000,00\n  Ev: "0"\n  Yol: [1]\n  Kira: 1.5.0\n',
+    );
+    expect(bad.issues.items.filter((i) => i.severity === "error").map((i) => i.line)).toEqual([
+      3, 4, 5, 6,
+    ]);
+    expect(bad.issues.items[0]!.message).toMatch(/butceler: Market.*geçersiz tutar/);
+    expect(bad.issues.items[1]!.message).toMatch(/sıfırdan büyük/);
+    expect(decodeConfig("butceler: 100\n").issues.items).toMatchObject([
+      { severity: "warning" },
+      { severity: "error", line: 1 },
+    ]);
+    const dup = decodeConfig('surum: 1\nbutceler:\n  Market: "1"\n  market: "2"\n');
+    expect(dup.config.budgets).toEqual({ Market: 100 });
+    expect(dup.issues.items).toMatchObject([{ severity: "warning", line: 4 }]);
+  });
+
+  it("bütçe eşlemini yerinde günceller: yorum ve sıra korunur", () => {
+    const prev =
+      'surum: 1\nbutceler: # aylık sınırlar\n  Market: "4000.00" # haftalık 1000\n  Ev: "100"\n  Yol: "50"\ntema: koyu\n';
+    const { config } = decodeConfig(prev);
+    const next = encodeConfig(
+      { ...config, budgets: { Yol: 7500, Market: 500_000, Eğlence: 1 } },
+      prev,
+    );
+    expect(next).toContain("# aylık sınırlar");
+    expect(next).toContain('Market: "5000.00" # haftalık 1000');
+    expect(next).not.toContain("Ev:");
+    expect(next.indexOf("Market")).toBeLessThan(next.indexOf("Yol"));
+    expect(next.indexOf("Yol")).toBeLessThan(next.indexOf("Eğlence"));
+    expect(next).toContain("tema: koyu");
+    expect(decodeConfig(next).config.budgets).toEqual({ Market: 500_000, Yol: 7500, Eğlence: 1 });
+  });
+
   it("eksik sürüm uyarıdır, yeni sürüm salt okunur, hatalı değerler satırıyla", () => {
     const missing = decodeConfig("dil: en\n");
     expect(missing.config.lang).toBe("en");

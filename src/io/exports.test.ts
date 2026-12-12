@@ -6,7 +6,13 @@ import { excelTextCell, exportCsvForExcel, exportJson } from "./exports";
 function data(partial: Partial<ScryeData> = {}): ScryeData {
   return {
     initialized: true,
-    config: { version: 1, lang: "tr", currency: "TRY", variableBudget: 1250050 },
+    config: {
+      version: 1,
+      lang: "tr",
+      currency: "TRY",
+      variableBudget: 1250050,
+      budgets: { Market: 400000, "Dışarıda yemek": 5 },
+    },
     accounts: [{ id: "banka", name: "Maaş hesabı", type: "bank", openingBalance: 425000 }],
     items: [
       {
@@ -23,6 +29,7 @@ function data(partial: Partial<ScryeData> = {}): ScryeData {
           ],
         },
         note: "",
+        group: "bill",
       },
     ],
     transactions: [
@@ -59,8 +66,10 @@ describe("exportJson", () => {
     expect(doc.format).toBe("scrye-export");
     expect(doc.schema).toBe(1);
     expect(doc.config.variableBudget).toBe("12500.50");
+    expect(doc.config.budgets).toEqual({ Market: "4000.00", "Dışarıda yemek": "0.05" });
     expect(doc.accounts[0].openingBalance).toBe("4250.00");
     expect(doc.items[0].amount).toBe("15000.00");
+    expect(doc.items[0].group).toBe("bill");
     expect(doc.items[0].rule.exceptions[0].amount).toBe("16000.01");
     expect(doc.items[0].rule.exceptions[1]).toEqual({ date: "2026-03-05", skip: true });
     expect(doc.transactions.map((t: { amount: string }) => t.amount)).toEqual([

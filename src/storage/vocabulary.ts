@@ -29,6 +29,8 @@ export const CONFIG_FIELDS = {
   currency: { tr: "para_birimi", en: "currency" },
   variableBudget: { tr: "degisken_butce", en: "variable_budget" },
   categories: { tr: "kategoriler", en: "categories" },
+  /** Kategori adı → aylık sınır eşlemi. */
+  budgets: { tr: "butceler", en: "budgets" },
 } as const satisfies FieldSet<string>;
 
 export const ACCOUNTS_ROOT = { accounts: { tr: "hesaplar", en: "accounts" } } as const;
@@ -58,6 +60,7 @@ export const RULE_FIELDS = {
   weekend: { tr: "hafta_sonu", en: "weekend" },
   missingDay: { tr: "olmayan_gun", en: "missing_day" },
   exceptions: { tr: "istisnalar", en: "exceptions" },
+  group: { tr: "grup", en: "group" },
 } as const satisfies FieldSet<string>;
 
 export const EXCEPTION_FIELDS = {
@@ -112,6 +115,12 @@ export const WEEKEND_VALUES = {
 export const MISSING_DAY_VALUES = {
   clamp: { tr: "son_gun", en: "clamp" },
   skip: { tr: "atla", en: "skip" },
+} as const satisfies ValueSet<string>;
+
+export const GROUP_VALUES = {
+  subscription: { tr: "abonelik", en: "subscription" },
+  bill: { tr: "fatura", en: "bill" },
+  installment: { tr: "taksit", en: "installment" },
 } as const satisfies ValueSet<string>;
 
 /** 1 = pazartesi. */

@@ -1,6 +1,9 @@
-/** `scrye.yaml`: klasörün dili, şema sürümü, nick, para birimi, değişken bütçe. */
-import { formatMoneyText } from "../core";
-import { readInt, readMoney, readString } from "./fieldparse";
+/**
+ * `scrye.yaml`: klasörün dili, şema sürümü, nick, para birimi, değişken bütçe, kategoriler ve
+ * kategori bütçeleri.
+ */
+import { formatMoneyText, type Kurus } from "../core";
+import { moneyFromText, readInt, readMoney, readString } from "./fieldparse";
 import { IssueList } from "./issues";
 import { SCHEMA_VERSION, type ScryeConfig } from "./schema";
 import {
@@ -11,7 +14,19 @@ import {
   normalizeWord,
   type Lang,
 } from "./vocabulary";
-import { MapFields, parseYaml, rootMap, stringifyYaml, writeField } from "./yamlfields";
+import {
+  isMap,
+  isScalar,
+  MapFields,
+  parseYaml,
+  rootMap,
+  Scalar,
+  stringifyYaml,
+  writeField,
+  YAMLMap,
+  type Node,
+  type ParsedYaml,
+} from "./yamlfields";
 
 export interface DecodedConfig {
   config: ScryeConfig;
@@ -83,7 +98,94 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
     }
   }
 
+  const budgets = readBudgets(f);
+  if (budgets) config.budgets = budgets;
+
   return { config, issues, tooNew };
+}
+
+/**
+ * `butceler:` eşlemi: kategori adı → tutar metni. Anahtar olduğu gibi alınır (Türkçe harf ve
+ * boşluk olabilir). Geçersiz tutar satırıyla hata; aynı kategori iki kez (büyük/küçük harf
+ * farkıyla) uyarıyla atlanır. Hiç geçerli sınır yoksa undefined.
+ */
+function readBudgets(f: MapFields<keyof typeof CONFIG_FIELDS>): Record<string, Kurus> | undefined {
+  const node = f.node("budgets");
+  if (node === undefined) return undefined;
+  const label = f.key("budgets");
+  if (!isMap(node)) {
+    f.issues.error(
+      `"${label}" kategori: tutar satırlarından oluşmalı (ör. Market: "4000.00")`,
+      f.line("budgets"),
+    );
+    return undefined;
+  }
+  const out: Record<string, Kurus> = {};
+  const seen = new Set<string>();
+  for (const pair of (node as YAMLMap<Node, Node | null>).items) {
+    const keyNode = pair.key as Node;
+    const line = f.yaml.lineOf(keyNode) ?? f.line("budgets");
+    const name = isScalar(keyNode) ? String(keyNode.value).trim() : "";
+    if (!name) {
+      f.issues.error(`"${label}" içinde kategori adı boş ya da geçersiz`, line);
+      continue;
+    }
+    const value = pair.value;
+    if (!value || (isScalar(value) && String(value.value).trim() === "")) continue;
+    if (!isScalar(value)) {
+      f.issues.error(`"${label}" içinde "${name}" tek bir tutar olmalı`, line);
+      continue;
+    }
+    const amount = moneyFromText(
+      String(value.value).trim(),
+      `${label}: ${name}`,
+      { positive: true },
+      (m) => f.issues.error(m, line),
+    );
+    if (amount === undefined) continue;
+    const key = name.toLocaleLowerCase("tr");
+    if (seen.has(key)) {
+      f.issues.warning(`"${label}" içinde "${name}" iki kez var`, line);
+      continue;
+    }
+    seen.add(key);
+    out[name] = amount;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Bütçe eşlemini yazılacak düğüme çevirir. Eski eşlem varsa yerinde güncellenir: satır sırası ve
+ * yorumlar korunur, kaldırılan kategori silinir, yenisi sona eklenir.
+ */
+function budgetsNode(
+  map: YAMLMap<Node, Node | null>,
+  yaml: ParsedYaml,
+  budgets: Record<string, Kurus>,
+): YAMLMap<Node, Node | null> {
+  const f = new MapFields(map, CONFIG_FIELDS, yaml, new IssueList(CONFIG_FILE));
+  const old = f.node("budgets");
+  const node =
+    old && isMap(old) ? (old as YAMLMap<Node, Node | null>) : new YAMLMap<Node, Node | null>();
+  const wanted = new Map(Object.entries(budgets));
+  node.items = node.items.filter((pair) => {
+    const name = isScalar(pair.key) ? String(pair.key.value).trim() : "";
+    const amount = wanted.get(name);
+    if (amount === undefined) return false;
+    const scalar = new Scalar(formatMoneyText(amount));
+    scalar.type = Scalar.QUOTE_DOUBLE;
+    const prev = pair.value;
+    if (prev && "comment" in prev && prev.comment) scalar.comment = prev.comment;
+    pair.value = scalar;
+    wanted.delete(name);
+    return true;
+  });
+  for (const [name, amount] of wanted) {
+    const scalar = new Scalar(formatMoneyText(amount));
+    scalar.type = Scalar.QUOTE_DOUBLE;
+    node.add({ key: new Scalar(name), value: scalar });
+  }
+  return node;
 }
 
 /** Ayarı yazar. `previous` verilirse yorumlar ve bilinmeyen alanlar korunur. */
@@ -110,5 +212,13 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
       : undefined,
   );
   writeField(map, F.categories, lang, config.categories ? { list: config.categories } : undefined);
+  writeField(
+    map,
+    F.budgets,
+    lang,
+    config.budgets && Object.keys(config.budgets).length
+      ? { node: budgetsNode(map, yaml, config.budgets) }
+      : undefined,
+  );
   return stringifyYaml(yaml.doc);
 }

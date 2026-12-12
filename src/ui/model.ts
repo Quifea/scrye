@@ -61,12 +61,14 @@ export const DEFAULT_CATEGORIES = [
   "Ev",
   "Fatura",
   "Market",
+  "Yeme-içme",
   "Ulaşım",
   "Sağlık",
   "Kart",
   "Abonelik",
   "Eğitim",
   "Eğlence",
+  "Giyim",
   "Elektronik",
   "Diğer",
 ] as const;
@@ -145,11 +147,14 @@ export function normalizeAmount(text: string): string {
   return /^\d+\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, "");
 }
 
-/** Kullanıcının yazdığı tutar → pozitif kuruş; geçersiz ya da sıfırsa null. */
+/** Elle girilebilen en büyük tutar: 999.999.999,99 ₺ (yazım hatasıyla trilyonları önler). */
+export const MAX_AMOUNT: Kurus = 99_999_999_999;
+
+/** Kullanıcının yazdığı tutar → pozitif kuruş; geçersiz, sıfır ya da çok büyükse null. */
 export function parseAmount(text: string): Kurus | null {
   try {
     const k = parseMoney(normalizeAmount(text));
-    return k > 0 ? k : null;
+    return k > 0 && k <= MAX_AMOUNT ? k : null;
   } catch {
     return null;
   }

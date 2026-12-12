@@ -92,7 +92,7 @@ async function until(what: string, check: () => Promise<boolean>): Promise<void>
   throw new Error(`Zaman aşımı: ${what}`);
 }
 
-const itemRows = '[data-testid^="items-"] > li';
+const itemRows = '[data-testid="recurring-row"]';
 const externalToast = 'li[data-sonner-toast]:has-text("dışarıda değişti")';
 
 function monthCsv(): string {
@@ -123,13 +123,13 @@ async function main() {
     );
   await page.waitForLoadState("domcontentloaded");
 
-  // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 4 kalem.
+  // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 5 kalem.
   await page.getByTestId("calendar").waitFor({ timeout: 60_000 });
   if (await page.getByTestId("issues").isVisible()) throw new Error("Örnek veride sorun görünüyor");
   await page.screenshot({ path: join(OUT, "1-almanak.png"), fullPage: true });
   await page.getByTestId("nav-items").click();
-  await until("4 kalem", async () => (await count(page, itemRows)) === 4);
-  ok("örnek klasör yüklendi: Almanak takvimi, 4 kalem, sorun yok");
+  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
+  ok("örnek klasör yüklendi: Almanak takvimi, 5 kalem, sorun yok");
 
   // 1b. Pano (Faz 4): ufuk çizgisi, aralık seçici, tıkla-ay-değiştir, ay düğmeleri, kartlar.
   await page.getByTestId("nav-almanac").click();
@@ -206,7 +206,7 @@ async function main() {
 
   // 5. Ctrl K → Tekrarlı gider; kalem penceresi ay günü seçici ve canlı önizleme.
   await page.keyboard.press("Control+k");
-  await page.getByText("Tekrarlı gider (kira, abonelik…)").click();
+  await page.getByText("Abonelik ekle").click();
   await page.getByTestId("item-name").fill("Duman aboneliği");
   await page.getByTestId("item-amount").fill("99,90");
   const days = page.getByTestId("month-days");
@@ -228,14 +228,14 @@ async function main() {
     );
   });
   await page.getByTestId("nav-items").click();
-  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
-  ok("Ctrl K → yeni kalem: duman-aboneligi.md yazıldı (99.90, ayın 15'i), listede 5 kalem");
+  await until("6 kalem", async () => (await count(page, itemRows)) === 6);
+  ok("Ctrl K → yeni kalem: duman-aboneligi.md yazıldı (99.90, ayın 15'i), listede 6 kalem");
 
   // 6. Bozuk dosya: satırıyla gösterilir, uygulama çökmez, dosyaya dokunulmaz.
   const broken = kira.replace('tutar: "15000.00"', "tutar: 15.000,00");
   writeFileSync(kiraPath, broken);
   await page.getByText("kurallar/kira.md, 4. satır").waitFor({ timeout: STEP_TIMEOUT });
-  await until("4 kalem", async () => (await count(page, itemRows)) === 4);
+  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
   ok("bozuk kira.md: '4. satır' hatası gösterildi, diğer kalemler çalışıyor");
   await page.screenshot({ path: join(OUT, "5-bozuk-dosya.png"), fullPage: true });
   if (readFileSync(kiraPath, "utf8") !== broken) throw new Error("Bozuk dosyanın üstüne yazılmış");
@@ -243,7 +243,7 @@ async function main() {
   // 7. Düzeltince geri gelir.
   writeFileSync(kiraPath, kira);
   await until("sorun kalkması", async () => !(await page.getByTestId("issues").isVisible()));
-  await until("5 kalem", async () => (await count(page, itemRows)) === 5);
+  await until("6 kalem", async () => (await count(page, itemRows)) === 6);
   ok("düzeltilen dosya geri yüklendi");
 
   // 8. Faz 5: kartla 6 taksitli harcama, ekstre satırı, senaryo çizgisi.
@@ -339,6 +339,49 @@ async function main() {
   });
   ok(
     "gizlilik modu tutarları gizledi; .zip ve şifreli .scrye yedeği yazıldı; banka CSV'sinden 2 işlem, ikinci seferde 0 yeni; silinen maas.md yedekten birleştirmeyle geri geldi",
+  );
+
+  // 10. Faz 7: Defter hızlı giriş, aylık sınır, yıl tablosu; Düzenli grupları.
+  await page.getByTestId("nav-ledger").click();
+  await page.getByTestId("quick-entry").waitFor({ timeout: STEP_TIMEOUT });
+  await page.getByTestId("quick-amount").fill("42,75");
+  await page.getByTestId("quick-categories").getByRole("radio", { name: "Yeme-içme" }).click();
+  await page.getByTestId("quick-note").fill("Duman kahvesi");
+  await page.getByTestId("quick-amount").press("Enter");
+  await until("hızlı giriş CSV", async () =>
+    /,gider,42\.75,.*,Yeme-içme,.*Duman kahvesi/m.test(readFileSync(monthCsv(), "utf8")),
+  );
+  await page
+    .getByTestId("today-list")
+    .getByText("Duman kahvesi")
+    .waitFor({ timeout: STEP_TIMEOUT });
+  const marketRow = page.getByTestId("ledger-row").filter({ hasText: "Market" });
+  await marketRow.getByTestId("budget-cell").click();
+  await page.getByTestId("budget-input").fill("7.500");
+  await page.getByTestId("budget-input").press("Enter");
+  await until("bütçe yazıldı", async () =>
+    /Market: "7500\.00"/.test(readFileSync(join(dataDir, "scrye.yaml"), "utf8")),
+  );
+  await page.screenshot({ path: join(OUT, "11-defter-ay.png"), fullPage: true });
+  await page.getByTestId("ledger-mode").getByText("Yıl").click();
+  await page.getByTestId("ledger-year").waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "12-defter-yil.png"), fullPage: true });
+  await page.getByTestId("nav-items").click();
+  await page
+    .getByTestId("group-subscription")
+    .getByText("Müzik aboneliği")
+    .waitFor({ timeout: STEP_TIMEOUT });
+  await page
+    .getByTestId("group-subscription")
+    .getByText("Duman aboneliği")
+    .waitFor({ timeout: STEP_TIMEOUT });
+  await page
+    .getByTestId("card-installments")
+    .getByText("Duman taksidi")
+    .waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "13-duzenli.png"), fullPage: true });
+  ok(
+    "Defter: hızlı giriş CSV'ye yazdı ve bugün listesinde; Market sınırı scrye.yaml'a; yıl tablosu açıldı; Düzenli'de abonelikler ve kart taksiti",
   );
 
   await browser.close().catch(() => {});

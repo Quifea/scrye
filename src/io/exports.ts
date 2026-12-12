@@ -11,6 +11,10 @@ export const JSON_EXPORT_VERSION = 1;
 const money = (value: Kurus | undefined) =>
   value === undefined ? undefined : formatMoneyText(value);
 
+function mapValues<T, U>(record: Record<string, T>, fn: (v: T) => U): Record<string, U> {
+  return Object.fromEntries(Object.entries(record).map(([k, v]) => [k, fn(v)]));
+}
+
 function exportException(e: RecurrenceException) {
   return { ...e, amount: money(e.amount) };
 }
@@ -39,7 +43,11 @@ export function exportJson(data: ScryeData): string {
     format: JSON_EXPORT_FORMAT,
     version: JSON_EXPORT_VERSION,
     schema: data.config.version || SCHEMA_VERSION,
-    config: { ...data.config, variableBudget: money(data.config.variableBudget) },
+    config: {
+      ...data.config,
+      variableBudget: money(data.config.variableBudget),
+      budgets: data.config.budgets && mapValues(data.config.budgets, formatMoneyText),
+    },
     accounts: data.accounts.map((a) => ({ ...a, openingBalance: money(a.openingBalance) })),
     items: data.items.map(exportItem),
     transactions: sortTransactions(data.transactions).map(exportTransaction),

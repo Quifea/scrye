@@ -4,3 +4,5 @@ dil: tr
 nick: Lilith
 para_birimi: TRY
 degisken_butce: "6000.00" # market, yemek, ulaşım gibi planlanmamış harcamalar
+butceler: # kategori başına aylık sınır, isteğe bağlı
+  Market: "6000.00"

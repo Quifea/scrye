@@ -26,6 +26,7 @@ import { ID_PATTERN, type RuleItem } from "./schema";
 import {
   EXCEPTION_FIELDS,
   FREQ_VALUES,
+  GROUP_VALUES,
   KIND_VALUES,
   LAST_DAY,
   lookupValue,
@@ -128,6 +129,7 @@ export function decodeRule(text: string, file: string, lang: Lang): DecodedRule 
   const missingDay = readEnum(f, "missingDay", MISSING_DAY_VALUES, lang);
   if (missingDay !== undefined) rule.missingDay = missingDay;
   readDays(f, rule);
+  const group = readEnum(f, "group", GROUP_VALUES, lang);
   const exceptions = readExceptions(f, lang);
   if (exceptions?.length) rule.exceptions = exceptions;
 
@@ -141,6 +143,7 @@ export function decodeRule(text: string, file: string, lang: Lang): DecodedRule 
   if (category !== undefined) item.category = category;
   const account = readString(f, "account");
   if (account !== undefined) item.accountId = account;
+  if (group !== undefined) item.group = group;
   return { item, issues };
 }
 
@@ -275,6 +278,7 @@ export function encodeRule(item: RuleItem, lang: Lang, previous?: string): strin
       ? plain(MISSING_DAY_VALUES[r.missingDay][lang])
       : undefined,
   );
+  writeField(map, F.group, lang, item.group ? plain(GROUP_VALUES[item.group][lang]) : undefined);
   writeField(
     map,
     F.exceptions,

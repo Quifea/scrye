@@ -17,7 +17,15 @@ export interface ScryeConfig {
   variableBudget?: Kurus;
   /** Kullanıcının kategori listesi; yoksa uygulama hazır listeyi önerir. */
   categories?: string[];
+  /** Kategori başına aylık harcama sınırı (pozitif kuruş); `butceler:` eşlemi. */
+  budgets?: Record<string, Kurus>;
 }
+
+/**
+ * Kalemin kullanıcıya görünen grubu. Dosyada `grup:` alanı isteğe bağlıdır; yoksa
+ * arayüz grubu kuraldan çıkarır (bkz. `ui/ledger.ts` `groupOf`).
+ */
+export type ItemGroup = "subscription" | "bill" | "installment";
 
 export type AccountType = "cash" | "bank" | "card";
 
@@ -38,6 +46,8 @@ export interface Account {
 export interface RuleItem extends PlannedItem {
   /** Frontmatter'dan sonraki serbest not (Markdown), olduğu gibi. */
   note: string;
+  /** Abonelik, fatura ya da taksit; yoksa kuraldan çıkarılır. */
+  group?: ItemGroup;
 }
 
 /** Gerçekleşen işlem; `islemler/YYYY/YYYY-MM.csv` içinde bir satır. */
