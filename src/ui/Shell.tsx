@@ -37,8 +37,15 @@ import type { ItemDraft } from "./ItemDialog";
 import { useFeatures } from "./features";
 import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
 import { Mark } from "./Mark";
-import { buildForecast, currentBalance, money, setAmountsHidden } from "./model";
-import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
+import {
+  buildForecast,
+  currentBalance,
+  money,
+  paymentFor,
+  quickPayable,
+  setAmountsHidden,
+} from "./model";
+import { TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
 import { Almanac, ItemDialog, RecurringView, SettingsView } from "./lazyViews";
@@ -108,8 +115,13 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const saveItem = (i: RuleItem, done: string) => run(() => store.saveItem(i), done);
   const deleteItem = (i: RuleItem) => run(() => store.deleteItem(i.id), t.common.deleted(i.name));
 
-  /** Tek tıkla işaretleme; bildirimde "Geri al". */
-  const pay = async (events: ForecastEvent[]) => {
+  /**
+   * Tek tıkla işaretleme; bildirimde "Geri al". Yalnız günü gelmiş tekrarlar: ileri tarihli
+   * tekrar burada bugünün tarihiyle ödenmiş sayılmasın (erken ödeme pencereden yapılır).
+   */
+  const pay = async (all: ForecastEvent[]) => {
+    const events = all.filter((e) => quickPayable(e, today));
+    if (events.length === 0) return;
     const taken = new Set(data.transactions.map((t) => t.id));
     const created = events.map((e) => paymentFor(e, data, today, taken));
     const ok = await run(async () => {

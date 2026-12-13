@@ -1,7 +1,8 @@
 /**
  * Sağ panel: işaretlenmemiş geçmiş kalemler ve önümüzdeki günler, defter düzeninde.
- * Kutucuk tek tıkla "ödendi/geldi" işaretler; satırın üstü çizilir, söner ve kapanır, kayıt
- * bu kısa hareketten sonra yazılır. Ada tıklamak tutarı düzeltme penceresini açar.
+ * Günü gelmiş kalemde kutucuk tek tıkla "ödendi/geldi" işaretler; satırın üstü çizilir, söner
+ * ve kapanır, kayıt bu kısa hareketten sonra yazılır. Günü gelmemiş kalemde kutucuk erken ödeme
+ * penceresini açar. Ada tıklamak tutarı düzeltme penceresini açar.
  */
 import { useEffect, useRef, useState } from "react";
 import { nominalDates, type Forecast, type ForecastEvent, type IsoDate } from "@/core";
@@ -10,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
-import { dayMonth, dayMonthShort, dayMonthWeekday, money } from "./model";
+import { dayMonth, dayMonthShort, dayMonthWeekday, money, quickPayable } from "./model";
 
 const LIMIT = 9;
 /** Satırın sönme süresi; kayıt bundan sonra yazılır. Hareket azaltma açıksa beklenmez. */
@@ -48,6 +49,8 @@ export function Upcoming({
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   const tick = (e: ForecastEvent) => {
+    // Günü gelmemiş tekrar tek tıkla ödenmez: erken ödeme penceresi açılır, tarih orada seçilir.
+    if (!quickPayable(e, forecast.today)) return onEditPay(e);
     const key = e.itemId + e.nominal;
     if (leaving.has(key)) return;
     if (reducedMotion()) return onPay([e]);
@@ -131,6 +134,7 @@ export function Upcoming({
                   );
                 }
                 const gone = leaving.has(e.itemId + e.nominal);
+                const due = quickPayable(e, forecast.today);
                 return (
                   <li
                     key={e.itemId + e.nominal}
@@ -144,10 +148,15 @@ export function Upcoming({
                     <input
                       type="checkbox"
                       className="accent-pirinc size-[15px] shrink-0 self-center"
-                      aria-label={u.markAs(e.name, dayMonth(e.date), e.amount > 0)}
+                      aria-label={
+                        due
+                          ? u.markAs(e.name, dayMonth(e.date), e.amount > 0)
+                          : t.earlyPay.markEarly(e.name, dayMonth(e.date), e.amount > 0)
+                      }
                       onChange={() => tick(e)}
                       checked={gone}
                       data-testid="pay-checkbox"
+                      data-early={due ? undefined : "true"}
                     />
                     <button
                       type="button"
