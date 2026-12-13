@@ -8,7 +8,7 @@
  * - `scenario`: Takvim'deki "Ya bunu alırsam?" denemesi. Varsayılan kapalı.
  */
 import { useSyncExternalStore } from "react";
-import type { ScryeData } from "@/storage";
+import type { AccountType, ScryeData } from "@/storage";
 
 export type Feature = "cards" | "scenario";
 export type Features = Record<Feature, boolean>;
@@ -71,4 +71,9 @@ export function setFeature(f: Feature, on: boolean): void {
 export function useFeatures(data: Pick<ScryeData, "accounts">): FeatureState {
   const stored = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return resolveFeatures(data, stored);
+}
+
+/** Yeni hesap formunda seçilebilen türler: kredi kartı yalnız kart özelliği açıkken. */
+export function accountTypeChoices(cards: boolean): AccountType[] {
+  return cards ? ["cash", "bank", "card"] : ["cash", "bank"];
 }

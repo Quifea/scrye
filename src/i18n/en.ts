@@ -619,4 +619,26 @@ export const en: Dict = {
     bankErrors: (n: number) => `, ${n} ${plural(n, "row", "rows")} unreadable`,
     addN: (n: number) => `Add ${n} ${plural(n, "transaction", "transactions")}`,
   },
+  settingsPage: {
+    title: "Settings",
+    contents: "Contents",
+    sections: {
+      accounts: "Accounts",
+      categories: "Categories",
+      general: "General",
+      features: "Features",
+      transfer: "Backup and transfer",
+      folder: "Data folder",
+    },
+    featuresIntro:
+      "Turn on the less used parts here. The choice is kept on this computer only; your data is not touched.",
+    cards: "Credit cards and statements",
+    cardsDesc: "Card accounts, statement days and instalment purchases on a card.",
+    cardsLocked: "On because your folder has a credit card account.",
+    scenario: "What if I buy this?",
+    scenarioDesc: "Tries out in the Calendar how a purchase would affect your balance.",
+    folderIntro: "Scrye keeps your data as plain files in this folder.",
+    changeFolder: "Change folder",
+    demoFolder: "Demo: data lives in memory only.",
+  },
 };

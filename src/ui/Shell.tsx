@@ -41,14 +41,7 @@ import { buildForecast, currentBalance, money, setAmountsHidden } from "./model"
 import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
-import {
-  AccountsView,
-  Almanac,
-  ItemDialog,
-  RecurringView,
-  TransactionsView,
-  TransferSection,
-} from "./lazyViews";
+import { Almanac, ItemDialog, RecurringView, SettingsView, TransactionsView } from "./lazyViews";
 
 type Page = "ledger" | "almanac" | "items" | "transactions" | "settings";
 
@@ -271,20 +264,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
             onEdit={(t) => setTx({ mode: "edit", tx: t })}
           />
         )}
-        {page === "settings" && (
-          <>
-            <AccountsView data={data} today={today} store={store} run={run} />
-            <div className="max-w-5xl px-8 pb-12">
-              <TransferSection
-                data={data}
-                store={store}
-                today={today}
-                run={run}
-                adoptDir={state.adoptDir}
-              />
-            </div>
-          </>
-        )}
+        {page === "settings" && <SettingsView state={state} data={data} />}
       </main>
 
       <TxDialog
