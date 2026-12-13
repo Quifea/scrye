@@ -5,12 +5,7 @@
  */
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource/alegreya/500.css";
-@import "@fontsource/alegreya/700.css";
-@import "@fontsource/alegreya/500-italic.css";
-@import "@fontsource/alegreya-sans/400.css";
-@import "@fontsource/alegreya-sans/500.css";
-@import "@fontsource/alegreya-sans/700.css";
+@import "./fonts.css";
 
 @custom-variant dark (&:is(.dark *));
 

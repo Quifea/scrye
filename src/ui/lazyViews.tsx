@@ -1,0 +1,121 @@
+/**
+ * Kod bölme: açılış ekranı Almanak olduğu için diğer sayfalar ve komut menüsü ayrı parçalarda
+ * durur ve ilk kez gösterildiklerinde yüklenir. Shell bunları asıllarıyla aynı adlarla alır;
+ * sayfa çiziminde değişiklik gerekmez.
+ *
+ * - Defter, Düzenli, İşlemler/Hesaplar: ilk tıklamada yüklenir.
+ * - Transfer (yedek, içe/dışa aktarma): fflate ve şifreleme yalnız burada gerekir.
+ * - Komut menüsü (cmdk + bağımlılıkları) ve kalem penceresi: ilk açılışta yüklenir.
+ *
+ * Masaüstünde parçalar yerel diskten gelir, bekleme fark edilmez; web demosunda ağ gecikmesi
+ * olmasın diye tarayıcı boşta kalınca hepsi önceden çekilir.
+ */
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type JSX,
+  type ReactNode,
+} from "react";
+import type * as Cmd from "@/components/ui/command";
+import type * as Item from "./ItemDialog";
+import { IS_DEMO } from "../demo/mode";
+
+const loadViews = () => import("./Views");
+const loadLedger = () => import("./LedgerView");
+const loadRecurring = () => import("./Recurring");
+const loadTransfer = () => import("./Transfer");
+const loadCommand = () => import("@/components/ui/command");
+const loadItemDialog = () => import("./ItemDialog");
+
+/** Sayfa yüklenirken yerini tutan boş alan: metin yok, yanıp sönme yok, alt bilgi zıplamaz. */
+function PageFallback() {
+  return <div aria-busy="true" className="min-h-[60vh]" />;
+}
+
+function deferred<P extends object>(
+  load: () => Promise<ComponentType<P>>,
+  fallback: ReactNode,
+): ComponentType<P> {
+  const Lazy = lazy(async () => ({ default: await load() }));
+  function Deferred(props: P) {
+    return (
+      <Suspense fallback={fallback}>
+        <Lazy {...(props as P & JSX.IntrinsicAttributes)} />
+      </Suspense>
+    );
+  }
+  return Deferred;
+}
+
+export const AccountsView = deferred(
+  () => loadViews().then((m) => m.AccountsView),
+  <PageFallback />,
+);
+export const TransactionsView = deferred(
+  () => loadViews().then((m) => m.TransactionsView),
+  <PageFallback />,
+);
+export const LedgerView = deferred(() => loadLedger().then((m) => m.LedgerView), <PageFallback />);
+export const RecurringView = deferred(
+  () => loadRecurring().then((m) => m.RecurringView),
+  <PageFallback />,
+);
+/** Hesaplar sayfasının altında; yüksekliği belirsiz olduğu için boş yer tutmaz. */
+export const TransferSection = deferred(() => loadTransfer().then((m) => m.TransferSection), null);
+
+/**
+ * Pencere bir kez açılana dek hiçbir şey çizilmez (modül de yüklenmez); açıldıktan sonra
+ * kapanış animasyonu için çizili kalır.
+ */
+function useOpenedOnce(open: boolean): boolean {
+  const [opened, setOpened] = useState(false);
+  if (open && !opened) setOpened(true);
+  return opened || open;
+}
+
+/* Komut menüsü: parçaların hepsi aynı modülden gelir. */
+const cmd = <K extends keyof typeof Cmd>(name: K) =>
+  deferred(
+    () => loadCommand().then((m) => m[name] as ComponentType<ComponentProps<(typeof Cmd)[K]>>),
+    null,
+  );
+
+const LazyCommandDialog = cmd("CommandDialog");
+export const Command = cmd("Command");
+export const CommandEmpty = cmd("CommandEmpty");
+export const CommandGroup = cmd("CommandGroup");
+export const CommandInput = cmd("CommandInput");
+export const CommandItem = cmd("CommandItem");
+export const CommandList = cmd("CommandList");
+export const CommandShortcut = cmd("CommandShortcut");
+
+export function CommandDialog(props: ComponentProps<typeof Cmd.CommandDialog>) {
+  return useOpenedOnce(Boolean(props.open)) ? <LazyCommandDialog {...props} /> : null;
+}
+
+const LazyItemDialog = deferred(() => loadItemDialog().then((m) => m.ItemDialog), null);
+
+export function ItemDialog(props: ComponentProps<typeof Item.ItemDialog>) {
+  return useOpenedOnce(props.draft !== null) ? <LazyItemDialog {...props} /> : null;
+}
+
+if (IS_DEMO && typeof window !== "undefined") {
+  const prefetch = () => {
+    for (const load of [
+      loadLedger,
+      loadRecurring,
+      loadViews,
+      loadTransfer,
+      loadCommand,
+      loadItemDialog,
+    ]) {
+      void load().catch(() => {});
+    }
+  };
+  if (typeof window.requestIdleCallback === "function")
+    window.requestIdleCallback(prefetch, { timeout: 4000 });
+  else setTimeout(prefetch, 1500);
+}
