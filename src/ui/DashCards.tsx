@@ -7,7 +7,13 @@ import NumberFlow from "@number-flow/react";
 import type { Forecast, IsoDate, Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
 import { cn } from "@/lib/utils";
-import { categoryBreakdown, monthEstimate, monthPlanActual } from "./dashboard";
+import {
+  categoryBreakdown,
+  monthEstimate,
+  monthPlanActual,
+  monthTense,
+  planActualNotes,
+} from "./dashboard";
 import { amountsHidden, HIDDEN_AMOUNT, moneyShort, MONTHS, shiftMonth } from "./model";
 
 interface Props {
@@ -26,20 +32,15 @@ export function DashCards({ data, forecast, month, today }: Props) {
   const cats = categoryBreakdown(data, forecast, month, today);
   const catTotal = cats.reduce((s, c) => s + c.paid + c.planned, 0);
   const catMax = Math.max(1, ...cats.map((c) => c.paid + c.planned));
-  const past = month < today.slice(0, 7);
+  // Geçmiş ay gerçekleşen, gelecek ay planlanan dille anlatılır.
+  const tense = monthTense(month, today);
+  const past = tense === "past";
+  const notes = planActualNotes(now, tense);
+  // Sonraki ay da geçmişteyse tahmin değil, o ayın kaydı gösterilir.
+  const nextPast = monthTense(nextYm, today) === "past";
+  const nextSpent = nextPast ? monthPlanActual(data, forecast, nextYm, today).variable.spent : 0;
 
   const income = Math.max(now.income.planned, now.income.actual);
-  const incomeNote =
-    income === 0
-      ? "planlı gelir yok"
-      : now.income.actual >= now.income.planned
-        ? "hepsi geldi"
-        : now.income.actual === 0
-          ? month > today.slice(0, 7)
-            ? "bekleniyor"
-            : "henüz gelmedi"
-          : `${moneyShort(now.income.actual)} geldi, ${moneyShort(now.income.planned - now.income.actual)} bekleniyor`;
-  const left = Math.max(0, now.expense.planned - now.expense.paid);
 
   const sourceNote =
     next.variableSource === "average"
@@ -55,19 +56,11 @@ export function DashCards({ data, forecast, month, today }: Props) {
     >
       <section aria-label={`${monthName(month)} özeti`}>
         <h3 className="font-display mb-2 text-xl font-medium">{monthName(month)}</h3>
-        <Row label="Gelir" value={moneyShort(income)} note={incomeNote} />
-        <Row
-          label="Giderler"
-          value={moneyShort(now.expense.planned)}
-          note={
-            now.expense.planned === 0
-              ? "planlı gider yok"
-              : left === 0
-                ? "hepsi ödendi"
-                : `${moneyShort(now.expense.paid)} ödendi, ${moneyShort(left)} kaldı`
-          }
-        />
-        {now.expense.planned > 0 && <Meter value={now.expense.paid} max={now.expense.planned} />}
+        <Row label="Gelir" value={moneyShort(income)} note={notes.income} />
+        <Row label="Giderler" value={moneyShort(now.expense.planned)} note={notes.expense} />
+        {now.expense.planned > 0 && tense !== "future" && (
+          <Meter value={now.expense.paid} max={now.expense.planned} />
+        )}
         <Row
           label="Harcama"
           value={
@@ -82,25 +75,44 @@ export function DashCards({ data, forecast, month, today }: Props) {
             </>
           }
           note={
-            now.variable.budget > 0
-              ? "değişken bütçenin harcanan kısmı"
-              : "kaleme bağlı olmayan harcamalar"
+            tense === "future"
+              ? "henüz harcama yok"
+              : now.variable.budget > 0
+                ? "değişken bütçenin harcanan kısmı"
+                : "kaleme bağlı olmayan harcamalar"
           }
         />
-        {now.variable.budget > 0 && <Meter value={now.variable.spent} max={now.variable.budget} />}
+        {now.variable.budget > 0 && tense !== "future" && (
+          <Meter value={now.variable.spent} max={now.variable.budget} />
+        )}
         <Total label="Ay sonu" value={now.closing} empty={past ? "geçmiş ay" : "tahmin dışında"} />
       </section>
 
-      <section aria-label={`${monthName(nextYm)} tahmini`}>
-        <h3 className="font-display mb-2 text-xl font-medium">{monthName(nextYm)} tahmini</h3>
+      <section aria-label={`${monthName(nextYm)} ${nextPast ? "özeti" : "tahmini"}`}>
+        <h3 className="font-display mb-2 text-xl font-medium">
+          {monthName(nextYm)}
+          {!nextPast && " tahmini"}
+        </h3>
         <Row label="Gelir" value={moneyShort(next.income)} note="tanımlı kalemlerden" />
         <Row
           label="Kesin giderler"
           value={moneyShort(next.fixedExpense)}
           note="tanımlı kalemlerden"
         />
-        <Row label="Tahmini harcama" value={`~${moneyShort(next.variable)}`} note={sourceNote} />
-        <Total label={`${monthName(nextYm)} sonu`} value={next.closing} empty="tahmin dışında" />
+        {nextPast ? (
+          <Row
+            label="Harcama"
+            value={moneyShort(nextSpent)}
+            note="kaleme bağlı olmayan harcamalar"
+          />
+        ) : (
+          <Row label="Tahmini harcama" value={`~${moneyShort(next.variable)}`} note={sourceNote} />
+        )}
+        <Total
+          label={`${monthName(nextYm)} sonu`}
+          value={next.closing}
+          empty={nextPast ? "geçmiş ay" : "tahmin dışında"}
+        />
       </section>
 
       <section aria-label="Kategoriler">

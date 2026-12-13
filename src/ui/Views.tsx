@@ -2,7 +2,7 @@
  * Liste sayfaları: Kalemler, İşlemler, Hesaplar (hesaplar, kategoriler, ayarlar).
  */
 import { toast } from "sonner";
-import { useState, type FormEvent } from "react";
+import { useState, type FocusEvent, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { nextOccurrences, sumMoney, type IsoDate, type ItemKind } from "@/core";
 import type {
@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import {
   amountInput,
   amountsHidden,
+  cardDaysEdit,
   categoriesOf,
   dayMonth,
   dayMonthWeekday,
@@ -33,6 +34,7 @@ import {
   money,
   monthTitle,
   parseAmount,
+  parseMonthDay,
   shiftMonth,
   slugify,
   uniqueId,
@@ -285,7 +287,7 @@ function AccountsSection({
       return;
     }
     if (isCard && (statementDay.trim() || dueDay.trim())) {
-      if (!dayOf(statementDay) || !dayOf(dueDay)) {
+      if (!parseMonthDay(statementDay) || !parseMonthDay(dueDay)) {
         toast.error("Kesim ve son ödeme günü 1 ile 31 arasında olmalı.");
         return;
       }
@@ -297,8 +299,8 @@ function AccountsSection({
       account.openingDate = today;
     }
     if (isCard) {
-      const s = dayOf(statementDay);
-      const d = dayOf(dueDay);
+      const s = parseMonthDay(statementDay);
+      const d = parseMonthDay(dueDay);
       if (s) account.statementDay = s;
       if (d) account.dueDay = d;
     }
@@ -426,37 +428,30 @@ function AccountsSection({
   );
 }
 
-function dayOf(text: string): number | undefined {
-  const n = /^\d{1,2}$/.test(text.trim()) ? Number(text.trim()) : NaN;
-  return n >= 1 && n <= 31 ? n : undefined;
-}
-
-/** Kart satırında kesim ve son ödeme günü; alandan çıkınca geçerliyse kaydedilir. */
+/**
+ * Kart satırında kesim ve son ödeme günü. İki kutu tek birimdir: odak ikisinin dışına çıkınca
+ * (kutular arası geçişte değil) geçerliyse tek yazmayla kaydedilir.
+ */
 function CardDays({ account, save }: { account: Account; save: (a: Account) => void }) {
   const [statement, setStatement] = useState(String(account.statementDay ?? ""));
   const [due, setDue] = useState(String(account.dueDay ?? ""));
-  const commit = () => {
-    const s = dayOf(statement);
-    const d = dayOf(due);
-    if (s === account.statementDay && d === account.dueDay) return;
-    if ((statement.trim() && !s) || (due.trim() && !d)) {
+  const commit = (e: FocusEvent<HTMLElement>) => {
+    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+    const edit = cardDaysEdit(account, statement, due);
+    if (edit.kind === "invalid") {
       toast.error("Kesim ve son ödeme günü 1 ile 31 arasında olmalı.");
       setStatement(String(account.statementDay ?? ""));
       setDue(String(account.dueDay ?? ""));
       return;
     }
-    const next: Account = { ...account };
-    if (s) next.statementDay = s;
-    else delete next.statementDay;
-    if (d) next.dueDay = d;
-    else delete next.dueDay;
-    save(next);
+    if (edit.kind === "save") save(edit.account);
   };
   const box = "h-7 w-12 px-1.5 text-center text-sm";
   return (
     <span
       className="text-soluk flex items-center gap-1.5 text-sm"
       data-testid={`card-days-${account.id}`}
+      onBlur={commit}
     >
       kesim
       <Input
@@ -464,7 +459,6 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
         inputMode="numeric"
         value={statement}
         onChange={(e) => setStatement(e.target.value)}
-        onBlur={commit}
         className={box}
       />
       son ödeme
@@ -473,7 +467,6 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
         inputMode="numeric"
         value={due}
         onChange={(e) => setDue(e.target.value)}
-        onBlur={commit}
         className={box}
       />
     </span>

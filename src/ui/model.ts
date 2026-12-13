@@ -223,6 +223,33 @@ export function cardCycleOf(account: Account): CardCycle | undefined {
     : undefined;
 }
 
+/** "15" → 15; ayın günü değilse (1–31 dışı, sayı değil) undefined. */
+export function parseMonthDay(text: string): number | undefined {
+  const n = /^\d{1,2}$/.test(text.trim()) ? Number(text.trim()) : NaN;
+  return n >= 1 && n <= 31 ? n : undefined;
+}
+
+export type CardDaysEdit =
+  { kind: "same" } | { kind: "invalid" } | { kind: "save"; account: Account };
+
+/**
+ * Kart satırındaki kesim ve son ödeme günü kutularının birlikte sonucu. İki gün tek hesapta
+ * değerlendirilir; böylece ikisi birden değişince araya yarım bir durum yazılmaz. Boş kutu
+ * günü siler.
+ */
+export function cardDaysEdit(account: Account, statement: string, due: string): CardDaysEdit {
+  const s = parseMonthDay(statement);
+  const d = parseMonthDay(due);
+  if ((statement.trim() && !s) || (due.trim() && !d)) return { kind: "invalid" };
+  if (s === account.statementDay && d === account.dueDay) return { kind: "same" };
+  const next: Account = { ...account };
+  if (s) next.statementDay = s;
+  else delete next.statementDay;
+  if (d) next.dueDay = d;
+  else delete next.dueDay;
+  return { kind: "save", account: next };
+}
+
 function chargeOf(t: Transaction): CardCharge {
   const charge: CardCharge = {
     id: t.id,

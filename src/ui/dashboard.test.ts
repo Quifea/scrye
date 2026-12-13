@@ -6,8 +6,14 @@ import {
   dateLocative,
   horizonSummary,
   monthEstimate,
+  monthLocative,
+  monthPhrase,
   monthPlanActual,
+  monthTense,
+  planActualNotes,
+  type MonthPlanActual,
 } from "./dashboard";
+import { monthLedger } from "./ledger";
 import { buildForecast } from "./model";
 
 const TODAY = "2026-12-12";
@@ -314,4 +320,112 @@ describe("dateLocative", () => {
     expect(dateLocative("2027-06-30")).toBe("30 Haziran'da");
     expect(dateLocative("2027-08-15")).toBe("15 Ağustos'ta");
   });
+});
+
+describe("ay kipi", () => {
+  it("geçmiş, bu ay, gelecek; cümle başı ve bulunma eki", () => {
+    expect(monthTense("2026-11", TODAY)).toBe("past");
+    expect(monthTense("2026-12", TODAY)).toBe("current");
+    expect(monthTense("2027-03", TODAY)).toBe("future");
+    expect(monthPhrase("2026-12", TODAY)).toBe("Bu ay");
+    expect(monthPhrase("2027-01", TODAY)).toBe("Ocak'ta");
+    expect(monthPhrase("2026-09", TODAY)).toBe("Eylül'de");
+    expect(monthLocative("2027-04")).toBe("Nisan'da");
+  });
+
+  const pa = (income: [number, number], expense: [number, number]): MonthPlanActual => ({
+    month: "x",
+    income: { planned: income[0], actual: income[1] },
+    expense: { planned: expense[0], paid: expense[1] },
+    variable: { budget: 0, spent: 0 },
+    closing: null,
+  });
+
+  it("geçmiş ay gerçekleşen diliyle konuşur, 'henüz' demez", () => {
+    expect(planActualNotes(pa([300_000, 0], [100_000, 0]), "past")).toEqual({
+      income: "gelmedi",
+      expense: "0 ₺ ödendi, 1.000 ₺ ödenmedi",
+    });
+    expect(planActualNotes(pa([300_000, 100_000], [100_000, 100_000]), "past")).toEqual({
+      income: "1.000 ₺ geldi, 2.000 ₺ gelmedi",
+      expense: "hepsi ödendi",
+    });
+  });
+
+  it("bu ay bekleyen, gelecek ay planlanan dili", () => {
+    expect(planActualNotes(pa([300_000, 0], [100_000, 40_000]), "current")).toEqual({
+      income: "henüz gelmedi",
+      expense: "400 ₺ ödendi, 600 ₺ kaldı",
+    });
+    expect(planActualNotes(pa([300_000, 0], [100_000, 0]), "future")).toEqual({
+      income: "planlanan",
+      expense: "planlanan",
+    });
+    expect(planActualNotes(pa([0, 0], [0, 0]), "future")).toEqual({
+      income: "planlı gelir yok",
+      expense: "planlı gider yok",
+    });
+  });
+});
+
+describe("kart kalemi: Pano ile Defter aynı ayrımı yapar", () => {
+  const data: ScryeData = {
+    ...makeData({
+      opening: 10_000_000,
+      items: [
+        monthly("dizi", "expense", 15_000, 5, { category: "Abonelik", accountId: "kk" }),
+        monthly("muzik", "expense", 6_000, 25, { category: "Abonelik", accountId: "kk" }),
+        monthly("spor", "expense", 80_000, 9, { category: "Sağlık", accountId: "kk" }),
+        monthly("kira", "expense", 1_000_000, 1, { category: "Ev" }),
+        monthly("aidat", "expense", 200_000, 20, { category: "Ev" }),
+        monthly("maas", "income", 3_000_000, 15, { category: "Maaş" }),
+      ],
+      transactions: [
+        tx("2026-12-01", "expense", 1_000_000, { itemId: "kira", planned: "2026-12-01" }),
+        tx("2026-12-04", "expense", 30_000, { category: "Market" }),
+        tx("2026-12-06", "expense", 12_000, { category: "Market", accountId: "kk" }),
+        // Spor bu ay elle ödenmiş: kendiliğinden çekim bir daha sayılmaz.
+        tx("2026-12-09", "expense", 80_000, { itemId: "spor", planned: "2026-12-09" }),
+        tx("2026-12-07", "expense", 300_000, {
+          category: "Elektronik",
+          accountId: "kk",
+          installments: 3,
+        }),
+      ],
+    }),
+  };
+  data.accounts = [
+    ...data.accounts,
+    { id: "kk", name: "Kart", type: "card", statementDay: 10, dueDay: 20 },
+  ];
+  const f = buildForecast(data, TODAY, 60);
+
+  it("günü gelen kart kalemi ödenen, gelmeyen planlanan", () => {
+    const dec = categoryBreakdown(data, f, "2026-12", TODAY, 10);
+    expect(dec.find((r) => r.category === "Abonelik")).toEqual({
+      category: "Abonelik",
+      paid: 15_000,
+      planned: 6_000,
+    });
+    const pa = monthPlanActual(data, f, "2026-12", TODAY);
+    // kira + spor (işlemle) + dizi (kendiliğinden çekildi).
+    expect(pa.expense.paid).toBe(1_000_000 + 80_000 + 15_000);
+    expect(pa.expense.planned).toBe(1_000_000 + 200_000 + 15_000 + 6_000 + 80_000);
+  });
+
+  it.each(["2026-12", "2027-01"])(
+    "%s: kategori başına gerçekleşen/planlanan Defter'le aynı",
+    (ym) => {
+      const dash = categoryBreakdown(data, f, ym, TODAY, 99);
+      const ledger = monthLedger(data, ym, TODAY).expense.filter((r) => r.expected > 0);
+      const asDash = (r: { category: string; actual: number; pending: number }) => ({
+        category: r.category,
+        paid: r.actual,
+        planned: r.pending,
+      });
+      const byName = (a: { category: string }, b: { category: string }) =>
+        a.category.localeCompare(b.category, "tr");
+      expect([...dash].sort(byName)).toEqual(ledger.map(asDash).sort(byName));
+    },
+  );
 });

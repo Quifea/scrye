@@ -26,6 +26,7 @@ import {
   HIDDEN_AMOUNT,
 } from "./model";
 import { DashCards } from "./DashCards";
+import { monthPhrase } from "./dashboard";
 import { Horizon } from "./Horizon";
 import { ScenarioBar, scenarioSentence } from "./Scenario";
 import { Upcoming } from "./Upcoming";
@@ -160,11 +161,12 @@ export function Almanac({
           var.{" "}
           {monthNeg ? (
             <>
-              Bu ay <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span>{" "}
-              günü eksiye düşüyorsun.{" "}
+              {monthPhrase(month, today)}{" "}
+              <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span> günü
+              eksiye düşüyorsun.{" "}
             </>
           ) : month >= thisMonth && monthClose ? (
-            <>Bu ay eksiye düşmüyorsun. </>
+            <>{monthPhrase(month, today)} eksiye düşmüyorsun. </>
           ) : null}
           {monthClose && month >= thisMonth && (
             <>
@@ -245,7 +247,7 @@ export function Almanac({
                     <span
                       key={e.name + e.amount}
                       className={cn(
-                        "truncate text-[12.5px] leading-tight",
+                        "flex min-w-0 gap-1 text-[12.5px] leading-tight",
                         e.amount > 0
                           ? "text-yosun"
                           : Math.abs(e.amount) >= 500_000
@@ -255,9 +257,15 @@ export function Almanac({
                       )}
                       title={`${e.name}${e.count > 1 ? ` ×${e.count}` : ""} ${money(e.amount, { signed: true })}`}
                     >
-                      {e.name}
-                      {e.count > 1 && ` ×${e.count}`} {e.amount > 0 ? "+" : "−"}
-                      {moneyShort(Math.abs(e.amount)).replace(" ₺", "")}
+                      {/* Ad kısalır, tutar her zaman okunur kalır (tam hali title'da). */}
+                      <span className="min-w-0 truncate">
+                        {e.name}
+                        {e.count > 1 && ` ×${e.count}`}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap">
+                        {e.amount > 0 ? "+" : "−"}
+                        {moneyShort(Math.abs(e.amount)).replace(" ₺", "")}
+                      </span>
                     </span>
                   ))}
                 {inMonth && events.length > 3 && (

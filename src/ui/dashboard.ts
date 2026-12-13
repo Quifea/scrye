@@ -14,7 +14,7 @@ import {
   type Kurus,
 } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
-import { cardCycleOf, MONTHS, shiftMonth } from "./model";
+import { cardCycleOf, moneyShort, MONTHS, shiftMonth } from "./model";
 
 /** Kesim/son ödeme günü olan kartların id'leri. */
 function cardIds(data: ScryeData): Set<string> {
@@ -49,6 +49,41 @@ function plannedTotals(data: ScryeData, month: string): { income: Kurus; expense
   return { income: sumMoney(income), expense: sumMoney(expense) };
 }
 
+/**
+ * Karta bağlı gider kalemlerinin ayda günü gelmiş (bugün dahil), işlemle eşleşmemiş tekrarları.
+ * Defter kuralı (ledger.ts `monthLedger`): kart kalemi günü gelince kendiliğinden çekilir ve
+ * gerçekleşen sayılır; bugünden sonrakiler planlanandır.
+ */
+function cardItemOccurrences(
+  data: ScryeData,
+  month: string,
+  today: IsoDate,
+): { itemId: string; category: string | undefined; amount: Kurus; due: boolean }[] {
+  const { first, last } = monthRange(month);
+  const cards = cardIds(data);
+  const settled = settledKeys(data);
+  const out: { itemId: string; category: string | undefined; amount: Kurus; due: boolean }[] = [];
+  for (const item of data.items) {
+    if (item.kind !== "expense" || !item.accountId || !cards.has(item.accountId)) continue;
+    for (const o of expand(item.rule, first, last)) {
+      if (settled.has(`${item.id}|${o.nominal}`)) continue;
+      out.push({
+        itemId: item.id,
+        category: item.category,
+        amount: o.amount ?? item.amount,
+        due: o.date <= today,
+      });
+    }
+  }
+  return out;
+}
+
+function settledKeys(data: ScryeData): Set<string> {
+  return new Set(
+    data.transactions.flatMap((t) => (t.itemId && t.planned ? [`${t.itemId}|${t.planned}`] : [])),
+  );
+}
+
 function closingOf(forecast: Forecast, month: string): Kurus | null {
   return forecast.months.find((m) => m.month === month)?.closing ?? null;
 }
@@ -70,7 +105,8 @@ export interface MonthPlanActual {
 /**
  * Ayın planı ve gerçekleşeni. Plan: ödenmiş olsun olmasın, parası o ay hareket eden tüm
  * tekrarlar (istisnalar motordaki gibi). Gerçek: ayda bugüne kadarki işlemler; kaleme bağlı
- * giderler "ödenen", bağsız giderler değişken harcama sayılır.
+ * giderler "ödenen", bağsız giderler değişken harcama sayılır. Karta bağlı kalemin günü gelmiş
+ * tekrarı işlem olmadan da ödenmiş sayılır (Defter'deki gibi kendiliğinden çekilir).
  */
 export function monthPlanActual(
   data: ScryeData,
@@ -92,7 +128,12 @@ export function monthPlanActual(
     },
     expense: {
       planned: planned.expense,
-      paid: amounts((t) => t.kind === "expense" && !!t.itemId),
+      paid: sumMoney([
+        amounts((t) => t.kind === "expense" && !!t.itemId),
+        ...cardItemOccurrences(data, month, today)
+          .filter((o) => o.due)
+          .map((o) => o.amount),
+      ]),
     },
     variable: {
       budget: data.config.variableBudget ?? 0,
@@ -209,7 +250,8 @@ export interface CategoryShare {
 /**
  * Ayın giderleri kategoriye göre: ödenen (bugüne kadarki gider işlemleri) ve henüz
  * ödenmemiş planlı giderler (tahmindeki olaylar; bugüne yazılmış gecikmişler dahil,
- * değişken bütçe payı hariç). Kategori adları büyük/küçük harf duyarsız birleşir.
+ * değişken bütçe payı hariç). Karta bağlı kalemin günü gelmiş tekrarı ödenen sayılır (Defter
+ * `monthLedger` ile aynı ayrım). Kategori adları büyük/küçük harf duyarsız birleşir.
  * `maxRows`'tan fazlası tek "Diğer" satırında toplanır.
  */
 export function categoryBreakdown(
@@ -233,8 +275,7 @@ export function categoryBreakdown(
   };
 
   // Harcama tarihine göre: işlem kendi ayında (taksitli alımda her taksit kendi ayında),
-  // kart ekstresi ayrıca sayılmaz; karttaki kalemler tekrar günlerinde planlanan sayılır.
-  const cards = cardIds(data);
+  // kart ekstresi ayrıca sayılmaz; karttaki kalemler tekrar gününde kendiliğinden çekilir.
   for (const t of data.transactions) {
     if (t.kind !== "expense") continue;
     const category = t.category ?? (t.itemId ? itemCategory.get(t.itemId) : undefined);
@@ -249,16 +290,9 @@ export function categoryBreakdown(
       else row(category).planned += amount;
     });
   }
-  const { first, last } = monthRange(month);
-  const settled = new Set(
-    data.transactions.flatMap((t) => (t.itemId && t.planned ? [`${t.itemId}|${t.planned}`] : [])),
-  );
-  for (const item of data.items) {
-    if (item.kind !== "expense" || !item.accountId || !cards.has(item.accountId)) continue;
-    for (const o of expand(item.rule, first, last)) {
-      if (settled.has(`${item.id}|${o.nominal}`)) continue;
-      row(item.category).planned += o.amount ?? item.amount;
-    }
+  for (const o of cardItemOccurrences(data, month, today)) {
+    if (o.due) row(o.category).paid += o.amount;
+    else row(o.category).planned += o.amount;
   }
   for (const day of forecast.days) {
     if (!day.date.startsWith(month)) continue;
@@ -333,4 +367,50 @@ const LOCATIVE = ["ta", "ta", "ta", "da", "ta", "da", "da", "ta", "de", "de", "t
 export function dateLocative(date: IsoDate): string {
   const { month, day } = parseIsoDate(date);
   return `${day} ${MONTHS[month - 1]}'${LOCATIVE[month - 1]}`;
+}
+
+/** "Ocak'ta", "Nisan'da", "Eylül'de". `ym`: "2027-01". */
+export function monthLocative(ym: string): string {
+  const m = Number(ym.slice(5, 7));
+  return `${MONTHS[m - 1]}'${LOCATIVE[m - 1]}`;
+}
+
+// ---------- ay kipi ----------
+
+/** Açık ayın bugüne göre kipi: geçmiş ay gerçekleşen, gelecek ay planlanan dille anlatılır. */
+export type MonthTense = "past" | "current" | "future";
+
+export function monthTense(month: string, today: IsoDate): MonthTense {
+  const current = today.slice(0, 7);
+  return month < current ? "past" : month > current ? "future" : "current";
+}
+
+/** Cümle başı: bugünün ayında "Bu ay", başka ayda "Ocak'ta". */
+export function monthPhrase(month: string, today: IsoDate): string {
+  return monthTense(month, today) === "current" ? "Bu ay" : monthLocative(month);
+}
+
+/** Ay kartındaki gelir ve gider satırlarının notları, ayın kipine göre. */
+export function planActualNotes(
+  pa: MonthPlanActual,
+  tense: MonthTense,
+): { income: string; expense: string } {
+  const { planned, actual } = pa.income;
+  let income: string;
+  if (planned === 0 && actual === 0) income = "planlı gelir yok";
+  else if (tense === "future") income = "planlanan";
+  else if (actual >= planned) income = "hepsi geldi";
+  else if (actual === 0) income = tense === "past" ? "gelmedi" : "henüz gelmedi";
+  else
+    income = `${moneyShort(actual)} geldi, ${moneyShort(planned - actual)} ${tense === "past" ? "gelmedi" : "bekleniyor"}`;
+
+  const { planned: due, paid } = pa.expense;
+  const left = Math.max(0, due - paid);
+  let expense: string;
+  if (due === 0) expense = "planlı gider yok";
+  else if (tense === "future") expense = "planlanan";
+  else if (left === 0) expense = "hepsi ödendi";
+  else
+    expense = `${moneyShort(paid)} ödendi, ${moneyShort(left)} ${tense === "past" ? "ödenmedi" : "kaldı"}`;
+  return { income, expense };
 }
