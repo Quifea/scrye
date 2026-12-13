@@ -93,6 +93,14 @@
     line-height: 1.5;
     font-variant-numeric: lining-nums tabular-nums;
   }
+  /*
+   * Klavye odağı: kendi halkası olmayan her tıklanabilir öğede (yazı düğmeleri, açılır satırlar,
+   * kutucuklar) aynı pirinç çizgi. shadcn bileşenleri kendi halkasını çizer, bunu ezer.
+   */
+  :where(a[href], button, summary, input, select, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 @layer components {

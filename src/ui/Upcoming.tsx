@@ -126,10 +126,7 @@ export function Upcoming({
                       title={u.futureTx}
                     >
                       <span className="w-[15px] shrink-0" aria-hidden="true" />
-                      <span>{e.name}</span>
-                      <span className="text-soluk text-sm">{u.recorded}</span>
-                      <span className="leader" aria-hidden="true" />
-                      <span>{money(e.amount, { signed: true })}</span>
+                      <NotedLine name={e.name} note={u.recorded} amount={e.amount} />
                     </li>
                   );
                 }
@@ -154,15 +151,15 @@ export function Upcoming({
                     />
                     <button
                       type="button"
-                      className="cursor-pointer text-left hover:underline focus-visible:underline"
+                      className="min-w-0 cursor-pointer truncate rounded-sm text-left hover:underline focus-visible:underline"
                       onClick={() => onEditPay(e)}
-                      title={u.editHint}
+                      title={`${e.name}${installmentNote(e, data)} · ${u.editHint}`}
                     >
                       {e.name}
                       {installmentNote(e, data)}
                     </button>
                     <span className="leader" aria-hidden="true" />
-                    <span>{money(e.amount, { signed: true })}</span>
+                    <Amount value={e.amount} />
                   </li>
                 );
               })}
@@ -204,31 +201,82 @@ function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) 
   return (
     <li className={cn("py-1", warn && "text-muhur-acik")} data-testid="statement-row">
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-baseline gap-2 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-baseline gap-2 rounded-sm [&::-webkit-details-marker]:hidden">
           <span
             className="text-pirinc w-[15px] shrink-0 text-center text-xs transition-transform group-open:rotate-90 motion-reduce:transition-none"
             aria-hidden="true"
           >
             ▸
           </span>
-          <span className="min-w-0 truncate hover:underline">{event.name}</span>
-          <span className="text-soluk shrink-0 text-sm whitespace-nowrap">
-            {t.upcoming.statement(dayMonthShort(card.closing))}
-          </span>
-          <span className="leader" aria-hidden="true" />
-          <span>{money(event.amount, { signed: true })}</span>
+          <NotedLine
+            name={event.name}
+            note={t.upcoming.statement(dayMonthShort(card.closing))}
+            amount={event.amount}
+            nameClassName="group-hover:underline"
+          />
         </summary>
         <ul className="text-soluk m-0 mt-0.5 mb-1 list-none py-0 pr-0 pl-[23px] text-sm">
           {rows.map((r) => (
             <li key={r.key} className="flex items-baseline gap-2">
-              <span>{r.text}</span>
+              <span className="min-w-0 truncate" title={r.text}>
+                {r.text}
+              </span>
               <span className="leader" aria-hidden="true" />
-              <span>{money(-r.amount, { signed: true })}</span>
+              <Amount value={-r.amount} />
             </li>
           ))}
         </ul>
       </details>
     </li>
+  );
+}
+
+/** Tutar: hiç kırılmaz, hep satırın sağında kalır. */
+function Amount({ value }: { value: number }) {
+  return <span className="shrink-0 whitespace-nowrap">{money(value, { signed: true })}</span>;
+}
+
+/**
+ * Ad, yanında küçük not ("kesim 10 Ara", "kayıtlı") ve tutar. Sığdıkça hepsi tek satırda; sığmazsa
+ * not ikinci satıra iner, ad yine sığmazsa kısalır (tam hali `title`da). Tutar her durumda ilk
+ * satırın sağında kalır.
+ *
+ * Noktalı çizgi burada esnek bir öğe değil, ilk satır boyunca uzanan bir çizgidir; ad, not ve
+ * tutar zemin rengiyle onu örter. Böylece not alta indiğinde de çizgi addan tutara kesintisiz
+ * gider (esnek kutu alta inen içeriğin genişliğine daralmaz, arada boşluk kalırdı).
+ */
+function NotedLine({
+  name,
+  note,
+  amount,
+  nameClassName,
+}: {
+  name: string;
+  note: string;
+  amount: number;
+  nameClassName?: string;
+}) {
+  return (
+    <span className="relative flex min-w-0 flex-1 items-baseline gap-2">
+      <span
+        className="border-cizgi pointer-events-none absolute top-[13px] right-0 left-0 border-b border-dotted"
+        aria-hidden="true"
+      />
+      <span className="flex min-w-0 flex-1 flex-wrap items-baseline">
+        <span
+          className={cn("bg-background relative max-w-full truncate pr-2", nameClassName)}
+          title={name}
+        >
+          {name}
+        </span>
+        <span className="text-soluk bg-background relative pr-2 text-sm whitespace-nowrap">
+          {note}
+        </span>
+      </span>
+      <span className="bg-background relative shrink-0 pl-2 whitespace-nowrap">
+        {money(amount, { signed: true })}
+      </span>
+    </span>
   );
 }
 

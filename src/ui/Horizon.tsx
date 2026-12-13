@@ -132,7 +132,8 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
               aria-pressed={range === r}
               onClick={() => choose(r)}
               className={cn(
-                "cursor-pointer px-3 py-0.5 text-sm not-first:border-l",
+                // Kutu `overflow-hidden`; odak çizgisi içeride çizilir ki kesilmesin.
+                "cursor-pointer px-3 py-0.5 text-sm not-first:border-l focus-visible:-outline-offset-2",
                 range === r ? "bg-pirinc text-primary-foreground font-bold" : "text-soluk",
               )}
             >

@@ -31,6 +31,7 @@ import {
 import { DashCards } from "./DashCards";
 import { monthPhrase } from "./dashboard";
 import { Horizon } from "./Horizon";
+import { PAGE_PAD, PageHead } from "./PageHead";
 import { ScenarioBar, scenarioSentence } from "./Scenario";
 import { Upcoming } from "./Upcoming";
 import { forecastIsEmpty } from "./firstRun";
@@ -93,6 +94,8 @@ export function Almanac({
   const lang = useLang();
   const byDate = useMemo(() => new Map(forecast.days.map((d) => [d.date, d])), [forecast]);
   const [scenario, setScenario] = useState<Scenario | null>(null);
+  // Senaryo Ayarlar'dan kapatılınca eski çizgi ve cümle kalmasın.
+  if (!scenarioEnabled && scenario !== null) setScenario(null);
   const alt = useMemo(
     () => (scenario ? buildForecast(data, today, forecast.days.length, scenario) : null),
     // `forecast` dil değişince de yenilenir; senaryo çizgisi onunla birlikte yeniden kurulur.
@@ -129,49 +132,52 @@ export function Almanac({
   return (
     <div
       className={cn(
-        "grid grid-cols-[minmax(0,1fr)_300px] gap-8 px-8 pt-7 pb-10 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10",
+        "grid grid-cols-[minmax(0,1fr)_300px] gap-8 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10",
+        PAGE_PAD,
         empty && "grid-cols-1 xl:grid-cols-1",
       )}
     >
-      <div>
-        <div className="flex items-baseline gap-4">
-          <h1
-            className="font-display text-[52px] leading-none font-medium"
-            data-testid="month-title"
-          >
-            {monthTitle(month)}
-          </h1>
-          <div className="flex gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t.common.prevMonth}
-              onClick={() => setMonth(shiftMonth(month, -1))}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label={t.common.nextMonth}
-              onClick={() => setMonth(shiftMonth(month, 1))}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-          {month !== thisMonth && (
-            <Button variant="ghost" onClick={() => setMonth(thisMonth)}>
-              {t.almanac.backToThisMonth}
-            </Button>
-          )}
-        </div>
+      {/* Kapsayıcı: alttaki özet kartları pencereye değil bu sütunun genişliğine göre dizilir. */}
+      <div className="@container min-w-0">
+        <PageHead
+          title={monthTitle(month)}
+          titleTestId="month-title"
+          className="mb-3"
+          lead={
+            <>
+              <div className="flex gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t.common.prevMonth}
+                  onClick={() => setMonth(shiftMonth(month, -1))}
+                >
+                  <ChevronLeft />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t.common.nextMonth}
+                  onClick={() => setMonth(shiftMonth(month, 1))}
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+              {month !== thisMonth && (
+                <Button variant="ghost" onClick={() => setMonth(thisMonth)}>
+                  {t.almanac.backToThisMonth}
+                </Button>
+              )}
+            </>
+          }
+        />
 
         {empty ? (
           <AlmanacEmpty balance={balance} onGoItems={onGoItems} />
         ) : (
           <>
             <p
-              className="font-display mt-3.5 mb-5 max-w-[60ch] text-[21px] leading-snug font-medium italic"
+              className="font-display mb-5 max-w-[60ch] text-[21px] leading-snug font-medium italic"
               data-testid="prophecy"
             >
               {t.almanac.have}{" "}
