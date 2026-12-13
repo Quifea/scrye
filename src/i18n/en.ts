@@ -693,4 +693,22 @@ export const en: Dict = {
     description: (amount: string, date: string, income: boolean) =>
       `Planned: ${amount}, ${date}. It isn't due yet; if it was ${income ? "received" : "paid"} early, record the day it happened and it leaves the forecast.`,
   },
+  giris: {
+    payMethod: "Payment method",
+    methods: { cash: "Cash", debit: "Card", credit: "Credit" },
+    methodTitles: {
+      cash: "Cash",
+      debit: "Debit card: paid from your bank account",
+      credit: "Credit card: paid with the statement",
+    },
+    noAccount: {
+      cash: "No cash account. You can add one in Settings › Accounts.",
+      debit: "No bank account. You can add one in Settings › Accounts.",
+      credit: "No credit card account. You can add one in Settings › Accounts.",
+    },
+    datePicker: {
+      dialog: "Choose a date",
+      trigger: (label: string, date: string) => `${label}: ${date}`,
+    },
+  },
 };

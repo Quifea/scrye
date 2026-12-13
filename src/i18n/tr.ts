@@ -699,6 +699,27 @@ export const tr = {
     description: (amount: string, date: string, income: boolean) =>
       `Planlanan: ${amount}, ${date}. Günü henüz gelmedi; erken ${income ? "geldiyse geldiği" : "ödediysen ödediğin"} günle kaydet, bu tekrar tahminden çıkar.`,
   },
+  giris: {
+    /** Hızlı girişte ödeme yolu; hesap adı değil, nasıl ödendiği. */
+    payMethod: "Ödeme yolu",
+    methods: { cash: "Nakit", debit: "Kart", credit: "Kredi" },
+    methodTitles: {
+      cash: "Nakit",
+      debit: "Banka kartı: para banka hesabından çıkar",
+      credit: "Kredi kartı: ekstreyle ödenir",
+    },
+    noAccount: {
+      cash: "Nakit hesabı yok. Ayarlar › Hesaplar'dan ekleyebilirsin.",
+      debit: "Banka hesabı yok. Ayarlar › Hesaplar'dan ekleyebilirsin.",
+      credit: "Kredi kartı hesabı yok. Ayarlar › Hesaplar'dan ekleyebilirsin.",
+    },
+    datePicker: {
+      /** Açılır takvimin adı. */
+      dialog: "Tarih seç",
+      /** Düğmenin ekran okuyucu adı: "Tarih: 10 Aralık 2026" */
+      trigger: (label: string, date: string) => `${label}: ${date}`,
+    },
+  },
 };
 
 export type Dict = typeof tr;
