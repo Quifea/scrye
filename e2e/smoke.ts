@@ -122,6 +122,12 @@ async function main() {
         .join(", ")}`,
     );
   await page.waitForLoadState("domcontentloaded");
+  // Adımlar Türkçe metinle yazıldı: arayüz dili sistem diline bağlı olmasın.
+  if ((await page.evaluate(() => localStorage.getItem("scrye.lang"))) !== "tr") {
+    await page.evaluate(() => localStorage.setItem("scrye.lang", "tr"));
+    await page.reload();
+    await page.waitForLoadState("domcontentloaded");
+  }
 
   // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 5 kalem.
   await page.getByTestId("calendar").waitFor({ timeout: 60_000 });
