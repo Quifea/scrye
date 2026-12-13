@@ -1,7 +1,21 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Ana pencere için en dar izin seti. fs ve dialog Faz 2'de, yalnız seçilen veri klasörüne kapsamlı eklenecek.",
+  "description": "Ana pencere için en dar izin seti. Uygulama komutları build.rs'teki AppManifest ile kısıtlı; burada yalnız arayüzün çağırdığı komutlar açılır. Dialog eklentisinin JS izinleri verilmez (pencereler Rust'tan açılır).",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "allow-data-dir-get",
+    "allow-data-dir-pick",
+    "allow-data-dir-default",
+    "allow-data-dir-use-default",
+    "allow-storage-list",
+    "allow-storage-list-skipped",
+    "allow-storage-read",
+    "allow-storage-write",
+    "allow-storage-remove",
+    "allow-export-save",
+    "allow-import-pick",
+    "allow-restore-new-folder"
+  ]
 }
