@@ -312,7 +312,7 @@ function QuickEntry({
             placeholder="0"
             autoComplete="off"
             aria-invalid={error ? true : undefined}
-            className="font-display h-11 w-40 pr-8 text-right text-2xl"
+            className="font-display h-11 w-40 pr-8 text-right text-2xl md:text-2xl"
             data-testid="quick-amount"
           />
           <span className="text-soluk pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-lg">
