@@ -682,6 +682,23 @@ export const tr = {
     changeFolder: "Klasörü değiştir",
     demoFolder: "Demo: veriler yalnız bellekte.",
   },
+  /** Sonraki ay kartı: devreden + gelir − giderler − harcama = ay sonu. */
+  estimate: {
+    opening: "Devreden",
+    openingFrom: (month: string) => `${month} sonundan`,
+    openingToday: "bugünkü bakiye",
+    expenseNote: "kalemler, kart ekstreleri ve ileri tarihli kayıtlar",
+    prepaidIncome: (amount: string) => `${amount} önceden geldi olarak işaretli, burada sayılmaz`,
+    prepaidExpense: (amount: string) => `${amount} önceden ödendi olarak işaretli, burada sayılmaz`,
+    variableLeft: (source: string) => `ayın kalanı, ${source}`,
+  },
+  /** Günü gelmemiş tekrarı işaretleme: tek tıkla değil, pencereden ve açıkça. */
+  earlyPay: {
+    markEarly: (name: string, date: string, income: boolean) =>
+      `${name}, ${date}: erken ${income ? "geldi" : "ödendi"} olarak işaretle`,
+    description: (amount: string, date: string, income: boolean) =>
+      `Planlanan: ${amount}, ${date}. Günü henüz gelmedi; erken ${income ? "geldiyse geldiği" : "ödediysen ödediğin"} günle kaydet, bu tekrar tahminden çıkar.`,
+  },
 };
 
 export type Dict = typeof tr;

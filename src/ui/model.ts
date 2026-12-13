@@ -20,6 +20,7 @@ import {
   type CardCycle,
   type Forecast,
   type ForecastCard,
+  type ForecastEvent,
   type IsoDate,
   type Kurus,
   type Occurrence,
@@ -555,4 +556,45 @@ export function newTransactionId(
     const id = `t-${day}-${tail}`;
     if (!taken.has(id) && ID_PATTERN.test(id)) return id;
   }
+}
+
+// ---------- ödendi işaretleme ----------
+
+/**
+ * Planlı olay tek tıkla (Yaklaşanlar kutucuğu, "Hepsini işaretle") işaretlenebilir mi: yalnız
+ * günü gelmiş (bugün ya da önce) kalem tekrarı. Günü gelmemiş tekrar tek tıkla işaretlenirse
+ * bugünün tarihiyle kaydedilir: parası bugün bakiyeye girer, tekrar kendi ayının tahmininden
+ * düşer. Böyle erken işaret yalnız pencereden, açıkça yapılır. Kart ekstresi ve ileri tarihli
+ * kayıtlı işlem hiç işaretlenmez.
+ */
+export function quickPayable(event: ForecastEvent, today: IsoDate): boolean {
+  return !event.card && !event.itemId.startsWith("islem:") && event.date <= today;
+}
+
+/** Ödeme işaretlerken işlem tarihi: geçmişteyse kendi günü, gelecekteyse (erken ödeme) bugün. */
+export function payDate(event: ForecastEvent, today: IsoDate): IsoDate {
+  return event.date < today ? event.date : today;
+}
+
+/** Planlı olayı "ödendi/geldi" yapan işlem; `taken` yeni kimlikle güncellenir. */
+export function paymentFor(
+  event: ForecastEvent,
+  data: ScryeData,
+  today: IsoDate,
+  taken: Set<string>,
+): Transaction {
+  const item = data.items.find((i) => i.id === event.itemId);
+  const date = payDate(event, today);
+  const id = newTransactionId(date, taken);
+  taken.add(id);
+  return {
+    id,
+    date,
+    kind: event.kind,
+    amount: Math.abs(event.amount),
+    accountId: item?.accountId,
+    category: item?.category,
+    itemId: event.itemId,
+    planned: event.nominal,
+  };
 }

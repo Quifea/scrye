@@ -206,24 +206,38 @@ async function main() {
     throw new Error("Kendi yazması dış değişiklik sayıldı");
   ok("Harcama ekle penceresi CSV'ye yazdı (123,45 → 123.45); kendi yazması bildirim üretmedi");
 
-  // 4. Almanak'ta tek tıkla "ödendi" ve "Geri al".
+  // 4. Almanak'ta tek tıkla "ödendi" ve "Geri al". Günü gelmemiş kalemin kutucuğu tek tıkla
+  // yazmaz, erken ödeme penceresini açar; günü gelmiş kalem (bugün) varsa o tek tıkla yazılır.
   await page.getByTestId("nav-almanac").click();
   const lines = () => readFileSync(monthCsv(), "utf8").trim().split("\n");
   const before = new Set(lines());
-  await page.getByTestId("pay-checkbox").first().click();
-  // Önce satır söner (row-leaving), kayıt kısa hareketten sonra yazılır.
-  await page.locator("li.row-leaving").first().waitFor({ timeout: 2000 });
-  const toastUndo = page.locator("li[data-sonner-toast] button", { hasText: "Geri al" });
-  await toastUndo.waitFor({ timeout: STEP_TIMEOUT });
-  // Ödeme bugünün ayına yazılır (gelecek kalem bugün ödendi sayılır).
-  await until("ödeme satırı", async () => lines().length === before.size + 1);
-  const paidLine = lines().find((l) => !before.has(l)) ?? "";
-  if (!/,(gelir|gider),\d+\.\d{2},[a-z-]*,[^,]*,[a-z0-9-]+,\d{4}-\d{2}-\d{2},/.test(paidLine))
-    throw new Error(`Ödeme satırı kaleme bağlı değil: ${paidLine}`);
-  await page.screenshot({ path: join(OUT, "3-odendi.png"), fullPage: true });
-  await toastUndo.click();
-  await until("geri alma", async () => lines().join("\n") === [...before].join("\n"));
-  ok("kutucukla ödendi işaretlendi (kaleme bağlı satır), Geri al satırı sildi");
+  const early = page.locator('[data-testid="pay-checkbox"][data-early="true"]');
+  if ((await early.count()) > 0) {
+    await early.first().click();
+    await page.getByTestId("tx-form").waitFor({ timeout: STEP_TIMEOUT });
+    if (lines().join("\n") !== [...before].join("\n"))
+      throw new Error("Günü gelmemiş kalem tek tıkla ödendi yazıldı");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("tx-form").waitFor({ state: "detached", timeout: STEP_TIMEOUT });
+    ok("günü gelmemiş kalemde kutucuk erken ödeme penceresini açtı, kayıt yazmadı");
+  }
+  const dueBox = page.locator('[data-testid="pay-checkbox"]:not([data-early])');
+  if ((await dueBox.count()) > 0) {
+    await dueBox.first().click();
+    // Önce satır söner (row-leaving), kayıt kısa hareketten sonra yazılır.
+    await page.locator("li.row-leaving").first().waitFor({ timeout: 2000 });
+    const toastUndo = page.locator("li[data-sonner-toast] button", { hasText: "Geri al" });
+    await toastUndo.waitFor({ timeout: STEP_TIMEOUT });
+    // Ödeme bugünün ayına yazılır.
+    await until("ödeme satırı", async () => lines().length === before.size + 1);
+    const paidLine = lines().find((l) => !before.has(l)) ?? "";
+    if (!/,(gelir|gider),\d+\.\d{2},[a-z-]*,[^,]*,[a-z0-9-]+,\d{4}-\d{2}-\d{2},/.test(paidLine))
+      throw new Error(`Ödeme satırı kaleme bağlı değil: ${paidLine}`);
+    await page.screenshot({ path: join(OUT, "3-odendi.png"), fullPage: true });
+    await toastUndo.click();
+    await until("geri alma", async () => lines().join("\n") === [...before].join("\n"));
+    ok("kutucukla ödendi işaretlendi (kaleme bağlı satır), Geri al satırı sildi");
+  }
 
   // 5. Ctrl K → Tekrarlı gider; kalem penceresi ay günü seçici ve canlı önizleme.
   await page.keyboard.press("Control+k");

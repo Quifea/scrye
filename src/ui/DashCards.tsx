@@ -1,6 +1,6 @@
 /**
  * Takvimin altındaki üç kart: açık ayın planlanan/gerçekleşen özeti, sonraki ayın tahmini
- * (kesin + tahmini katman) ve kategori dağılımı. Düz sayı listesi; çubuk yalnız "ne kadarı
+ * (devreden + gelir − kesin giderler − tahmini harcama = ay sonu) ve kategori dağılımı. Düz sayı listesi; çubuk yalnız "ne kadarı
  * ödendi" ve "bütçeden ne kadar harcandı" için.
  */
 import NumberFlow from "@number-flow/react";
@@ -30,6 +30,7 @@ const monthName = (ym: string) => nameOf(Number(ym.slice(5, 7)));
 export function DashCards({ data, forecast, month, today }: Props) {
   const t = useT();
   const d = t.dash;
+  const e = t.estimate;
   const now = monthPlanActual(data, forecast, month, today);
   const nextYm = shiftMonth(month, 1);
   const next = monthEstimate(data, forecast, nextYm, today);
@@ -98,15 +99,44 @@ export function DashCards({ data, forecast, month, today }: Props) {
         <h3 className="font-display mb-2 text-xl font-medium">
           {d.nextTitle(monthName(nextYm), nextPast)}
         </h3>
-        <Row label={d.income} value={moneyShort(next.income)} note={d.fromItems} />
-        <Row label={d.fixedExpenses} value={moneyShort(next.fixedExpense)} note={d.fromItems} />
+        {next.opening !== null && (
+          <Row
+            label={e.opening}
+            value={moneyShort(next.opening)}
+            note={
+              monthTense(nextYm, today) === "current"
+                ? e.openingToday
+                : e.openingFrom(monthName(shiftMonth(nextYm, -1)))
+            }
+          />
+        )}
+        <Row
+          label={d.income}
+          value={moneyShort(next.income)}
+          note={
+            next.opening !== null && next.prepaid.income > 0
+              ? e.prepaidIncome(moneyShort(next.prepaid.income))
+              : d.fromItems
+          }
+        />
+        <Row
+          label={d.fixedExpenses}
+          value={moneyShort(next.fixedExpense)}
+          note={
+            next.opening === null
+              ? d.fromItems
+              : next.prepaid.expense > 0
+                ? e.prepaidExpense(moneyShort(next.prepaid.expense))
+                : e.expenseNote
+          }
+        />
         {nextPast ? (
           <Row label={d.spending} value={moneyShort(nextSpent)} note={d.unlinked} />
         ) : (
           <Row
             label={d.estimatedSpending}
-            value={`~${moneyShort(next.variable)}`}
-            note={sourceNote}
+            value={`~${moneyShort(next.variableShare)}`}
+            note={next.variableShare !== next.variable ? e.variableLeft(sourceNote) : sourceNote}
           />
         )}
         <Total

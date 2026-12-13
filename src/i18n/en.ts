@@ -678,4 +678,19 @@ export const en: Dict = {
     changeFolder: "Change folder",
     demoFolder: "Demo: data lives in memory only.",
   },
+  estimate: {
+    opening: "Carried over",
+    openingFrom: (month: string) => `from the end of ${month}`,
+    openingToday: "today's balance",
+    expenseNote: "items, card statements and future-dated entries",
+    prepaidIncome: (amount: string) => `${amount} already marked received, not counted here`,
+    prepaidExpense: (amount: string) => `${amount} already marked paid, not counted here`,
+    variableLeft: (source: string) => `rest of the month, ${source}`,
+  },
+  earlyPay: {
+    markEarly: (name: string, date: string, income: boolean) =>
+      `${name}, ${date}: mark as ${income ? "received" : "paid"} early`,
+    description: (amount: string, date: string, income: boolean) =>
+      `Planned: ${amount}, ${date}. It isn't due yet; if it was ${income ? "received" : "paid"} early, record the day it happened and it leaves the forecast.`,
+  },
 };

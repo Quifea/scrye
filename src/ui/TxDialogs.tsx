@@ -32,6 +32,7 @@ import {
   money,
   newTransactionId,
   parseAmount,
+  paymentFor,
 } from "./model";
 import { useT } from "@/i18n/react";
 
@@ -49,33 +50,6 @@ interface Props {
   onClose: () => void;
   onSave: (tx: Transaction, done: string) => Promise<boolean>;
   onDelete: (tx: Transaction) => Promise<boolean>;
-}
-
-/** Ödeme işaretlerken işlem tarihi: geçmişteyse kendi günü, gelecekteyse bugün. */
-export function payDate(event: ForecastEvent, today: IsoDate): IsoDate {
-  return event.date < today ? event.date : today;
-}
-
-export function paymentFor(
-  event: ForecastEvent,
-  data: ScryeData,
-  today: IsoDate,
-  taken: Set<string>,
-): Transaction {
-  const item = data.items.find((i) => i.id === event.itemId);
-  const date = payDate(event, today);
-  const id = newTransactionId(date, taken);
-  taken.add(id);
-  return {
-    id,
-    date,
-    kind: event.kind,
-    amount: Math.abs(event.amount),
-    accountId: item?.accountId,
-    category: item?.category,
-    itemId: event.itemId,
-    planned: event.nominal,
-  };
 }
 
 export function TxDialog({ draft, data, today, onClose, onSave, onDelete }: Props) {
@@ -186,10 +160,16 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
         <DialogTitle className="font-display text-2xl font-medium">{title}</DialogTitle>
         <DialogDescription>
           {draft.mode === "pay"
-            ? t.tx.payDescription(
-                money(Math.abs(draft.event.amount)),
-                dayMonth(draft.event.nominal),
-              )
+            ? draft.event.date > today
+              ? t.earlyPay.description(
+                  money(Math.abs(draft.event.amount)),
+                  dayMonth(draft.event.date),
+                  draft.event.kind === "income",
+                )
+              : t.tx.payDescription(
+                  money(Math.abs(draft.event.amount)),
+                  dayMonth(draft.event.nominal),
+                )
             : linked
               ? t.tx.linkedDescription(linked.name, dayMonth(base.planned ?? base.date))
               : t.tx.freeDescription}

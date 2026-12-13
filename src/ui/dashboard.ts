@@ -146,15 +146,34 @@ export function monthPlanActual(
 
 export interface MonthEstimate {
   month: string;
-  /** Ayın gelir tekrarları (pozitif). */
+  /**
+   * Tahminin aya başladığı bakiye: gelecek ayda önceki ayın kapanışı, bu ayda bugünkü bakiye.
+   * Ay tahminde yoksa null. `opening + income − fixedExpense − variableShare = closing`.
+   */
+  opening: Kurus | null;
+  /**
+   * Ayın gelirleri (pozitif). Ay tahmindeyse tahmindeki gelir olayları: önceden işaretlenmiş
+   * (parası zaten bakiyede olan) tekrarlar girmez. Ay tahminde yoksa kalem tekrarları.
+   */
   income: Kurus;
-  /** Ayın gider tekrarları (pozitif). */
+  /**
+   * Ayın giderleri (pozitif). Ay tahmindeyse tahmindeki gider olayları: kalemler, o ay son
+   * ödemesi gelen kart ekstreleri, ileri tarihli işlemler; önceden işaretlenmiş tekrarlar girmez.
+   * Ay tahminde yoksa kalem tekrarları.
+   */
   fixedExpense: Kurus;
-  /** Serbest harcama tahmini (pozitif). */
+  /** Serbest harcamanın aylık tahmini (pozitif). */
   variable: Kurus;
+  /** Tahmin penceresine düşen serbest harcama payı: bu ayda ayın kalanı, sonra `variable`. */
+  variableShare: Kurus;
   variableSource: "average" | "budget" | "none";
   /** Ortalamaya giren ay sayısı ("average" değilse 0). */
   averageMonths: number;
+  /**
+   * Ayın tekrarlarından aydan önceki bir tarihle işaretlenmiş olanlar (pozitif). Parası önceki
+   * ayda hareket etmiş sayılır; bu ayın gelir/gider satırlarına girmez.
+   */
+  prepaid: { income: Kurus; expense: Kurus };
   closing: Kurus | null;
 }
 
@@ -182,13 +201,38 @@ function variableAverage(data: ScryeData, today: IsoDate): Kurus | null {
 }
 
 /**
- * Ayın tahmini: kural tekrarları artı serbest harcama tahmini. Serbest harcama, geçmiş
- * bugünün ayından önceki 3 tam ayı kapsıyorsa o ayların ortalaması, değilse bütçe.
+ * Ayın tekrarlarından, ödemesi aydan önceki bir tarihle kaydedilmiş olanlar (erken işaretleme).
+ * Tekrarın ayı parasının hareket ettiği gündür (istisnalar dahil).
+ */
+export function prepaidInMonth(data: ScryeData, month: string): { income: Kurus; expense: Kurus } {
+  const { first, last } = monthRange(month);
+  const paidOn = new Map<string, IsoDate>();
+  for (const t of data.transactions) {
+    if (t.itemId && t.planned) paidOn.set(`${t.itemId}|${t.planned}`, t.date);
+  }
+  const income: Kurus[] = [];
+  const expense: Kurus[] = [];
+  for (const item of data.items) {
+    for (const o of expand(item.rule, first, last)) {
+      const date = paidOn.get(`${item.id}|${o.nominal}`);
+      if (date === undefined || date >= first) continue;
+      (item.kind === "income" ? income : expense).push(o.amount ?? item.amount);
+    }
+  }
+  return { income: sumMoney(income), expense: sumMoney(expense) };
+}
+
+/**
+ * Ayın tahmini, tahminin nakit akışıyla aynı hesap: devreden bakiye + gelir − giderler −
+ * serbest harcama = ay sonu. Serbest harcama, geçmiş bugünün ayından önceki 3 tam ayı
+ * kapsıyorsa o ayların ortalaması, değilse bütçe; bu ayda (bugünün ayı) bu ay harcanan düşülür.
  *
- * Kapanış yalnız tahmin ayın son gününe ulaşıyorsa verilir: motorun kapanışından ayın
- * bütçe payı çıkarılıp tahmin konur. Bu ayda (bugünün ayı) motor yalnız kalan bütçeyi
- * yaydığı için tahminden de bu ay harcanan düşülür. Düzeltme yalnız o ayın kendi payına
- * uygulanır; önceki ayların bütçe/tahmin farkı kapanışa taşınmaz.
+ * Gelir ve giderler tahmindeki olaylardır; kalem tekrarlarının ham toplamı değil. Fark iki
+ * yerden doğar: önceden işaretlenmiş tekrarın parası zaten devreden bakiyededir (`prepaid`),
+ * karttaki kalem de kendi gününde değil ekstrenin son ödeme gününde bakiyeden düşer.
+ *
+ * Tahmin ayın son gününe ulaşmıyorsa ya da ay tahminden önceyse bakiye satırları boştur;
+ * gelir ve gider kalem tekrarlarından gelir.
  */
 export function monthEstimate(
   data: ScryeData,
@@ -196,7 +240,6 @@ export function monthEstimate(
   month: string,
   today: IsoDate,
 ): MonthEstimate {
-  const planned = plannedTotals(data, month);
   const budget = data.config.variableBudget;
   const average = variableAverage(data, today);
   let variable: Kurus = 0;
@@ -208,31 +251,46 @@ export function monthEstimate(
     variable = budget;
     variableSource = "budget";
   }
-
-  let closing: Kurus | null = null;
-  const fm = forecast.months.find((m) => m.month === month);
-  const lastDay = forecast.days.at(-1)?.date;
-  if (fm && lastDay !== undefined && lastDay >= monthRange(month).last) {
-    let share = variable;
-    if (month === today.slice(0, 7)) {
-      const spent = sumMoney(
-        pastInMonth(data, month, today)
-          .filter((t) => t.kind === "expense" && !t.itemId)
-          .map((t) => t.amount),
-      );
-      share = Math.max(0, variable - spent);
-    }
-    closing = fm.closing + (Math.abs(fm.variable) - share);
+  let variableShare = variable;
+  if (month === today.slice(0, 7)) {
+    const spent = sumMoney(
+      pastInMonth(data, month, today)
+        .filter((t) => t.kind === "expense" && !t.itemId)
+        .map((t) => t.amount),
+    );
+    variableShare = Math.max(0, variable - spent);
   }
 
-  return {
+  const base = {
     month,
-    income: planned.income,
-    fixedExpense: planned.expense,
     variable,
+    variableShare,
     variableSource,
     averageMonths: variableSource === "average" ? AVERAGE_MONTHS : 0,
-    closing,
+    prepaid: prepaidInMonth(data, month),
+  };
+
+  const days = forecast.days.filter((d) => d.date.startsWith(month));
+  const lastDay = forecast.days.at(-1)?.date;
+  if (days.length === 0 || lastDay === undefined || lastDay < monthRange(month).last) {
+    const planned = plannedTotals(data, month);
+    return {
+      ...base,
+      opening: null,
+      income: planned.income,
+      fixedExpense: planned.expense,
+      closing: null,
+    };
+  }
+  const opening = days[0]!.opening;
+  const income = sumMoney(days.map((d) => d.income));
+  const fixedExpense = 0 - sumMoney(days.map((d) => d.expense));
+  return {
+    ...base,
+    opening,
+    income,
+    fixedExpense,
+    closing: opening + income - fixedExpense - variableShare,
   };
 }
 
