@@ -27,19 +27,23 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-} from "@/components/ui/command";
+} from "./lazyViews";
 import { cn } from "@/lib/utils";
 import { Almanac } from "./Almanac";
-import { ItemDialog, type ItemDraft } from "./ItemDialog";
+import type { ItemDraft } from "./ItemDialog";
 import { Mark } from "./Mark";
 import { buildForecast, currentBalance, money, setAmountsHidden } from "./model";
 import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
-import { AccountsView, TransactionsView } from "./Views";
-import { LedgerView } from "./LedgerView";
-import { RecurringView } from "./Recurring";
-import { TransferSection } from "./Transfer";
+import {
+  AccountsView,
+  ItemDialog,
+  LedgerView,
+  RecurringView,
+  TransactionsView,
+  TransferSection,
+} from "./lazyViews";
 
 type Page = "almanac" | "ledger" | "items" | "transactions" | "accounts";
 
