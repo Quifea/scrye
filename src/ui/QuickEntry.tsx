@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
 import { dailySpending } from "./ledger";
-import { categoriesOf, dayMonth, money, moneyShort, newTransactionId, parseAmount } from "./model";
+import { categoriesOf, money, moneyShort, newTransactionId, parseAmount } from "./model";
 import type { Run } from "./useScrye";
 import { DatePicker } from "./DatePicker";
 import { accountForMethod, availableMethods, resolveMethod, type PayMethod } from "./payMethod";
@@ -180,9 +180,6 @@ export function QuickEntry({
             data-testid="quick-amount"
           />
           <span className="text-soluk-2 text-[22px] font-semibold">₺</span>
-          <span className="text-soluk ml-2 text-xs whitespace-nowrap">
-            {day === "today" ? l.today : day === "yesterday" ? l.yesterday : dayMonth(date)}
-          </span>
         </label>
         {error && <p className="text-muhur-acik mt-1.5 mb-0 text-sm">{error}</p>}
 
