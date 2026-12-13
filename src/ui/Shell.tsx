@@ -169,18 +169,6 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setPage("settings")}
-            aria-current={page === "settings" ? "page" : undefined}
-            aria-label={t.shell.pages.settings}
-            title={t.shell.pages.settings}
-            className={page === "settings" ? "text-pirinc" : "text-soluk"}
-            data-testid="nav-settings"
-          >
-            <Settings />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
             onClick={togglePrivacy}
             aria-pressed={hidden}
             aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
@@ -200,6 +188,18 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
           </Button>
           <Button onClick={newExpense} disabled={data.readOnly} data-testid="add-expense">
             <Plus /> {t.shell.addExpense}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setPage("settings")}
+            aria-current={page === "settings" ? "page" : undefined}
+            aria-label={t.shell.pages.settings}
+            title={t.shell.pages.settings}
+            className={page === "settings" ? "text-pirinc" : "text-soluk"}
+            data-testid="nav-settings"
+          >
+            <Settings />
           </Button>
         </div>
       </header>

@@ -57,7 +57,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   const nothing = recurringIsEmpty(rows.length, purchases.length);
 
   return (
-    <div className={cn("max-w-5xl", PAGE_PAD)} data-testid="recurring">
+    <div className={cn("max-w-6xl", PAGE_PAD)} data-testid="recurring">
       <PageHead title={rc.title} className="mb-3">
         <Button
           variant="outline"
