@@ -3,14 +3,15 @@
  * kalemler ve gün sonu bakiyesi, eksi günler mühür kırmızısı), altında üç özet kartı ve sağda
  * önümüzdeki günler. Ay değişince takvim geçiş yönüne doğru kayar.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 import NumberFlow from "@number-flow/react";
+import { Popover } from "@base-ui/react/popover";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import type { Forecast, ForecastEvent, IsoDate, Kurus } from "@/core";
-import type { ScryeData, Transaction } from "@/storage";
+import { addDays, type Forecast, type ForecastEvent, type IsoDate, type Kurus } from "@/core";
+import type { ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { localeOf, t as dictOf } from "@/i18n";
+import { localeOf } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
 import {
   buildForecast,
@@ -36,6 +37,8 @@ import { ScenarioBar, scenarioSentence } from "./Scenario";
 import { Upcoming } from "./Upcoming";
 import { forecastIsEmpty } from "./firstRun";
 import { AlmanacEmpty } from "./EmptyStates";
+import { txLabel } from "./day";
+import { createDayHandle, DayPanel } from "./DayPanel";
 
 interface Props {
   data: ScryeData;
@@ -50,6 +53,8 @@ interface Props {
   scenarioEnabled: boolean;
   /** Tahmin boşken "Düzenli'ye ekle" yönlendirmesi için sayfa geçişi. */
   onGoItems?: () => void;
+  /** Gün panelindeki "Bu güne ekle": o tarihle yeni işlem penceresi. */
+  onAddOnDay?: (date: IsoDate) => void;
 }
 
 interface CellEvent {
@@ -72,11 +77,13 @@ function groupEvents(list: { name: string; amount: Kurus }[]): CellEvent[] {
   return [...map.values()];
 }
 
-function txLabel(t: Transaction, data: ScryeData): string {
-  const c = dictOf().common;
-  if (t.itemId) return data.items.find((i) => i.id === t.itemId)?.name ?? t.category ?? c.payment;
-  return t.note || t.category || (t.kind === "income" ? c.income : c.spending);
-}
+/** Takvimde ok tuşlarının kaydırdığı gün sayısı. */
+const ARROW_STEP: Record<string, number> = {
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -7,
+  ArrowDown: 7,
+};
 
 export function Almanac({
   data,
@@ -89,6 +96,7 @@ export function Almanac({
   onEditPay,
   scenarioEnabled,
   onGoItems,
+  onAddOnDay,
 }: Props) {
   const t = useT();
   const lang = useLang();
@@ -128,6 +136,27 @@ export function Almanac({
     setShownMonth(month);
     setSlideFrom(month > shownMonth ? "28px" : "-28px");
   }
+  // Gün paneli: her hücre aynı pencerenin tetikleyicisi, yükü günün tarihi.
+  const [dayHandle] = useState(createDayHandle);
+  // Takvim tek sekme durağıdır (gezinen sekme sırası): ok tuşları günler arasında gezdirir.
+  const [focusDate, setFocusDate] = useState<IsoDate | null>(null);
+  const tabDate =
+    focusDate && cells.some((c) => c.date === focusDate)
+      ? focusDate
+      : today.startsWith(month)
+        ? today
+        : `${month}-01`;
+  const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = ARROW_STEP[e.key];
+    const from = (e.target as HTMLElement).closest<HTMLElement>("[data-date]")?.dataset.date;
+    if (step === undefined || !from) return;
+    const next = addDays(from, step);
+    const cell = e.currentTarget.querySelector<HTMLElement>(`[data-date="${next}"] button`);
+    if (!cell) return;
+    e.preventDefault();
+    setFocusDate(next);
+    cell.focus();
+  };
 
   return (
     <div
@@ -240,6 +269,7 @@ export function Almanac({
           role="grid"
           aria-label={t.almanac.calendarLabel(monthTitle(month))}
           data-testid="calendar"
+          onKeyDown={onGridKey}
         >
           {([1, 2, 3, 4, 5, 6, 7] as const).map((w) => (
             <div
@@ -263,70 +293,83 @@ export function Almanac({
               <div
                 key={date}
                 role="gridcell"
-                aria-label={dayMonthWeekday(date)}
                 data-date={date}
                 className={cn(
-                  "relative flex min-h-[92px] flex-col gap-0.5 border-r border-b px-2.5 pt-1.5 pb-2",
+                  "relative flex min-h-[92px] border-r border-b",
                   !inMonth && "cell-out",
                   negative && inMonth && "cell-neg",
                   isToday && "shadow-[inset_0_0_0_2px_var(--pirinc)]",
                 )}
               >
-                <span
+                <Popover.Trigger
+                  handle={dayHandle}
+                  payload={date}
+                  id={`gun-${date}`}
+                  tabIndex={date === tabDate ? 0 : -1}
+                  onFocus={() => setFocusDate(date)}
+                  aria-label={t.gun.cellLabel(dayMonthWeekday(date))}
                   className={cn(
-                    "font-display text-[17px] font-medium",
-                    (!inMonth || date < today) && "opacity-55",
+                    "relative flex w-full min-w-0 cursor-pointer flex-col gap-0.5 px-2.5 pt-1.5 pb-2 text-left",
+                    "hover:bg-accent/40 data-popup-open:bg-accent/60 focus-visible:-outline-offset-2",
                   )}
+                  data-testid="day-cell"
                 >
-                  {Number(date.slice(8))}
-                  {isToday && (
-                    <span className="text-pirinc ml-1.5 font-sans text-[13px]">
-                      {t.almanac.today}
-                    </span>
-                  )}
-                </span>
-                {date === neg && <span className="seal" aria-label={t.almanac.firstNegative} />}
-                {inMonth &&
-                  events.slice(0, 3).map((e) => (
-                    <span
-                      key={e.name + e.amount}
-                      className={cn(
-                        "flex min-w-0 gap-1 text-[12.5px] leading-tight",
-                        e.amount > 0
-                          ? "text-yosun"
-                          : Math.abs(e.amount) >= 500_000
-                            ? "text-foreground"
-                            : "text-soluk",
-                        date < today && "opacity-55",
-                      )}
-                      title={`${e.name}${e.count > 1 ? ` ×${e.count}` : ""} ${money(e.amount, { signed: true })}`}
-                    >
-                      {/* Ad kısalır, tutar her zaman okunur kalır (tam hali title'da). */}
-                      <span className="min-w-0 truncate">
-                        {e.name}
-                        {e.count > 1 && ` ×${e.count}`}
-                      </span>
-                      <span className="shrink-0 whitespace-nowrap">
-                        {e.amount > 0 ? "+" : "−"}
-                        {moneyBare(e.amount)}
-                      </span>
-                    </span>
-                  ))}
-                {inMonth && events.length > 3 && (
-                  <span className="text-soluk text-[12px]">
-                    {t.almanac.moreItems(events.length - 3)}
-                  </span>
-                )}
-                {inMonth && day && !empty && (
                   <span
                     className={cn(
-                      "mt-auto text-right text-sm",
-                      negative ? "text-muhur-acik font-medium" : "text-soluk",
+                      "font-display text-[17px] font-medium",
+                      (!inMonth || date < today) && "opacity-55",
                     )}
                   >
-                    {moneyShort(day.closing)}
+                    {Number(date.slice(8))}
+                    {isToday && (
+                      <span className="text-pirinc ml-1.5 font-sans text-[13px]">
+                        {t.almanac.today}
+                      </span>
+                    )}
                   </span>
-                )}
+                  {date === neg && <span className="seal" aria-label={t.almanac.firstNegative} />}
+                  {inMonth &&
+                    events.slice(0, 3).map((e) => (
+                      <span
+                        key={e.name + e.amount}
+                        className={cn(
+                          "flex min-w-0 gap-1 text-[12.5px] leading-tight",
+                          e.amount > 0
+                            ? "text-yosun"
+                            : Math.abs(e.amount) >= 500_000
+                              ? "text-foreground"
+                              : "text-soluk",
+                          date < today && "opacity-55",
+                        )}
+                        title={`${e.name}${e.count > 1 ? ` ×${e.count}` : ""} ${money(e.amount, { signed: true })}`}
+                      >
+                        {/* Ad kısalır, tutar her zaman okunur kalır (tam hali title'da). */}
+                        <span className="min-w-0 truncate">
+                          {e.name}
+                          {e.count > 1 && ` ×${e.count}`}
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap">
+                          {e.amount > 0 ? "+" : "−"}
+                          {moneyBare(e.amount)}
+                        </span>
+                      </span>
+                    ))}
+                  {inMonth && events.length > 3 && (
+                    <span className="text-soluk text-[12px]">
+                      {t.almanac.moreItems(events.length - 3)}
+                    </span>
+                  )}
+                  {inMonth && day && !empty && (
+                    <span
+                      className={cn(
+                        "mt-auto text-right text-sm whitespace-nowrap",
+                        negative ? "text-muhur-acik font-medium" : "text-soluk",
+                      )}
+                    >
+                      {moneyShort(day.closing)}
+                    </span>
+                  )}
+                </Popover.Trigger>
               </div>
             );
           })}
@@ -336,6 +379,14 @@ export function Almanac({
       </div>
 
       {!empty && <Upcoming data={data} forecast={forecast} onPay={onPay} onEditPay={onEditPay} />}
+
+      <DayPanel
+        handle={dayHandle}
+        data={data}
+        forecast={forecast}
+        today={today}
+        onAdd={onAddOnDay}
+      />
     </div>
   );
 }

@@ -739,4 +739,26 @@ export const en: Dict = {
       `${month} ${side.toLowerCase()} breakdown, total ${total}: ${parts}.`,
     chartPart: (name: string, amount: string, percent: string) => `${name} ${amount} (${percent})`,
   },
+  /** Calendar > day panel. */
+  gun: {
+    cellLabel: (date: string) => `${date}: day details`,
+    movements: "Movements",
+    planned: "Planned",
+    empty: "Nothing recorded or planned for this day.",
+    variable: "Variable spending share",
+    net: "Day's net",
+    netHint:
+      "Cash effect: card spending and items charged to a card count on the statement due date.",
+    closing: "Projected end-of-day balance",
+    add: "Add to this day",
+    onCard: "on card",
+    installments: (n: number) => `${n} instalments`,
+    paid: (income: boolean, date: string) => `${income ? "received" : "paid"}, ${date}`,
+    pending: "upcoming",
+    overdue: "not marked",
+    overdueFrom: (date: string) => `overdue, ${date}`,
+    card: (card: string) => `on the ${card} statement`,
+    statement: (date: string, lines: number) =>
+      `closes ${date}, ${lines} ${lines === 1 ? "item" : "items"}`,
+  },
 };

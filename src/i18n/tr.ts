@@ -748,6 +748,27 @@ export const tr = {
       `${month} ${side.toLocaleLowerCase("tr")} dağılımı, toplam ${total}: ${parts}.`,
     chartPart: (name: string, amount: string, percent: string) => `${name} ${amount} (${percent})`,
   },
+  /** Takvim > gün paneli. */
+  gun: {
+    cellLabel: (date: string) => `${date}: günün ayrıntıları`,
+    movements: "Hareketler",
+    planned: "Planlı",
+    empty: "Bu günde kayıtlı işlem ya da planlı kalem yok.",
+    variable: "Değişken harcama payı",
+    net: "Günün neti",
+    netHint:
+      "Nakit etkisi: kartla yapılan harcama ve karta bağlı kalemler ekstrenin son ödeme gününde sayılır.",
+    closing: "Gün sonu tahmini bakiye",
+    add: "Bu güne ekle",
+    onCard: "kartla",
+    installments: (n: number) => `${n} taksit`,
+    paid: (income: boolean, date: string) => `${income ? "geldi" : "ödendi"}, ${date}`,
+    pending: "bekliyor",
+    overdue: "işaretlenmedi",
+    overdueFrom: (date: string) => `gecikmiş, ${date}`,
+    card: (card: string) => `${card} ekstresine`,
+    statement: (date: string, lines: number) => `kesim ${date}, ${lines} kalem`,
+  },
 };
 
 export type Dict = typeof tr;
