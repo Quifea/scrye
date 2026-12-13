@@ -1,5 +1,7 @@
 # Dağıtım: v* etiketi ya da elle tetiklemede üç platform için paket üretir
-# ve taslak (draft) GitHub Release'e yükler. Paketler imzasızdır.
+# ve taslak (draft) GitHub Release'e yükler. Paketler imzasızdır; bütünlük için Release'e
+# SHA256SUMS.txt eklenir ve (depo herkese açıksa) GitHub köken kanıtı (attestation) üretilir.
+# Tüm action'lar commit SHA'sına sabitlidir; sürüm yorumda.
 name: Release
 
 on:
@@ -39,12 +41,14 @@ jobs:
             experimental: true
     runs-on: ${{ matrix.platform }}
     continue-on-error: ${{ matrix.experimental }}
+    outputs:
+      release-id: ${{ steps.tauri.outputs.releaseId }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -67,7 +71,8 @@ jobs:
 
       - run: npm ci
 
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+      - id: tauri
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -78,3 +83,38 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+
+  checksums:
+    name: SHA-256 özetleri ve köken kanıtı
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # SHA256SUMS.txt'yi taslak Release'e yüklemek için
+      id-token: write # köken kanıtı (Sigstore) için
+      attestations: write
+    steps:
+      - name: Release dosyalarını indir, SHA256SUMS.txt üret ve yükle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ needs.publish.outputs.release-id }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_ID"
+          tag="$(gh api "repos/$GH_REPO/releases/$RELEASE_ID" --jq .tag_name)"
+          mkdir assets
+          gh release download "$tag" --dir assets
+          cd assets
+          rm -f SHA256SUMS.txt
+          sha256sum -- * > ../SHA256SUMS.txt
+          cd ..
+          cat SHA256SUMS.txt
+          gh release upload "$tag" SHA256SUMS.txt --clobber
+
+      # Artifact attestation özel (private) depolarda yalnız GitHub Enterprise Cloud'da
+      # çalışır; depo herkese açık olduğunda kendiliğinden devreye girer.
+      - name: Köken kanıtı (build provenance)
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: SHA256SUMS.txt
