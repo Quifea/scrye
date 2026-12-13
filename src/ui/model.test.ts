@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { MemoryAdapter, ScryeStore } from "@/storage";
+import { MemoryAdapter, ScryeStore, type Account } from "@/storage";
 import {
   buildForecast,
+  cardDaysEdit,
   categoriesOf,
   currentBalance,
   dayMonthWeekday,
@@ -13,6 +14,7 @@ import {
   monthCells,
   monthTitle,
   newTransactionId,
+  parseMonthDay,
   previewDates,
   shiftMonth,
   slugify,
@@ -238,5 +240,27 @@ describe("tutar girişi", () => {
     expect(amountInput(125_050)).toBe("1250,50");
     expect(amountInput(100_000)).toBe("1000");
     expect(parseAmount(amountInput(125_005))).toBe(125_005);
+  });
+});
+
+describe("kart günleri", () => {
+  const card: Account = { id: "kk", name: "Kart", type: "card", statementDay: 10, dueDay: 20 };
+
+  it("iki gün birlikte değişince tek kayıt, ara durum yok", () => {
+    expect(cardDaysEdit(card, "15", "25")).toEqual({
+      kind: "save",
+      account: { ...card, statementDay: 15, dueDay: 25 },
+    });
+    expect(cardDaysEdit(card, " 10 ", "20")).toEqual({ kind: "same" });
+  });
+
+  it("boş kutu günü siler, geçersiz gün reddedilir", () => {
+    const edit = cardDaysEdit(card, "", "20");
+    expect(edit.kind).toBe("save");
+    expect(edit.kind === "save" && "statementDay" in edit.account).toBe(false);
+    expect(cardDaysEdit(card, "32", "20")).toEqual({ kind: "invalid" });
+    expect(cardDaysEdit(card, "10", "a")).toEqual({ kind: "invalid" });
+    expect(parseMonthDay("0")).toBeUndefined();
+    expect(parseMonthDay("31")).toBe(31);
   });
 });
