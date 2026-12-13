@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { today as todayOf, type IsoDate } from "@/core";
 import { MemoryAdapter, ScryeStore, type ScryeData, type StorageAdapter } from "@/storage";
 import { dataDir, TauriAdapter, type DataDirInfo } from "@/storage/tauri-adapter";
+import { demoAdapter } from "@/demo/data";
+import { IS_DEMO } from "@/demo/mode";
 
 export const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -27,6 +29,19 @@ function browserAdapter(): StorageAdapter {
   const empty = new URLSearchParams(window.location.search).has("bos");
   return empty ? new MemoryAdapter({}) : sampleAdapter();
 }
+
+/**
+ * Depolama seçimi. Web demosu (`--mode demo`) derleme zamanı sabitiyle ayrılır: masaüstü
+ * paketinde demo dalı ölü koddur ve atılır. Demoda Tauri hiç çağrılmaz.
+ */
+function makeAdapter(): StorageAdapter {
+  if (IS_DEMO) return demoAdapter(fixedToday() ?? todayOf());
+  return IN_TAURI ? new TauriAdapter() : browserAdapter();
+}
+
+const BROWSER_DIR = IS_DEMO
+  ? "Demo (tarayıcı, yalnız bellekte)"
+  : "Örnek veri (tarayıcı, bellekte)";
 
 /** Yalnız tarayıcı önizlemesinde `?bugun=2026-12-11` ile sabit gün (ekran görüntüleri için). */
 function fixedToday(): IsoDate | null {
@@ -52,9 +67,9 @@ export interface ScryeState {
 }
 
 export function useScrye(): ScryeState {
-  const store = useMemo(() => new ScryeStore(IN_TAURI ? new TauriAdapter() : browserAdapter()), []);
+  const store = useMemo(() => new ScryeStore(makeAdapter()), []);
   const [dir, setDir] = useState<DataDirInfo | null>(
-    IN_TAURI ? null : { path: "Örnek veri (tarayıcı, bellekte)", fromEnv: false },
+    IN_TAURI ? null : { path: BROWSER_DIR, fromEnv: false },
   );
   const [dirKnown, setDirKnown] = useState(!IN_TAURI);
   const [defaultDirPath, setDefaultDirPath] = useState<string | null>(

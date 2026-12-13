@@ -6,8 +6,12 @@ import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
+  // Web demosu (`npm run build:demo`) GitHub Pages'ta /scrye/ altında durur ve ayrı klasöre
+  // derlenir; masaüstü derlemesi (dist/, Tauri'nin okuduğu) etkilenmez.
+  base: mode === "demo" ? "/scrye/" : "/",
+  build: mode === "demo" ? { outDir: "dist-demo" } : undefined,
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
   },

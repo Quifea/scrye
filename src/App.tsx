@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { ChooseFolder, Setup } from "./ui/Onboarding";
 import { Shell } from "./ui/Shell";
 import { useScrye } from "./ui/useScrye";
+import { DemoBanner } from "./demo/DemoBanner";
+import { IS_DEMO } from "./demo/mode";
 
 export default function App() {
   const state = useScrye();
@@ -32,6 +34,7 @@ export default function App() {
 
   return (
     <>
+      {IS_DEMO && <DemoBanner />}
       {body}
       <Toaster
         theme="dark"
