@@ -25,10 +25,12 @@ function sampleAdapter(): StorageAdapter {
   return new MemoryAdapter(files);
 }
 
-/** Tarayıcıda `?bos` ile boş bellek klasörü: ilk açılış akışını denemek için. */
-function browserAdapter(): StorageAdapter {
-  const empty = new URLSearchParams(window.location.search).has("bos");
-  return empty ? new MemoryAdapter({}) : sampleAdapter();
+/**
+ * Tarayıcıda (geliştirme önizlemesi ve web demosu) `?bos`: boş bellek klasörü ve klasör seçim
+ * adımından başlayan ilk açılış akışı. Masaüstünde yok sayılır.
+ */
+function emptyRequested(): boolean {
+  return !IN_TAURI && new URLSearchParams(window.location.search).has("bos");
 }
 
 /**
@@ -36,8 +38,9 @@ function browserAdapter(): StorageAdapter {
  * paketinde demo dalı ölü koddur ve atılır. Demoda Tauri hiç çağrılmaz.
  */
 function makeAdapter(): StorageAdapter {
-  if (IS_DEMO) return demoAdapter(fixedToday() ?? todayOf());
-  return IN_TAURI ? new TauriAdapter() : browserAdapter();
+  if (IN_TAURI) return new TauriAdapter();
+  if (emptyRequested()) return new MemoryAdapter({});
+  return IS_DEMO ? demoAdapter(fixedToday() ?? todayOf()) : sampleAdapter();
 }
 
 /** Tarayıcıda klasör yolu yerine gösterilen ad (açılıştaki dilde). */
@@ -71,7 +74,7 @@ export interface ScryeState {
 export function useScrye(): ScryeState {
   const store = useMemo(() => new ScryeStore(makeAdapter()), []);
   const [dir, setDir] = useState<DataDirInfo | null>(
-    IN_TAURI ? null : { path: browserDir(), fromEnv: false },
+    IN_TAURI || emptyRequested() ? null : { path: browserDir(), fromEnv: false },
   );
   const [dirKnown, setDirKnown] = useState(!IN_TAURI);
   const [defaultDirPath, setDefaultDirPath] = useState<string | null>(
@@ -145,6 +148,7 @@ export function useScrye(): ScryeState {
   );
 
   const pickDir = useCallback(async () => {
+    if (!IN_TAURI) return setDir({ path: browserDir(), fromEnv: false });
     try {
       const info = await dataDir.pick();
       if (info) setDir(info);
@@ -154,6 +158,7 @@ export function useScrye(): ScryeState {
   }, []);
 
   const useDefaultDir = useCallback(async () => {
+    if (!IN_TAURI) return setDir({ path: browserDir(), fromEnv: false });
     try {
       setDir(await dataDir.useDefault());
     } catch (err) {

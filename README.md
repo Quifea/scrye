@@ -212,7 +212,7 @@ Denemek için `examples/ornek-veri` klasörünün bir **kopyasını** seçebilir
 uygulama içine yazar). Terminalde çalışırken `Ctrl+C` da uygulamayı kapatır.
 
 Tarayıcıda arayüz önizlemesi: `npm run dev` → `http://localhost:1420` (örnek veri bellekte;
-`?bos` boş klasörle ilk açılış, `?bugun=2026-12-11` sabit gün).
+`?bos` boş klasörle ilk açılış, web demosunda da; `?bugun=2026-12-11` sabit gün).
 
 **Ne denenmeli:** Almanak'ta yaklaşan bir ödemenin kutucuğunu işaretle; adına tıklarsan tutarı
 düzeltip işaretlersin. Klasördeki bir dosyayı (ör. `kurallar/kira.md`) başka bir editörde

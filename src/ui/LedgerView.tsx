@@ -46,6 +46,8 @@ import {
   shiftMonth,
 } from "./model";
 import type { Run } from "./useScrye";
+import { ledgerIsEmpty, suggestIncome } from "./firstRun";
+import { LedgerEmpty } from "./EmptyStates";
 
 interface Store {
   saveTransaction: (t: Transaction) => Promise<void>;
@@ -59,11 +61,13 @@ interface Props {
   store: Store;
   run: Run;
   onEditTx: (t: Transaction) => void;
+  /** Boş durumdaki "Düzenli'ye ekle" önerisi için sayfa geçişi. */
+  onGoItems?: () => void;
 }
 
 type Mode = "month" | "year";
 
-export function LedgerView({ data, today, store, run, onEditTx }: Props) {
+export function LedgerView({ data, today, store, run, onEditTx, onGoItems }: Props) {
   const t = useT();
   const l = t.ledger;
   const [mode, setMode] = useState<Mode>("month");
@@ -109,9 +113,13 @@ export function LedgerView({ data, today, store, run, onEditTx }: Props) {
       </div>
 
       <QuickEntry data={data} today={today} store={store} run={run} />
-      <Today data={data} today={today} store={store} run={run} onEditTx={onEditTx} />
+      {ledgerIsEmpty(data) ? (
+        <LedgerEmpty nick={data.config.nick} onGoItems={onGoItems} />
+      ) : (
+        <Today data={data} today={today} store={store} run={run} onEditTx={onEditTx} />
+      )}
 
-      {mode === "month" ? (
+      {ledgerIsEmpty(data) ? null : mode === "month" ? (
         <MonthTable
           data={data}
           ledger={monthLedger(data, month, today)}
@@ -120,6 +128,7 @@ export function LedgerView({ data, today, store, run, onEditTx }: Props) {
           store={store}
           run={run}
           onEditTx={onEditTx}
+          onGoItems={onGoItems}
         />
       ) : (
         <YearTable
@@ -413,6 +422,7 @@ function MonthTable({
   store,
   run,
   onEditTx,
+  onGoItems,
 }: {
   data: ScryeData;
   ledger: MonthLedger;
@@ -421,6 +431,7 @@ function MonthTable({
   store: Store;
   run: Run;
   onEditTx: (t: Transaction) => void;
+  onGoItems?: () => void;
 }) {
   const tt = useT();
   const l = tt.ledger;
@@ -460,6 +471,16 @@ function MonthTable({
         <tr>
           <td colSpan={5} className="text-soluk px-2 py-2">
             {kind === "income" ? l.noIncome : l.noExpense}
+            {kind === "income" && onGoItems && suggestIncome(data) && (
+              <button
+                type="button"
+                onClick={onGoItems}
+                className="text-pirinc ml-2 cursor-pointer hover:underline focus-visible:outline-2"
+                data-testid="ledger-add-income"
+              >
+                {tt.firstRun.addIncome} →
+              </button>
+            )}
           </td>
         </tr>
       )}
