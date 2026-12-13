@@ -55,7 +55,7 @@ export function DashCards({ data, forecast, month, today }: Props) {
 
   return (
     <div
-      className="mt-7 grid grid-cols-3 gap-8 border-t pt-5 max-[1100px]:grid-cols-1"
+      className="mt-7 grid grid-cols-3 gap-8 border-t pt-5 @max-[45rem]:grid-cols-1"
       data-testid="month-summary"
     >
       <section aria-label={d.summaryOf(monthName(month))}>

@@ -44,15 +44,10 @@ import {
 } from "./model";
 import type { Run } from "./useScrye";
 import { Field } from "./TxDialogs";
+import { PageHead } from "./PageHead";
 
-function PageHead({ title, children }: { title: string; children?: React.ReactNode }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-baseline gap-4">
-      <h1 className="font-display text-[44px] leading-none font-medium">{title}</h1>
-      <div className="flex flex-1 flex-wrap justify-end gap-2">{children}</div>
-    </div>
-  );
-}
+/** Ortak sayfa başlığı `PageHead.tsx`'te; buradan da alınabilsin. */
+export { PageHead, PAGE_PAD } from "./PageHead";
 
 // ---------- Kalemler ----------
 
