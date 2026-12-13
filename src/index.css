@@ -1,6 +1,11 @@
 /*
- * Scrye teması: "Almanak" (Faz 3, Lilith'in seçtiği B yönü).
- * Mürekkep kahvesi zemin, kemik rengi metin, pirinç vurgu, mühür kırmızısı eksi.
+ * Scrye temaları (Faz 10). Üç tema, aynı düzen; yalnız bu değişkenler değişir.
+ *   gece     (varsayılan) siyaha yakın zemin, limon vurgu, Manrope
+ *   gun      açık zemin, beyaz kartlar, çam yeşili vurgu, Inter
+ *   lacivert gece mavisi zemin, mor vurgu, Plus Jakarta Sans
+ * Tema `<html data-theme>` ile seçilir (src/ui/theme.ts). Bileşenler renk kodu yazmaz; eski
+ * Almanak adları (pirinc, muhur, yosun, soluk, sayfa, cizgi, kemik, murekkep) anlamsal ad olarak
+ * kaldı: pirinc = vurgu, muhur = eksi, yosun = artı, soluk = ikincil metin, sayfa = kart yüzeyi.
  * Fontlar pakete gömülü (Fontsource); dış istek yok.
  */
 @import "tailwindcss";
@@ -9,43 +14,119 @@
 
 @custom-variant dark (&:is(.dark *));
 
-:root {
-  /* Almanak paleti */
-  --murekkep: #1b1713;
-  --sayfa: #241f19;
-  --cizgi: #3d342a;
-  --kemik: #ebe1d0;
-  --soluk: #a39480;
-  --pirinc: #c9a24a;
-  --muhur: #b0343f;
-  --muhur-acik: #e3727b;
-  --yosun: #8fa86c;
+:root,
+[data-theme="gece"] {
+  --murekkep: #0c0d0f; /* zemin */
+  --sayfa: #16171b; /* kart yüzeyi */
+  --yuzey-2: #1d1f24; /* kart içi alan, seçili düğme */
+  --cizgi: #272a30;
+  --kemik: #f2f3f5; /* metin */
+  --soluk: #8d929c; /* ikincil metin */
+  --soluk-2: #60656f; /* üçüncül metin, gün başlıkları */
+  --pirinc: #c8f25a; /* vurgu */
+  --vurgu-yazi: #111407; /* vurgu zemin üstündeki metin */
+  --muhur: #e5534b; /* eksi: dolgu, çerçeve */
+  --muhur-acik: #ff7b6b; /* eksi: metin */
+  --yosun: #5fe0a2; /* artı */
+  --uyari: #f5c04a; /* planlı, yaklaşan */
+  --hero: linear-gradient(135deg, #1d2c12, #16171b 62%);
+  --hero-yazi: var(--kemik);
+  --golge: none;
+  --app-font: "Manrope Variable", system-ui, sans-serif;
+  --radius: 0.75rem;
+  --popover: #1d1f24;
+  --accent: #23262c;
+  color-scheme: dark;
+}
 
-  /* shadcn anlamsal adları */
+[data-theme="gun"] {
+  --murekkep: #f3f4f1;
+  --sayfa: #ffffff;
+  --yuzey-2: #f5f6f3;
+  --cizgi: #e2e5df;
+  --kemik: #18201c;
+  --soluk: #5f6964;
+  --soluk-2: #8e9792;
+  --pirinc: #1f6b5c;
+  --vurgu-yazi: #ffffff;
+  --muhur: #cf4a3f;
+  --muhur-acik: #c23c32;
+  --yosun: #18794e;
+  --uyari: #a86b12;
+  --hero: linear-gradient(135deg, #1f6b5c, #2c7f6d);
+  --hero-yazi: #ffffff;
+  --golge: 0 1px 2px rgb(20 30 25 / 0.05), 0 4px 14px rgb(20 30 25 / 0.04);
+  --app-font: "Inter Variable", system-ui, sans-serif;
+  --radius: 0.625rem;
+  --popover: #ffffff;
+  --accent: #eef0ec;
+  color-scheme: light;
+}
+
+[data-theme="lacivert"] {
+  --murekkep: #0e1024;
+  --sayfa: #161933;
+  --yuzey-2: #1d2142;
+  --cizgi: #2a2f55;
+  --kemik: #eef0ff;
+  --soluk: #979dc5;
+  --soluk-2: #636995;
+  --pirinc: #9a80ff;
+  --vurgu-yazi: #0e1024;
+  --muhur: #f0607f;
+  --muhur-acik: #ff7f9b;
+  --yosun: #4fd6a3;
+  --uyari: #f5b94a;
+  --hero: linear-gradient(135deg, #6a4ff0, #8b6cff 45%, #5b8cff);
+  --hero-yazi: #ffffff;
+  --golge: 0 10px 30px rgb(5 6 20 / 0.35);
+  --app-font: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --radius: 0.875rem;
+  --popover: #1d2142;
+  --accent: #232849;
+  color-scheme: dark;
+}
+
+:root {
+  /* shadcn anlamsal adları: temanın değişkenlerinden */
   --background: var(--murekkep);
   --foreground: var(--kemik);
   --card: var(--sayfa);
   --card-foreground: var(--kemik);
-  --popover: #2a241d;
   --popover-foreground: var(--kemik);
   --primary: var(--pirinc);
-  --primary-foreground: var(--murekkep);
-  --secondary: var(--sayfa);
+  --primary-foreground: var(--vurgu-yazi);
+  --secondary: var(--yuzey-2);
   --secondary-foreground: var(--kemik);
-  --muted: var(--sayfa);
+  --muted: var(--yuzey-2);
   --muted-foreground: var(--soluk);
-  --accent: #332b22;
   --accent-foreground: var(--kemik);
   --destructive: var(--muhur);
   --border: var(--cizgi);
   --input: var(--cizgi);
   --ring: var(--pirinc);
-  --radius: 0.4rem;
+
+  /*
+   * Grafik renkleri (Defter > Ay özeti). Kategorik sıra; renk kategoriye sabit bağlanır, ay ay
+   * değişmez. Sıra üç temanın yüzeyinde (#16171b, #ffffff, #161933) dataviz doğrulayıcısıyla
+   * geçti: L bandı, kroma ≥ 0.10, komşu çiftlerde CVD ΔE ≥ 10.9, normal görüş ΔE ≥ 18.6.
+   * Değiştirirken sırayı yeniden doğrulayın.
+   */
+  --chart-1: #4f8fd6;
+  --chart-2: #d9692f;
+  --chart-3: #2ea58a;
+  --chart-4: #c9912a;
+  --chart-5: #d0588f;
+  --chart-6: #5ea32f;
+  --chart-7: #9887ef;
+  --chart-8: #e06060;
+  --chart-other: color-mix(in srgb, var(--soluk) 70%, var(--sayfa));
+  --chart-gap: var(--sayfa);
 }
 
 @theme inline {
-  --font-display: "Alegreya", Georgia, serif;
-  --font-sans: "Alegreya Sans", system-ui, sans-serif;
+  --font-display: var(--app-font);
+  --font-sans: var(--app-font);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -73,6 +154,10 @@
   --color-soluk: var(--soluk);
   --color-sayfa: var(--sayfa);
   --color-cizgi: var(--cizgi);
+  --color-yuzey-2: var(--yuzey-2);
+  --color-soluk-2: var(--soluk-2);
+  --color-uyari: var(--uyari);
+  --color-vurgu-yazi: var(--vurgu-yazi);
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
@@ -83,9 +168,6 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
-  }
-  html {
-    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -106,11 +188,19 @@
 @layer components {
   /* Ayın dışındaki günler: ince çizgili doku. */
   .cell-out {
-    background: repeating-linear-gradient(135deg, transparent 0 6px, rgb(61 52 42 / 0.35) 6px 7px);
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 6px,
+      color-mix(in srgb, var(--cizgi) 45%, transparent) 6px 7px
+    );
   }
   /* Eksi gün: mühür kırmızısı leke. */
   .cell-neg {
-    background: radial-gradient(circle at 85% 80%, rgb(176 52 63 / 0.32), rgb(176 52 63 / 0.1) 55%);
+    background: radial-gradient(
+      circle at 85% 80%,
+      color-mix(in srgb, var(--muhur) 32%, transparent),
+      color-mix(in srgb, var(--muhur) 10%, transparent) 55%
+    );
   }
   /* İlk eksi günün mührü. */
   .seal {
@@ -120,8 +210,13 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: radial-gradient(circle at 40% 35%, #d8545e, var(--muhur) 60%, #7c1f28);
-    box-shadow: 0 0 0 2px rgb(176 52 63 / 0.25);
+    background: radial-gradient(
+      circle at 40% 35%,
+      var(--muhur-acik),
+      var(--muhur) 60%,
+      color-mix(in srgb, var(--muhur) 60%, black)
+    );
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--muhur) 25%, transparent);
   }
   /* Defter satırı: ad ile tutar arasında noktalı çizgi. */
   .leader {
@@ -158,7 +253,7 @@
   .meter {
     overflow: hidden;
     border-radius: 3px;
-    background: rgb(163 148 128 / 0.18);
+    background: color-mix(in srgb, var(--soluk) 18%, transparent);
   }
   .meter > i {
     display: block;
@@ -217,5 +312,50 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     transition-delay: 0s !important;
+  }
+}
+
+/*
+ * Tema geçişi (src/ui/theme.ts): yeni tema, tıklanan noktadan yumuşak kenarlı bir daire olarak
+ * eskisinin üstünde büyür (Hyprland/swww "grow"). Yalnız `data-tema-gecis` varken geçerli.
+ */
+/* Katmansız: index.html'deki ilk boyama rengini temanınkiyle ezer. */
+html {
+  background: var(--murekkep);
+}
+
+@property --tema-acik {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+:root[data-tema-gecis]::view-transition-old(root),
+:root[data-tema-gecis]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-tema-gecis]::view-transition-new(root) {
+  mask-image: radial-gradient(
+    circle at var(--tema-x) var(--tema-y),
+    #000 calc(var(--tema-acik) - 70px),
+    transparent var(--tema-acik)
+  );
+  animation: tema-buyu 0.85s cubic-bezier(0.55, 0.05, 0.25, 1) both;
+}
+:root[data-tema-gecis]::view-transition-old(root) {
+  animation: tema-geri 0.85s cubic-bezier(0.55, 0.05, 0.25, 1) both;
+}
+@keyframes tema-buyu {
+  from {
+    --tema-acik: 0px;
+  }
+  to {
+    --tema-acik: var(--tema-r);
+  }
+}
+@keyframes tema-geri {
+  to {
+    transform: scale(0.985);
+    filter: brightness(0.8);
   }
 }

@@ -9,7 +9,7 @@ export function DemoBanner() {
     <div
       role="note"
       data-testid="demo-banner"
-      className="text-soluk flex flex-wrap items-baseline justify-center gap-x-2 border-b border-[var(--cizgi)] bg-[#2a241d] px-8 py-1.5 text-center text-sm"
+      className="text-soluk flex flex-wrap items-baseline justify-center gap-x-2 border-b border-[var(--cizgi)] bg-popover px-8 py-1.5 text-center text-sm"
     >
       <span className="font-display text-[var(--pirinc)] italic">{d.label}</span>
       <span aria-hidden>·</span>

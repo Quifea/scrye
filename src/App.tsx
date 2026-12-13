@@ -40,7 +40,7 @@ export default function App() {
         position="bottom-right"
         toastOptions={{
           classNames: {
-            toast: "!bg-[#2a241d] !border-[var(--cizgi)] !text-[var(--kemik)] !font-sans",
+            toast: "!bg-popover !border-[var(--cizgi)] !text-[var(--kemik)] !font-sans",
             actionButton: "!bg-[var(--pirinc)] !text-[var(--murekkep)]",
           },
         }}

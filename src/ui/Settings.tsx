@@ -13,10 +13,19 @@ import { useT } from "@/i18n/react";
 import { IS_DEMO } from "../demo/mode";
 import { setFeature, useFeatures, type Feature } from "./features";
 import { TransferSection } from "./lazyViews";
+import { ThemeSection } from "./ThemePicker";
 import { IN_TAURI, type ScryeState } from "./useScrye";
 import { AccountsSection, CategoriesSection, SettingsSection } from "./Views";
 
-const SECTIONS = ["accounts", "categories", "general", "features", "transfer", "folder"] as const;
+const SECTIONS = [
+  "accounts",
+  "categories",
+  "general",
+  "appearance",
+  "features",
+  "transfer",
+  "folder",
+] as const;
 type SectionId = (typeof SECTIONS)[number];
 
 const anchor = (id: SectionId) => `settings-${id}`;
@@ -69,6 +78,9 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
           </Section>
           <Section id="general">
             <SettingsSection data={data} save={saveConfig} />
+          </Section>
+          <Section id="appearance">
+            <ThemeSection />
           </Section>
           <Section id="features">
             <p className="text-soluk mb-2 max-w-[62ch] text-sm">{s.featuresIntro}</p>

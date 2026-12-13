@@ -2,7 +2,7 @@
  * Defter > Ay özeti: ayın nereye ne kadar gittiği. Açılıp kapanan bölüm; başlıkta gelir (+),
  * gider (−) ve net, içinde seçilen tarafın (Gider/Gelir) halka grafiği ve kategori listesi.
  * Kapanmış ay gerçekleşeni, açık ay "şu ana kadar + planlanan"ı gösterir (planlanan kısım
- * soluk). Hesaplar `monthSummary.ts`'de; renkler `chart.css` değişkenlerinden.
+ * soluk). Hesaplar `monthSummary.ts`'de; renkler `index.css` --chart-* değişkenlerinden.
  *
  * Erişilebilirlik: halka `role="img"` ve tam özet `aria-label` taşır; aynı veri altta gerçek bir
  * liste olarak da okunur (dilim tek okuma yolu değildir). Liste satırına gelmek ya da odaklanmak
@@ -25,7 +25,6 @@ import {
   type SummarySide,
   type SummarySlice,
 } from "./monthSummary";
-import "./chart.css";
 
 type Kind = "expense" | "income";
 

@@ -37,6 +37,7 @@ import type { ItemDraft } from "./ItemDialog";
 import { useFeatures } from "./features";
 import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
 import { Mark } from "./Mark";
+import { ThemeButton } from "./ThemePicker";
 import {
   buildForecast,
   currentBalance,
@@ -156,10 +157,13 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-7 px-8 py-4">
+      <header>
+        <div className="mx-auto grid max-w-[1280px] grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 py-4">
           <Mark />
-          <nav aria-label={t.shell.sections} className="flex gap-1">
+          <nav
+            aria-label={t.shell.sections}
+            className="bg-card flex gap-1 rounded-full border p-1 shadow-(--golge)"
+          >
             {TABS.map((p) => (
               <button
                 key={p}
@@ -168,55 +172,67 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                 onClick={() => setPage(p)}
                 data-testid={`nav-${p}`}
                 className={cn(
-                  "text-soluk hover:text-foreground cursor-pointer rounded-md px-3 py-1.5 focus-visible:outline-2",
-                  page === p && "bg-sayfa text-foreground shadow-[inset_0_-2px_0_var(--pirinc)]",
+                  "text-soluk hover:text-foreground cursor-pointer rounded-full px-5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2",
+                  page === p && "bg-pirinc text-vurgu-yazi hover:text-vurgu-yazi",
                 )}
               >
                 {t.shell.pages[p]}
               </button>
             ))}
           </nav>
-          <div className="flex-1" />
-          {data.readOnly && <span className="text-muhur-acik text-sm">{t.shell.readOnly}</span>}
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={togglePrivacy}
-            aria-pressed={hidden}
-            aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
-            title={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
-            className={hidden ? "text-pirinc" : "text-soluk"}
-            data-testid="privacy-toggle"
-          >
-            {hidden ? <EyeOff /> : <Eye />}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => setCommandOpen(true)}
-            className="text-soluk"
-            aria-label={t.shell.commandMenu}
-          >
-            Ctrl K
-          </Button>
-          <Button onClick={newExpense} disabled={data.readOnly} data-testid="add-expense">
-            <Plus /> {t.shell.addExpense}
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setPage("settings")}
-            aria-current={page === "settings" ? "page" : undefined}
-            aria-label={t.shell.pages.settings}
-            title={t.shell.pages.settings}
-            className={page === "settings" ? "text-pirinc" : "text-soluk"}
-            data-testid="nav-settings"
-          >
-            <Settings />
-          </Button>
+          <div className="flex items-center justify-end gap-2">
+            {data.readOnly && (
+              <span className="text-muhur-acik mr-1 text-sm">{t.shell.readOnly}</span>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={togglePrivacy}
+              aria-pressed={hidden}
+              aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
+              title={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
+              className={cn("bg-card size-9 rounded-full", hidden ? "text-pirinc" : "text-soluk")}
+              data-testid="privacy-toggle"
+            >
+              {hidden ? <EyeOff /> : <Eye />}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setCommandOpen(true)}
+              className="bg-card text-soluk h-9 rounded-full px-3.5 text-xs font-semibold"
+              aria-label={t.shell.commandMenu}
+            >
+              Ctrl K
+            </Button>
+            <Button
+              onClick={newExpense}
+              disabled={data.readOnly}
+              data-testid="add-expense"
+              className="h-9 rounded-full px-4 font-semibold"
+            >
+              <Plus /> {t.shell.addExpense}
+            </Button>
+            <ThemeButton />
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => setPage("settings")}
+              aria-current={page === "settings" ? "page" : undefined}
+              aria-label={t.shell.pages.settings}
+              title={t.shell.pages.settings}
+              className={cn(
+                "bg-card size-9 rounded-full",
+                page === "settings" ? "text-pirinc border-pirinc" : "text-soluk",
+              )}
+              data-testid="nav-settings"
+            >
+              <Settings />
+            </Button>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px]">
+      <main className="mx-auto max-w-[1280px]">
         {problems.length > 0 && (
           <div
             className="bg-sayfa border-muhur mx-8 mt-5 rounded-r-md border-l-[3px] px-4 py-3"

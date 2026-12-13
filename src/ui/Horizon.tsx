@@ -196,8 +196,8 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 <rect className="hz-anim" x={0} width={W} y={geo.y0} height={H - geo.y0} />
               </clipPath>
               <linearGradient id="hz-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor="#ebe1d0" stopOpacity="0.13" />
-                <stop offset="1" stopColor="#ebe1d0" stopOpacity="0" />
+                <stop offset="0" stopColor="var(--kemik)" stopOpacity="0.13" />
+                <stop offset="1" stopColor="var(--kemik)" stopOpacity="0" />
               </linearGradient>
             </defs>
 
@@ -208,7 +208,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 width={Math.max(2, geo.band.x2 - geo.band.x1)}
                 height={H - TOP - BOTTOM + 18}
                 rx={4}
-                fill="rgb(201 162 74 / 0.08)"
+                fill="color-mix(in srgb, var(--pirinc) 8%, transparent)"
               />
             )}
 
@@ -243,7 +243,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
               />
               <path
                 className="hz-anim"
-                fill="rgb(176 52 63 / 0.26)"
+                fill="color-mix(in srgb, var(--muhur) 26%, transparent)"
                 clipPath="url(#hz-below)"
                 {...pathProps(geo.area)}
               />

@@ -667,6 +667,7 @@ export const tr = {
       accounts: "Hesaplar",
       categories: "Kategoriler",
       general: "Genel",
+      appearance: "Görünüm",
       features: "Özellikler",
       transfer: "Yedek ve aktarma",
       folder: "Veri klasörü",
@@ -768,6 +769,17 @@ export const tr = {
     overdueFrom: (date: string) => `gecikmiş, ${date}`,
     card: (card: string) => `${card} ekstresine`,
     statement: (date: string, lines: number) => `kesim ${date}, ${lines} kalem`,
+  },
+  tema: {
+    title: "Tema",
+    choose: "Temayı değiştir",
+    intro: "Görünüm yalnız bu bilgisayarda tutulur; verine dokunmaz.",
+    names: { gece: "Gece", gun: "Gün", lacivert: "Lacivert" },
+    descriptions: {
+      gece: "Koyu zemin, limon vurgu",
+      gun: "Açık zemin, çam yeşili",
+      lacivert: "Gece mavisi, mor vurgu",
+    },
   },
 };
 

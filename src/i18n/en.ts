@@ -663,6 +663,7 @@ export const en: Dict = {
       accounts: "Accounts",
       categories: "Categories",
       general: "General",
+      appearance: "Appearance",
       features: "Features",
       transfer: "Backup and transfer",
       folder: "Data folder",
@@ -760,5 +761,16 @@ export const en: Dict = {
     card: (card: string) => `on the ${card} statement`,
     statement: (date: string, lines: number) =>
       `closes ${date}, ${lines} ${lines === 1 ? "item" : "items"}`,
+  },
+  tema: {
+    title: "Theme",
+    choose: "Change theme",
+    intro: "Appearance is kept on this computer only; your data is not touched.",
+    names: { gece: "Night", gun: "Day", lacivert: "Navy" },
+    descriptions: {
+      gece: "Dark, lime accent",
+      gun: "Light, pine green",
+      lacivert: "Midnight blue, violet accent",
+    },
   },
 };
