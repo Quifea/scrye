@@ -678,4 +678,22 @@ export const en: Dict = {
     changeFolder: "Change folder",
     demoFolder: "Demo: data lives in memory only.",
   },
+  giris: {
+    payMethod: "Payment method",
+    methods: { cash: "Cash", debit: "Card", credit: "Credit" },
+    methodTitles: {
+      cash: "Cash",
+      debit: "Debit card: paid from your bank account",
+      credit: "Credit card: paid with the statement",
+    },
+    noAccount: {
+      cash: "No cash account. You can add one in Settings › Accounts.",
+      debit: "No bank account. You can add one in Settings › Accounts.",
+      credit: "No credit card account. You can add one in Settings › Accounts.",
+    },
+    datePicker: {
+      dialog: "Choose a date",
+      trigger: (label: string, date: string) => `${label}: ${date}`,
+    },
+  },
 };

@@ -11,13 +11,6 @@ import { addDays } from "@/core";
 import type { ScryeConfig, ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
@@ -50,6 +43,15 @@ import { MonthMovements } from "./Movements";
 import type { Run } from "./useScrye";
 import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { LedgerEmpty } from "./EmptyStates";
+import { DatePicker } from "./DatePicker";
+import { useFeatures } from "./features";
+import {
+  accountForMethod,
+  availableMethods,
+  PAY_METHODS,
+  resolveMethod,
+  type PayMethod,
+} from "./payMethod";
 
 interface Store {
   saveTransaction: (t: Transaction) => Promise<void>;
@@ -222,13 +224,6 @@ function frequentCategories(data: ScryeData, today: IsoDate): string[] {
   );
 }
 
-function defaultAccount(data: ScryeData): string {
-  const last = [...data.transactions]
-    .filter((t) => t.kind === "expense" && !t.itemId && t.accountId)
-    .sort((a, b) => b.date.localeCompare(a.date))[0]?.accountId;
-  return last ?? data.accounts.find((a) => a.type === "cash")?.id ?? data.accounts[0]?.id ?? "";
-}
-
 function QuickEntry({
   data,
   today,
@@ -247,7 +242,11 @@ function QuickEntry({
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState(cats[0] ?? "");
   const [note, setNote] = useState("");
-  const [account, setAccount] = useState(() => defaultAccount(data));
+  const [wantedMethod, setMethod] = useState<PayMethod | undefined>(undefined);
+  // Hesaplar değişirse (silinen hesap) seçim geçersiz kalmasın: her çizimde çözülür.
+  const method = resolveMethod(data, wantedMethod);
+  const available = availableMethods(data.accounts);
+  const cardsOn = useFeatures(data).cards;
   const [day, setDay] = useState<"today" | "yesterday" | "other">("today");
   const [otherDate, setOtherDate] = useState<IsoDate>(() => addDays(today, -2));
   const [error, setError] = useState<string | null>(null);
@@ -274,7 +273,7 @@ function QuickEntry({
       kind: "expense",
       amount: value,
       category: category || undefined,
-      accountId: account || undefined,
+      accountId: method ? accountForMethod(data.accounts, method) : undefined,
       note: note.trim() || undefined,
     };
     const ok = await run(() => store.saveTransaction(tx));
@@ -327,21 +326,31 @@ function QuickEntry({
           className="h-11 min-w-48 flex-1"
           data-testid="quick-note"
         />
-        {data.accounts.length > 1 && (
-          <Select value={account} onValueChange={(v) => setAccount(String(v ?? ""))}>
-            <SelectTrigger aria-label={t.common.account} className="h-11 w-44">
-              <SelectValue placeholder={t.common.account}>
-                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? t.common.account}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {data.accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        {available.length > 1 && method && (
+          <ToggleGroup
+            value={[method]}
+            onValueChange={(v: string[]) => v[0] && setMethod(v[0] as PayMethod)}
+            variant="outline"
+            aria-label={t.giris.payMethod}
+            data-testid="quick-method"
+          >
+            {PAY_METHODS.map((m) => {
+              const has = available.includes(m);
+              // Kredi kartı özelliği kapalıysa (kart hesabı da yok) Kredi hiç gösterilmez.
+              if (m === "credit" && !has && !cardsOn) return null;
+              return (
+                <ToggleGroupItem
+                  key={m}
+                  value={m}
+                  disabled={!has}
+                  title={has ? t.giris.methodTitles[m] : t.giris.noAccount[m]}
+                  data-testid={`quick-method-${m}`}
+                >
+                  {t.giris.methods[m]}
+                </ToggleGroupItem>
+              );
+            })}
+          </ToggleGroup>
         )}
         <ToggleGroup
           value={[day]}
@@ -354,13 +363,14 @@ function QuickEntry({
           <ToggleGroupItem value="other">{l.otherDay}</ToggleGroupItem>
         </ToggleGroup>
         {day === "other" && (
-          <Input
-            type="date"
-            aria-label={t.common.date}
+          <DatePicker
+            label={t.common.date}
             value={otherDate}
+            onChange={setOtherDate}
             max={today}
-            onChange={(e) => e.target.value && setOtherDate(e.target.value)}
-            className="h-11 w-40"
+            today={today}
+            className="h-11"
+            data-testid="quick-date"
           />
         )}
         <Button type="submit" className="h-11" disabled={data.readOnly} data-testid="quick-save">
