@@ -2,7 +2,7 @@
  * Alan değerlerini doğrulayarak kanonik tiplere çevirir. Her hata alanın satırıyla yazılır;
  * geçersiz değer `undefined` döner ve çağıran kaydı kullanmamaya karar verir.
  */
-import { isValidIsoDate, MoneyError, parseMoney, type IsoDate, type Kurus } from "../core";
+import { isValidIsoDate, MoneyError, parseMoneyLenient, type IsoDate, type Kurus } from "../core";
 import {
   FALSE_WORDS,
   lookupValue,
@@ -24,6 +24,7 @@ export function readMoney<K extends string>(
   return moneyFromText(text, f.key(field), opts, (msg) => f.issues.error(msg, f.line(field)));
 }
 
+/** Dosyadan okunan tutar: kanonik "12500.00" ya da Türkçe "12.500,00" (bkz. parseMoneyLenient). */
 export function moneyFromText(
   text: string,
   label: string,
@@ -31,7 +32,7 @@ export function moneyFromText(
   fail: (message: string) => void,
 ): Kurus | undefined {
   try {
-    const value = parseMoney(text);
+    const value = parseMoneyLenient(text);
     if (opts.positive && value <= 0) {
       fail(`"${label}" sıfırdan büyük olmalı: ${text}`);
       return undefined;
@@ -39,7 +40,7 @@ export function moneyFromText(
     return value;
   } catch (err) {
     if (err instanceof MoneyError) {
-      fail(`"${label}" geçersiz tutar: "${text}" (örnek: 12500.00, binlik ayırıcı ve virgül yok)`);
+      fail(`"${label}" geçersiz tutar: "${text}" (örnek: 12500.00 ya da 12.500,00)`);
       return undefined;
     }
     throw err;

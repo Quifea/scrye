@@ -39,6 +39,7 @@ import {
   amountInput,
   amountsHidden,
   categoriesOf,
+  groupCategory,
   fullDate,
   describeRule,
   money,
@@ -86,11 +87,6 @@ const SHIFTED_FROM: Partial<Record<Weekday, string>> = { 6: "cumartesiden", 7: "
 
 type EndMode = "never" | "date" | "count";
 
-const GROUP_CATEGORY: Partial<Record<ItemGroup, string>> = {
-  bill: "Fatura",
-  subscription: "Abonelik",
-};
-
 const PLACEHOLDER: Partial<Record<ItemGroup | "none" | "income", string>> = {
   income: "Maaş",
   bill: "Elektrik faturası",
@@ -125,9 +121,10 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
     item?.kind ?? (draft.mode === "new" ? draft.kind : "expense"),
   );
   const [amount, setAmount] = useState(item ? amountInput(item.amount) : "");
+  const categories = categoriesOf(data);
   const [category, setCategory] = useState(
     item?.category ??
-      (draft.mode === "new" && draft.group ? (GROUP_CATEGORY[draft.group] ?? "") : ""),
+      (draft.mode === "new" && draft.group ? groupCategory(draft.group, categories) : ""),
   );
   const [account, setAccount] = useState(item?.accountId ?? data.accounts[0]?.id ?? "");
   const [freq, setFreq] = useState<Frequency>(r?.freq ?? "monthly");
@@ -137,6 +134,13 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
   const [weekdays, setWeekdays] = useState<Weekday[]>(r?.weekdays ?? [weekday(today)]);
   const newGroup = draft.mode === "new" ? draft.group : undefined;
   const [group, setGroup] = useState<ItemGroup | "none">(item?.group ?? newGroup ?? "none");
+  /** Tür değişince kategori boşsa ya da önceki türün önerisiyse yeni türün önerisine geçer. */
+  const changeGroup = (next: ItemGroup | "none") => {
+    if (!category || category === groupCategory(group, categories)) {
+      setCategory(groupCategory(next, categories));
+    }
+    setGroup(next);
+  };
   const [endMode, setEndMode] = useState<EndMode>(
     r?.count || newGroup === "installment" ? "count" : r?.end ? "date" : "never",
   );
@@ -235,7 +239,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       {kind === "expense" && (
         <ToggleGroup
           value={[group]}
-          onValueChange={(v: string[]) => v[0] && setGroup(v[0] as ItemGroup | "none")}
+          onValueChange={(v: string[]) => v[0] && changeGroup(v[0] as ItemGroup | "none")}
           variant="outline"
           aria-label="Gider türü"
           data-testid="item-group"
@@ -269,7 +273,10 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
               <SelectValue placeholder="Seç" />
             </SelectTrigger>
             <SelectContent>
-              {categoriesOf(data).map((c) => (
+              {(category && !categories.includes(category)
+                ? [...categories, category]
+                : categories
+              ).map((c) => (
                 <SelectItem key={c} value={c}>
                   {c}
                 </SelectItem>

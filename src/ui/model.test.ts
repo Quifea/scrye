@@ -8,6 +8,7 @@ import {
   categoriesOf,
   currentBalance,
   dayMonthWeekday,
+  groupCategory,
   describeRule,
   money,
   moneyShort,
@@ -168,6 +169,17 @@ describe("hesap", () => {
     const own = categoriesOf({ ...data, config: { ...data.config, categories: ["Ev"] } });
     expect(own[0]).toBe("Ev");
     expect(own).toContain("Market");
+  });
+});
+
+describe("groupCategory", () => {
+  it("türün kategorisi: listedeki yazımıyla, yoksa önerilen ad; taksit boş kalmaz", () => {
+    expect(groupCategory("bill", ["Ev", "Fatura"])).toBe("Fatura");
+    expect(groupCategory("subscription", ["abonelik"])).toBe("abonelik");
+    expect(groupCategory("installment", ["Ev", "Kart"])).toBe("Taksit");
+    expect(groupCategory("installment", ["kredi"])).toBe("kredi");
+    expect(groupCategory("installment", ["Kredi", "TAKSİT"])).toBe("TAKSİT");
+    expect(groupCategory("none", ["Ev"])).toBe("");
   });
 });
 

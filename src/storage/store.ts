@@ -415,11 +415,36 @@ export class ScryeStore {
     return fresh.length;
   }
 
-  /** Yedekle birleştirme: verilen dosyaları yazar (her biri yazılabilirlik denetiminden geçer). */
-  async writeFiles(files: Readonly<Record<string, string>>): Promise<void> {
+  /**
+   * Yedekle birleştirme: verilen dosyaları yazar (her biri yazılabilirlik denetiminden geçer).
+   *
+   * `base`: birleştirmenin hesaplandığı disk görüntüsü (`snapshot()`). Verilirse çakışma bu
+   * görüntüye göre denetlenir, bellekteki bilinen hâle göre değil. Birleştirme diskten okunmuş
+   * hâle göre yapıldığı için doğru ölçü odur: dış silme ya da düzenleme izleyiciden geçip
+   * (debounce) store yenilenmeden yazılırsa, bellekteki eski metin diskle tutmaz ve gerçek bir
+   * değişiklik yokken çakışma sanılırdı. Bellek görüntüden geriyse önce diskten yeniden okunur;
+   * görüntü alındıktan sonra diskte gerçekten değişen (ya da yeni beliren) dosya ise yine
+   * çakışmadır ve hiçbir şey yazılmaz.
+   */
+  async writeFiles(
+    files: Readonly<Record<string, string>>,
+    base?: Readonly<Record<string, string>>,
+  ): Promise<void> {
     const paths = Object.keys(files);
-    for (const path of paths) this.writable(path);
-    for (const path of paths) if (this.files.has(path)) await this.ensureUnchanged(path);
+    if (base) {
+      const stale = paths.some((p) => (this.files.get(p)?.text ?? null) !== (base[p] ?? null));
+      if (stale) await this.load();
+      for (const path of paths) this.writable(path);
+      for (const path of paths) {
+        if ((await this.adapter.read(path)) !== (base[path] ?? null)) {
+          await this.reload();
+          throw new ConflictError(path);
+        }
+      }
+    } else {
+      for (const path of paths) this.writable(path);
+      for (const path of paths) if (this.files.has(path)) await this.ensureUnchanged(path);
+    }
     for (const path of paths) await this.put(path, files[path]!, true);
     await this.load();
   }

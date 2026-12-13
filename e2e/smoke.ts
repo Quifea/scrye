@@ -322,7 +322,8 @@ async function main() {
 
   const maasPath = join(dataDir, "kurallar", "maas.md");
   rmSync(maasPath);
-  // Silme izleyiciden geçip store yenilensin (300 ms debounce); yoksa yazma çakışma sanılır.
+  // Silme izleyiciden geçip store yenilensin (300 ms debounce). Artık şart değil: birleştirme
+  // çakışmayı bellekteki hâle değil disk görüntüsüne göre denetler (ScryeStore.writeFiles).
   await page.waitForTimeout(1500);
   cpSync(zipPath, join(transferDir, "ice-aktar.zip"));
   await page.getByTestId("restore-open").click();

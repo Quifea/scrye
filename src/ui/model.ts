@@ -28,7 +28,13 @@ import {
   type PlannedItem,
   type Weekday,
 } from "@/core";
-import { ID_PATTERN, type Account, type ScryeData, type Transaction } from "@/storage";
+import {
+  ID_PATTERN,
+  type Account,
+  type ItemGroup,
+  type ScryeData,
+  type Transaction,
+} from "@/storage";
 
 export const MONTHS = [
   "Ocak",
@@ -414,6 +420,27 @@ export function categoriesOf(data: ScryeData): string[] {
     }
   }
   return [...base, ...extra];
+}
+
+const GROUP_CATEGORIES: Record<ItemGroup, readonly string[]> = {
+  bill: ["Fatura"],
+  subscription: ["Abonelik"],
+  installment: ["Taksit", "Kredi"],
+};
+
+/**
+ * Gider türünün önerilen kategorisi: listede uyan ad varsa listedeki yazımıyla, yoksa türün ilk
+ * adı (taksit için hazır listede karşılık olmadığından "Taksit"). Tür yoksa boş.
+ */
+export function groupCategory(group: ItemGroup | "none", categories: readonly string[]): string {
+  if (group === "none") return "";
+  const names = GROUP_CATEGORIES[group];
+  for (const name of names) {
+    const key = name.toLocaleLowerCase("tr");
+    const found = categories.find((c) => c.toLocaleLowerCase("tr") === key);
+    if (found) return found;
+  }
+  return names[0]!;
 }
 
 // ---------- takvim ----------
