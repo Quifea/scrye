@@ -781,6 +781,86 @@ export const tr = {
       lacivert: "Gece mavisi, mor vurgu",
     },
   },
+  /** Defter (Faz 10 görünümü): başlık, üst kartlar, hareket akışı, hızlı giriş. */
+  defter2: {
+    /** "13 Aralık Pazar · ay bitimine 18 gün" */
+    todayLine: (date: string, weekday: string, daysLeft: number) =>
+      `${date} ${weekday.charAt(0).toLocaleUpperCase("tr")}${weekday.slice(1)} · ${
+        daysLeft === 0 ? "ayın son günü" : `ay bitimine ${daysLeft} gün`
+      }`,
+    pastLine: (months: number) =>
+      `Kapanmış ay · ${months === 1 ? "geçen ay" : `${months} ay önce`}`,
+    futureLine: (days: number) =>
+      `Planlanan ay · ${days === 1 ? "yarın başlıyor" : `başlamasına ${days} gün`}`,
+    yearLine: "Yıl tablosu · bir aya tıklayınca o ayın defteri açılır",
+    backToMonth: "Bu aya dön",
+    backToYear: "Bu yıla dön",
+    kpis: "Ayın özeti kartları",
+    balanceNow: "Şu anki bakiye",
+    balanceClosed: "Ay sonu bakiyesi",
+    balanceFuture: "Ay sonu tahmini",
+    monthEndForecast: "Ay sonu tahmini",
+    opening: "Ay başı",
+    openingForecast: "Ay başı tahmini",
+    outOfRange: "Tahmin bu aya uzanmıyor",
+    accounts: (n: number) => `${n} hesap`,
+    income: "Gelir",
+    expense: "Gider",
+    thisMonth: "bu ay",
+    plannedPill: "planlı",
+    closedPill: "kapandı",
+    incomeLeft: (amount: string) => `Planlanan: ${amount} kaldı`,
+    incomeNoneLeft: "Bekleyen planlı gelir yok",
+    incomeUnpaid: (amount: string) => `${amount} geldi diye işaretlenmedi`,
+    allIn: "Planlananların hepsi işaretli",
+    expenseLeft: (amount: string) => `+ ${amount} planlı ödeme`,
+    expenseNoneLeft: "Bekleyen planlı ödeme yok",
+    expenseUnpaid: (amount: string) => `${amount} ödendi diye işaretlenmedi`,
+    plannedIncome: "Bu ay için planlanan gelir",
+    plannedExpense: "Bu ay için planlanan gider",
+    ratio: "Harcanan / gelir",
+    ratioNone: "Gelir yok, oran hesaplanmadı",
+    ratioOver: "Gider geliri aştı",
+    ratioPlanned: "Planlanan gider / gelir",
+    // Hareketler
+    viewLabel: "Defter görünümü",
+    filter: "Hareketleri süz",
+    filters: { all: "Tümü", income: "Gelir", expense: "Gider", planned: "Planlı" },
+    upcoming: "Önümüzdeki günler",
+    unpaidGroup: "Ödenmemiş planlar",
+    plannedGroup: "Planlananlar",
+    todayHead: (date: string) => `Bugün · ${date}`,
+    yesterdayHead: (date: string) => `Dün · ${date}`,
+    overdue: (date: string) => `gecikti · ${date}`,
+    autoCard: "karttan çekildi",
+    part: (part: string) => `taksit ${part}`,
+    noMovements: "Bu ay kayıtlı hareket yok.",
+    noMatch: "Bu süzgeçte hareket yok.",
+    edit: (name: string) => `${name} kaydını düzenle`,
+    // Hızlı giriş
+    quickTitle: "Hızlı giriş",
+    amount: "Tutar",
+    when: "Ne zaman?",
+    how: "Nasıl ödedin?",
+    category: "Kategori",
+    moreCategories: (n: number) => `+${n}`,
+    moreCategoriesLabel: "Tüm kategorileri göster",
+    fewerCategories: "Daha az",
+    notePlaceholder: "Not ekle",
+    save: "Kaydet",
+    todaySpent: (today: string, week: string, month: string) =>
+      `Bugün ${today} · bu hafta ${week} · bu ay ${month}`,
+    allowance: (amount: string) => `Bütçene göre günde ${amount} harcayabilirsin.`,
+    // Kategoriler tablosu
+    budgetBar: (spent: string, limit: string) => `${spent} / ${limit}`,
+    // Ay özeti
+    percent: (n: number) => `%${n}`,
+    netLine: (amount: string) => `Net ${amount}`,
+    emptyFirst: "İlk harcamanı sağdaki Hızlı giriş'e yaz.",
+    yearNote:
+      "Geçen aylar gerçekleşen, bu ay ve sonrası planlı kalemlerle beklenen tutardır (soluk yazı). Değişken harcama tahmini dahil değil. Bir aya tıklayınca o ayın defteri açılır.",
+    summaryTitle: "Ay özeti",
+  },
 };
 
 export type Dict = typeof tr;

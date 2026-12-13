@@ -5,9 +5,11 @@ import { categoryBreakdown } from "./dashboard";
 import {
   cardInstallments,
   dailySpending,
+  filterFeed,
   groupOf,
   groupTotals,
   monthEntries,
+  monthFeed,
   monthLedger,
   monthMovements,
   monthlyEquivalent,
@@ -764,5 +766,123 @@ describe("monthMovements", () => {
 
   it("boş ay", () => {
     expect(monthMovements(data, "2026-10")).toEqual({ income: 0, expense: 0, days: [] });
+  });
+});
+
+describe("monthFeed", () => {
+  const items: RuleItem[] = [
+    monthly("kira", "expense", 1_500_000, 1, { category: "Ev" }),
+    monthly("su", "expense", 20_000, 8, { category: "Fatura" }), // ödenmedi, gecikti
+    monthly("elektrik", "expense", 50_000, 20, { category: "Fatura" }), // bekliyor
+    monthly("netflix", "expense", 19_999, 5, { category: "Abonelik", accountId: "kart" }),
+    monthly("maas", "income", 3_000_000, 15, { category: "Maaş" }),
+    monthly("iade", "income", 1_000, 3, { accountId: "kart" }), // karttaki gelir kalemi yok
+  ];
+  const transactions = [
+    {
+      id: "kira-1201",
+      date: "2026-12-01",
+      kind: "expense" as const,
+      amount: 1_500_000,
+      itemId: "kira",
+      planned: "2026-12-01",
+    },
+    {
+      id: "m1",
+      date: "2026-12-10",
+      kind: "expense" as const,
+      amount: 45_000,
+      category: "Market",
+      note: "Migros",
+      accountId: "nakit",
+    },
+    { id: "m2", date: "2026-12-10", kind: "expense" as const, amount: 5_000 },
+    {
+      id: "ileri",
+      date: "2026-12-20",
+      kind: "expense" as const,
+      amount: 10_000,
+      category: "Market",
+    },
+    {
+      id: "taksit",
+      date: "2026-11-25",
+      kind: "expense" as const,
+      amount: 300_000,
+      installments: 3,
+      category: "Elektronik",
+      accountId: "kart",
+    },
+    { id: "kasim", date: "2026-11-30", kind: "expense" as const, amount: 9_999 },
+  ];
+  const data = makeData({ items, transactions });
+
+  it("gerçekleşenler güne göre, en yeni önce; bekleyenler tarihe göre; günün neti", () => {
+    const f = monthFeed(data, "2026-12", TODAY);
+    expect(f.days.map((d) => [d.date, d.entries.map((e) => e.key), d.net])).toEqual([
+      ["2026-12-10", ["tx:m1", "tx:m2"], -50_000],
+      ["2026-12-05", ["item:netflix|2026-12-05"], -19_999],
+      ["2026-12-01", ["tx:kira-1201"], -1_500_000],
+    ]);
+    expect(f.planned.map((e) => [e.key, e.status])).toEqual([
+      ["item:su|2026-12-08", "overdue"],
+      ["item:maas|2026-12-15", "planned"],
+      ["item:elektrik|2026-12-20", "planned"],
+      ["tx:ileri", "planned"],
+      ["tx:taksit:2", "planned"],
+    ]);
+    expect(f.plannedNet).toBe(-20_000 + 3_000_000 - 50_000 - 10_000 - 100_000);
+  });
+
+  it("satır bilgisi: ad, kategori, işaretli tutar, hesap, taksit payı", () => {
+    const f = monthFeed(data, "2026-12", TODAY);
+    const all = [...f.planned, ...f.days.flatMap((d) => d.entries)];
+    const byKey = Object.fromEntries(all.map((e) => [e.key, e]));
+    expect(byKey["tx:m1"]).toMatchObject({
+      name: "Migros",
+      category: "Market",
+      amount: -45_000,
+      accountId: "nakit",
+      status: "done",
+    });
+    expect(byKey["tx:m2"]).toMatchObject({ name: "", category: "Kategorisiz" });
+    expect(byKey["tx:kira-1201"]).toMatchObject({ name: "kira", category: "Ev" });
+    expect(byKey["tx:taksit:2"]).toMatchObject({ amount: -100_000, part: "2/3" });
+    expect(byKey["item:maas|2026-12-15"]).toMatchObject({ amount: 3_000_000, kind: "income" });
+    expect(byKey["item:netflix|2026-12-05"]?.tx).toBeUndefined();
+    expect(all.some((e) => e.key.startsWith("item:iade"))).toBe(false);
+  });
+
+  it("akışın toplamı Defter'in ay tablosunu tutar", () => {
+    const f = monthFeed(data, "2026-12", TODAY);
+    const l = monthLedger(data, "2026-12", TODAY);
+    const all = [...f.planned, ...f.days.flatMap((d) => d.entries)];
+    const sum = (kind: "income" | "expense") =>
+      Math.abs(sumMoney(all.filter((e) => e.kind === kind).map((e) => e.amount)));
+    expect(sum("expense")).toBe(l.totals.expense.expected);
+    expect(sum("income")).toBe(l.totals.income.expected);
+  });
+
+  it("süzgeç: gelir, gider, planlı; boş gün düşer, net yeniden", () => {
+    const f = monthFeed(data, "2026-12", TODAY);
+    expect(filterFeed(f, "all")).toBe(f);
+    const income = filterFeed(f, "income");
+    expect(income.days).toEqual([]);
+    expect(income.planned.map((e) => e.key)).toEqual(["item:maas|2026-12-15"]);
+    expect(income.plannedNet).toBe(3_000_000);
+    const planned = filterFeed(f, "planned");
+    expect(planned.days).toEqual([]);
+    expect(planned.planned).toHaveLength(5);
+    const expense = filterFeed(f, "expense");
+    expect(expense.days.map((d) => d.net)).toEqual([-50_000, -19_999, -1_500_000]);
+    expect(expense.plannedNet).toBe(-180_000);
+  });
+
+  it("boş ay", () => {
+    expect(monthFeed(makeData({}), "2026-12", TODAY)).toEqual({
+      planned: [],
+      plannedNet: 0,
+      days: [],
+    });
   });
 });

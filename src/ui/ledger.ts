@@ -651,3 +651,141 @@ export function monthMovements(data: ScryeData, ym: string): MonthMovements {
     days,
   };
 }
+
+// ---------- Defter > Hareketler akışı ----------
+
+/** done: gerçekleşti. planned: bugün ya da sonrası, bekliyor. overdue: günü geçti, işaretlenmedi. */
+export type FeedStatus = "done" | "planned" | "overdue";
+
+export interface FeedEntry {
+  /** Kararlı anahtar: işlemde `tx:<id>[:<taksit>]`, tekrarda `item:<id>|<nominal>`. */
+  key: string;
+  date: IsoDate;
+  kind: "income" | "expense";
+  /** İşaretli: gelir +, gider −. */
+  amount: Kurus;
+  /** Kategori adı; yoksa `UNCATEGORIZED`. */
+  category: string;
+  /** Kalem adı ya da işlemin notu; yoksa boş (ekran kategoriyi yazar). */
+  name: string;
+  accountId?: string;
+  status: FeedStatus;
+  /** Kayıtlı işlemse kendisi (satıra tıklayınca düzenlenir). */
+  tx?: Transaction;
+  /** Planlı tekrarsa kalemin kimliği. */
+  itemId?: string;
+  /** Taksit payıysa "2/6". */
+  part?: string;
+}
+
+export interface FeedDay {
+  date: IsoDate;
+  entries: FeedEntry[];
+  /** Günün işaretli toplamı. */
+  net: Kurus;
+}
+
+export interface MonthFeed {
+  /** Gerçekleşmemiş satırlar (bekleyen ve gecikmiş), tarihe göre artan. */
+  planned: FeedEntry[];
+  plannedNet: Kurus;
+  /** Gerçekleşenler, en yeni gün önce. */
+  days: FeedDay[];
+}
+
+/**
+ * Ayın hareket akışı: kayıtlı işlemler ve ödenmemiş planlı tekrarlar tek listede. Sayım
+ * `monthLedger` ile aynıdır, böylece akışın toplamı Defter'in ay tablosunu tutar: taksitli alımda
+ * her taksit kendi ayında (pay olarak), ödenmiş tekrar bir daha görünmez, karta bağlı kalem günü
+ * gelince kendiliğinden çekilmiş (gerçekleşen) sayılır, karttaki gelir kalemi akışa girmez.
+ * İleri tarihli işlem bekleyendir. Karttaki gelir işlemi (iade) kayıtlı hareket olarak görünür.
+ */
+export function monthFeed(data: ScryeData, ym: string, today: IsoDate): MonthFeed {
+  const first = `${ym}-01`;
+  const last = endOfMonth(first);
+  const cards = cardIds(data);
+  const settled = settledKeys(data);
+  const items = new Map(data.items.map((i) => [i.id, i]));
+  const all: FeedEntry[] = [];
+
+  for (const t of data.transactions) {
+    const item = t.itemId ? items.get(t.itemId) : undefined;
+    const category = categoryName(t.category ?? item?.category);
+    const name = item?.name ?? t.note ?? "";
+    const n = t.kind === "expense" && t.installments && t.installments > 1 ? t.installments : 1;
+    const shares = n > 1 ? splitInstallments(t.amount, n) : [t.amount];
+    shares.forEach((amount, i) => {
+      const date = i === 0 ? t.date : addMonths(t.date, i);
+      if (!date.startsWith(ym)) return;
+      const entry: FeedEntry = {
+        key: n > 1 ? `tx:${t.id}:${i + 1}` : `tx:${t.id}`,
+        date,
+        kind: t.kind,
+        amount: t.kind === "income" ? amount : -amount,
+        category,
+        name,
+        status: date <= today ? "done" : "planned",
+        tx: t,
+      };
+      if (t.accountId) entry.accountId = t.accountId;
+      if (n > 1) entry.part = `${i + 1}/${n}`;
+      all.push(entry);
+    });
+  }
+
+  for (const item of data.items) {
+    const onCard = item.accountId !== undefined && cards.has(item.accountId);
+    if (item.kind === "income" && onCard) continue;
+    for (const o of safeExpand(item, first, last)) {
+      if (settled.has(`${item.id}|${o.nominal}`)) continue;
+      const amount = amountOf(item, o);
+      const entry: FeedEntry = {
+        key: `item:${item.id}|${o.nominal}`,
+        date: o.date,
+        kind: item.kind,
+        amount: item.kind === "income" ? amount : -amount,
+        category: categoryName(item.category),
+        name: item.name,
+        // Kart kalemi günü gelince kendiliğinden çekilir.
+        status: onCard && o.date <= today ? "done" : o.date < today ? "overdue" : "planned",
+        itemId: item.id,
+      };
+      if (item.accountId) entry.accountId = item.accountId;
+      all.push(entry);
+    }
+  }
+
+  const planned = all
+    .filter((e) => e.status !== "done")
+    .sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key));
+  const done = all
+    .filter((e) => e.status === "done")
+    .sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
+  const days: FeedDay[] = [];
+  for (const e of done) {
+    const lastDay = days.at(-1);
+    if (lastDay?.date === e.date) lastDay.entries.push(e);
+    else days.push({ date: e.date, entries: [e], net: 0 });
+  }
+  for (const d of days) d.net = sumMoney(d.entries.map((e) => e.amount));
+  return { planned, plannedNet: sumMoney(planned.map((e) => e.amount)), days };
+}
+
+/** Hareket süzgeci: tümü, yalnız gelir, yalnız gider ya da yalnız gerçekleşmemiş (planlı). */
+export type FeedFilter = "all" | "income" | "expense" | "planned";
+
+export const FEED_FILTERS: readonly FeedFilter[] = ["all", "income", "expense", "planned"];
+
+/** Akışı süzer; boş kalan gün düşer, günlerin ve bekleyenlerin neti süzülene göre yeniden. */
+export function filterFeed(feed: MonthFeed, filter: FeedFilter): MonthFeed {
+  if (filter === "all") return feed;
+  const keep = (e: FeedEntry) => (filter === "planned" ? e.status !== "done" : e.kind === filter);
+  const planned = feed.planned.filter(keep);
+  const days = feed.days
+    .map((d) => {
+      const entries = d.entries.filter(keep);
+      return { date: d.date, entries, net: sumMoney(entries.map((e) => e.amount)) };
+    })
+    .filter((d) => d.entries.length > 0);
+  return { planned, plannedNet: sumMoney(planned.map((e) => e.amount)), days };
+}

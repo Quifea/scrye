@@ -37,7 +37,10 @@ export function accountForMethod(
   return accounts.find((a) => a.type === TYPE_OF[method])?.id;
 }
 
-/** Hesabı olan ödeme yolları, ekran sırasıyla. */
+/**
+ * Hesabı olan ödeme yolları, ekran sırasıyla. Hızlı giriş yalnız bunları gösterir: hesap türü
+ * olmayan yol gizlenir (devre dışı bırakılmaz); tek yol kalırsa seçici hiç çıkmaz.
+ */
 export function availableMethods(accounts: readonly Account[]): PayMethod[] {
   return PAY_METHODS.filter((m) => accountForMethod(accounts, m) !== undefined);
 }

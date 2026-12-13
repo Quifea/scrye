@@ -394,6 +394,8 @@ async function main() {
     .getByTestId("today-list")
     .getByText("Duman kahvesi")
     .waitFor({ timeout: STEP_TIMEOUT });
+  // Defter açılışta Hareketler'dedir; aylık sınır Kategoriler tablosunda.
+  await page.getByTestId("ledger-tab").getByText("Kategoriler").click();
   const marketRow = page.getByTestId("ledger-row").filter({ hasText: "Market" });
   await marketRow.getByTestId("budget-cell").click();
   await page.getByTestId("budget-input").fill("7.500");

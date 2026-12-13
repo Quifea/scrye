@@ -63,7 +63,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const t = useT();
   const lang = useLang();
   const [page, setPage] = useState<Page>("ledger");
-  const [ledgerView, setLedgerView] = useState<LedgerTabState>({ tab: "categories", ask: 0 });
+  const [ledgerView, setLedgerView] = useState<LedgerTabState>({ tab: "movements", ask: 0 });
   const features = useFeatures(data);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tx, setTx] = useState<TxDraft | null>(null);
