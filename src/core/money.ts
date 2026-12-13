@@ -84,8 +84,8 @@ export function formatMoneyText(kurus: Kurus): string {
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /**
- * Ekranda gösterim: 1250000 → "₺12.500,00" (tr-TR). Intl'e metin verildiği için
- * float yuvarlaması olmaz.
+ * Ekranda gösterim: 1250000 → "₺12.500,00" (tr-TR), "₺12,500.00" (en-GB). Intl'e metin
+ * verildiği için float yuvarlaması olmaz. Simge dar biçimdedir: en-GB'de "TRY" değil "₺".
  */
 export function formatMoney(kurus: Kurus, currency = "TRY", locale = "tr-TR"): string {
   const key = `${locale}|${currency}`;
@@ -94,6 +94,7 @@ export function formatMoney(kurus: Kurus, currency = "TRY", locale = "tr-TR"): s
     formatter = new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
+      currencyDisplay: "narrowSymbol",
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });

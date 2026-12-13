@@ -127,6 +127,11 @@ describe("formatMoney", () => {
   it("büyük tutarda kuruş kaybolmaz", () => {
     expect(formatMoney(9007199254740991)).toContain("90.071.992.547.409,91");
   });
+
+  it("en-GB biçimi: simge önde, virgül binlik", () => {
+    expect(formatMoney(1_500_000, "TRY", "en-GB")).toBe("₺15,000.00");
+    expect(formatMoney(-350, "TRY", "en-GB")).toMatch(/^[-−]₺3\.50$/);
+  });
 });
 
 describe("sumMoney", () => {
