@@ -20,16 +20,22 @@
  *     saklar). Veride "Diğer"/"Other" adlı kategori varsa katlama dilimi onunla birleşir.
  *   - Kategorisiz kayıtlar `UNCATEGORIZED` adlı sıradan bir kategoridir.
  *   - Yüzdeler tam sayıdır ve en büyük kalan yöntemiyle toplamları tam 100'dür.
- *   - Renk sırası dilimin o aydaki büyüklük sırasıdır (0'dan); "Diğer" nötr renktir (-1).
+ *   - Renk kategoriye bağlıdır, büyüklük sırasına değil (ay ay aynı kategori aynı renk):
+ *     kategori listesindeki (`categoriesOf`) ilk 8 kategori sırasıyla 8 grafik rengini alır;
+ *     listede sonra gelen ya da listede olmayan kategori, o halkada başka dilimin kullanmadığı
+ *     ilk rengi alır. "Diğer" (katlama dilimi ve veride "Diğer" adlı kategori) hep nötr (-1).
  */
 import { sumMoney, type IsoDate, type Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
 import { t as dictOf } from "@/i18n";
 import { monthTense, type MonthTense } from "./dashboard";
 import { monthLedger, type Cell, type LedgerRow, type MonthLedger } from "./ledger";
+import { categoriesOf } from "./model";
 
 /** Halkadaki en çok dilim sayısı ("Diğer" dahil). */
 export const MAX_SLICES = 6;
+/** Grafik renk sayısı (index.css --chart-1 … --chart-8). */
+export const CHART_COLORS = 8;
 /** Bu paydan (onbinde, 300 = %3) küçük kategoriler "Diğer"e katlanır. */
 export const MIN_SHARE_BP = 300;
 /** "Diğer" diliminin anahtarı; gerçek kategori anahtarlarıyla çakışmaz. */
@@ -57,7 +63,7 @@ export interface SummarySlice {
   value: Kurus;
   /** Tam sayı yüzde; dilimlerin toplamı 100. */
   percent: number;
-  /** Renk sırası (0'dan); katlama dilimi -1. */
+  /** Renk (0'dan, --chart-(n+1)); kategoriye bağlı, bkz. `categoryColors`. Katlama dilimi -1. */
   color: number;
 }
 
@@ -121,6 +127,52 @@ export function percents(values: readonly Kurus[]): number[] {
   return base;
 }
 
+/** "Diğer"/"Other" adlı kategori mi (nötr renk). */
+export function isOtherCategory(name: string): boolean {
+  return OTHER_NAMES.has(lower(name));
+}
+
+/**
+ * Kategorilere kararlı renk: `order` (kategori listesi) içindeki ilk 8 kategori sırasıyla 0…7;
+ * ötekiler `visible` sırasıyla, görünen başka bir kategorinin kullanmadığı ilk rengi alır (8'den
+ * çok görünen kategori varsa renkler yeniden kullanılır). "Diğer" adlı kategori -1. Anahtar:
+ * kategori adının küçük harfi.
+ */
+export function categoryColors(
+  order: readonly string[],
+  visible: readonly string[],
+): Map<string, number> {
+  const fixed = new Map<string, number>();
+  order.slice(0, CHART_COLORS).forEach((c, i) => {
+    if (!isOtherCategory(c) && !fixed.has(lower(c))) fixed.set(lower(c), i);
+  });
+  const out = new Map<string, number>();
+  const used = new Set<number>();
+  const rest: string[] = [];
+  for (const c of visible) {
+    const key = lower(c);
+    if (out.has(key)) continue;
+    if (isOtherCategory(c)) out.set(key, -1);
+    else if (fixed.has(key)) {
+      out.set(key, fixed.get(key)!);
+      used.add(fixed.get(key)!);
+    } else rest.push(key);
+  }
+  for (const key of rest) {
+    if (out.has(key)) continue;
+    let color = 0;
+    while (color < CHART_COLORS && used.has(color)) color++;
+    if (color === CHART_COLORS) {
+      // Hepsi dolu: görünen sıraya göre döner.
+      color = used.size % CHART_COLORS;
+      used.clear();
+    }
+    used.add(color);
+    out.set(key, color);
+  }
+  return out;
+}
+
 function partsOf(rows: readonly LedgerRow[], basis: SummaryBasis): Part[] {
   return rows
     .map((r) => {
@@ -131,8 +183,15 @@ function partsOf(rows: readonly LedgerRow[], basis: SummaryBasis): Part[] {
     .sort((a, b) => b.value - a.value || a.category.localeCompare(b.category, "tr"));
 }
 
-/** Kategorileri dilimlere çevirir: büyükler adıyla, küçükler ve sığmayanlar "Diğer"de. */
-export function sliceSide(rows: readonly LedgerRow[], basis: SummaryBasis): SummarySide {
+/**
+ * Kategorileri dilimlere çevirir: büyükler adıyla, küçükler ve sığmayanlar "Diğer"de. `order`:
+ * renklerin bağlandığı kategori listesi (boşsa renkler dilim sırasıyla dağılır).
+ */
+export function sliceSide(
+  rows: readonly LedgerRow[],
+  basis: SummaryBasis,
+  order: readonly string[] = [],
+): SummarySide {
   const parts = partsOf(rows, basis);
   const total = sumMoney(parts.map((p) => p.value));
   const existing = parts.find((p) => OTHER_NAMES.has(lower(p.category)));
@@ -153,7 +212,11 @@ export function sliceSide(rows: readonly LedgerRow[], basis: SummaryBasis): Summ
     keep = keep.slice(0, n);
   }
 
-  const slices: Omit<SummarySlice, "percent">[] = keep.map((p, i) => ({
+  const colors = categoryColors(
+    order,
+    keep.map((p) => p.category),
+  );
+  const slices: Omit<SummarySlice, "percent">[] = keep.map((p) => ({
     key: lower(p.category),
     category: p.category,
     other: false,
@@ -161,7 +224,7 @@ export function sliceSide(rows: readonly LedgerRow[], basis: SummaryBasis): Summ
     actual: p.actual,
     pending: p.pending,
     value: p.value,
-    color: i,
+    color: colors.get(lower(p.category)) ?? 0,
   }));
   if (fold.length > 0 || existing) {
     const all = existing ? [...fold, existing] : fold;
@@ -192,11 +255,12 @@ export function summaryFromLedger(
   ledger: MonthLedger,
   month: string,
   today: IsoDate,
+  order: readonly string[] = [],
 ): MonthSummary {
   const tense = monthTense(month, today);
   const basis: SummaryBasis = tense === "past" ? "actual" : "expected";
-  const income = sliceSide(ledger.income, basis);
-  const expense = sliceSide(ledger.expense, basis);
+  const income = sliceSide(ledger.income, basis, order);
+  const expense = sliceSide(ledger.expense, basis, order);
   const { totals } = ledger;
   return {
     month,
@@ -213,9 +277,12 @@ export function summaryFromLedger(
   };
 }
 
-/** Ayın özeti; `ym`: "2026-12". Defter'deki `monthLedger` ile aynı sayım. */
+/**
+ * Ayın özeti; `ym`: "2026-12". Defter'deki `monthLedger` ile aynı sayım; renkler kategori
+ * listesine (`categoriesOf`) bağlı.
+ */
 export function monthSummary(data: ScryeData, ym: string, today: IsoDate): MonthSummary {
-  return summaryFromLedger(monthLedger(data, ym, today), ym, today);
+  return summaryFromLedger(monthLedger(data, ym, today), ym, today, categoriesOf(data));
 }
 
 /** Özetin değeri: kapanmış ayda gerçekleşen, diğerlerinde ay toplamı. */

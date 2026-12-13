@@ -6,6 +6,7 @@ import { monthLedger, UNCATEGORIZED, type LedgerRow } from "./ledger";
 import { buildForecast } from "./model";
 import {
   basisOf,
+  categoryColors,
   donutArcs,
   MAX_SLICES,
   monthSummary,
@@ -352,5 +353,66 @@ describe("ringPath", () => {
     const full = ringPath({ start: 0, end: 1 }, 10, 5);
     expect(full.match(/A /g)).toHaveLength(4);
     expect(ringPath({ start: 0.3, end: 0.3 }, 10, 5)).toBe("");
+  });
+});
+
+// ---------- renk kategoriye bağlı ----------
+
+describe("categoryColors", () => {
+  const order = ["Maaş", "Ev", "Fatura", "Market", "Yeme-içme", "Ulaşım", "Sağlık", "Kart"];
+
+  it("listenin ilk 8 kategorisi sırasıyla 0…7; büyüklük sırası rengi değiştirmez", () => {
+    const c = categoryColors(order, ["Market", "Ev", "Kart"]);
+    expect([...c.entries()]).toEqual([
+      ["market", 3],
+      ["ev", 1],
+      ["kart", 7],
+    ]);
+    // Büyük-küçük harf ve yazım farkı aynı kategori.
+    expect(categoryColors(order, ["MARKET"]).get("market")).toBe(3);
+  });
+
+  it("listede sonra gelen ya da olmayan kategori görünenlerin kullanmadığı ilk rengi alır", () => {
+    const c = categoryColors(order, ["Ev", "Kitap", "Maaş", "Kahve"]);
+    expect(c.get("ev")).toBe(1);
+    expect(c.get("maaş")).toBe(0);
+    expect(c.get("kitap")).toBe(2); // 0 ve 1 dolu
+    expect(c.get("kahve")).toBe(3);
+  });
+
+  it("'Diğer' adlı kategori hep nötr (-1); 8'den çok görünen kategoride renkler döner", () => {
+    expect(categoryColors([...order, "Diğer"], ["Diğer", "Other"]).get("diğer")).toBe(-1);
+    expect(categoryColors(["Diğer", "Ev"], ["Ev"]).get("ev")).toBe(1);
+    const many = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"];
+    const c = categoryColors([], many);
+    expect(many.map((m) => c.get(m.toLocaleLowerCase("tr")))).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 0, 1,
+    ]);
+  });
+
+  it("ay özetinde aynı kategori her ayda aynı renk", () => {
+    const data = makeData({
+      transactions: [
+        tx("2026-11-03", "expense", 90_000, { category: "Market" }),
+        tx("2026-11-04", "expense", 10_000, { category: "Ev" }),
+        tx("2026-12-03", "expense", 10_000, { category: "Market" }),
+        tx("2026-12-04", "expense", 90_000, { category: "Ev" }),
+      ],
+    });
+    const colorsOf = (ym: string) =>
+      Object.fromEntries(
+        monthSummary(data, ym, TODAY).expense.slices.map((x) => [x.category, x.color]),
+      );
+    // Hazır liste (tr): Maaş, Ev, Fatura, Market…
+    expect(colorsOf("2026-11")).toEqual({ Market: 3, Ev: 1 });
+    expect(colorsOf("2026-12")).toEqual({ Ev: 1, Market: 3 });
+  });
+
+  it("kullanıcının kategori listesi sırası kullanılır", () => {
+    const data = makeData({
+      transactions: [tx("2026-12-03", "expense", 10_000, { category: "Market" })],
+    });
+    data.config.categories = ["Market", "Ev"];
+    expect(monthSummary(data, "2026-12", TODAY).expense.slices[0]?.color).toBe(0);
   });
 });

@@ -1,58 +1,53 @@
 /**
- * Defter: günlük harcamayı pencere açmadan yazma, bugün/hafta/ay toplamı, aylık kategori
- * tablosu (gerçekleşen, bekleyen, bütçe) ya da ayın hareketleri, ve 12 aylık yıl tablosu.
- * Hesaplar `ledger.ts`'de.
+ * Defter: ayın sayfası. Başlıkta ay ve gezgin, altında dört kart (bakiye, gelir, gider,
+ * harcanan/gelir), solda ayın hareketleri ya da kategori tablosu (gerçekleşen, bekleyen, aylık
+ * sınır), sağda hızlı giriş ve ay özeti. Yıl kipinde 12 aylık tablo. Hesaplar `ledger.ts`,
+ * `ledgerKpis.ts` ve `monthSummary.ts`'de; bu dosya yalnız yerleşim ve tablolar.
  */
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import type { IsoDate, Kurus } from "@/core";
-import { addDays } from "@/core";
+import { diffDays, weekday } from "@/core";
 import type { ScryeConfig, ScryeData, Transaction } from "@/storage";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
-import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
 import {
   categoryLabel,
-  dailySpending,
+  FEED_FILTERS,
   monthEntries,
   monthLedger,
-  type MonthEntry,
   yearGrid,
+  type FeedFilter,
   type LedgerRow,
+  type MonthEntry,
   type MonthLedger,
   type YearGrid,
 } from "./ledger";
 import {
   amountInput,
   amountsHidden,
+  buildForecast,
   categoriesOf,
   dayMonth,
   money,
+  moneyBare,
   moneyShort,
   monthName,
   monthTitle,
-  newTransactionId,
   parseAmount,
   shiftMonth,
+  weekdayName,
 } from "./model";
 import { MonthMovements } from "./Movements";
 import { MonthSummary } from "./MonthSummaryPanel";
 import type { Run } from "./useScrye";
 import { ledgerIsEmpty, suggestIncome } from "./firstRun";
-import { LedgerEmpty } from "./EmptyStates";
-import { DatePicker } from "./DatePicker";
-import { useFeatures } from "./features";
-import {
-  accountForMethod,
-  availableMethods,
-  PAY_METHODS,
-  resolveMethod,
-  type PayMethod,
-} from "./payMethod";
+import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
+import { LedgerKpis } from "./KpiCards";
+import { QuickEntry } from "./QuickEntry";
+import { categoryColors } from "./monthSummary";
+import { Card, CardHead, CategoryBadge, Segmented } from "./ledgerUi";
 
 interface Store {
   saveTransaction: (t: Transaction) => Promise<void>;
@@ -72,7 +67,7 @@ interface Props {
 
 type Mode = "month" | "year";
 
-/** Ay kipinde tablonun yerine geçen görünüm: kategori tablosu ya da ayın hareket listesi. */
+/** Ay kipinde soldaki kartın görünümü: ayın hareketleri ya da kategori tablosu. */
 export type LedgerTab = "categories" | "movements";
 
 /**
@@ -83,6 +78,9 @@ export interface LedgerTabState {
   tab: LedgerTab;
   ask: number;
 }
+
+const ROUND_BTN =
+  "bg-card text-soluk hover:text-foreground grid size-8 cursor-pointer place-items-center rounded-full border transition-colors focus-visible:outline-2";
 
 export function LedgerView({
   data,
@@ -96,8 +94,11 @@ export function LedgerView({
 }: Props & { view: LedgerTabState; onTab: (tab: LedgerTab) => void }) {
   const t = useT();
   const l = t.ledger;
+  const d = t.defter2;
+  const thisMonth = today.slice(0, 7);
   const [mode, setMode] = useState<Mode>("month");
-  const [month, setMonth] = useState(today.slice(0, 7));
+  const [month, setMonth] = useState(thisMonth);
+  const [filter, setFilter] = useState<FeedFilter>("all");
   const year = Number(month.slice(0, 4));
   const tab = view.tab;
   const [seenAsk, setSeenAsk] = useState(view.ask);
@@ -105,85 +106,89 @@ export function LedgerView({
     setSeenAsk(view.ask);
     setMode("month");
   }
+  const empty = ledgerIsEmpty(data);
+  const isYear = mode === "year";
+  const atHome = isYear ? year === Number(today.slice(0, 4)) : month === thisMonth;
+
+  // Ay sonu tahmini için tahmin, bakılan ayın son gününe kadar uzatılır.
+  const horizon = forecastDaysFor(month, today);
+  const forecast = useMemo(() => {
+    try {
+      return buildForecast(data, today, Math.min(horizon, 800));
+    } catch {
+      return null;
+    }
+  }, [data, today, horizon]);
+  const ledger = useMemo(() => monthLedger(data, month, today), [data, month, today]);
+  const kpis = monthKpis(ledger, month, today);
+  const balance = balanceKpi(data, forecast, month, today);
+
+  const subtitle = isYear
+    ? d.yearLine
+    : balance.tense === "current"
+      ? d.todayLine(dayMonth(today), weekdayName(weekday(today), "long"), balance.daysLeft)
+      : balance.tense === "past"
+        ? d.pastLine(
+            (Number(thisMonth.slice(0, 4)) - year) * 12 +
+              Number(thisMonth.slice(5, 7)) -
+              Number(month.slice(5, 7)),
+          )
+        : d.futureLine(diffDays(today, `${month}-01`));
 
   return (
-    <div className="max-w-6xl px-8 pt-7 pb-12" data-testid="ledger">
-      <div className="mb-6 flex flex-wrap items-baseline gap-4">
-        <h1 className="font-display text-[44px] leading-none font-medium">{l.title}</h1>
-        <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-          <ToggleGroup
-            value={[mode]}
-            onValueChange={(v: string[]) => v[0] && setMode(v[0] as Mode)}
-            variant="outline"
-            aria-label={l.view}
-            data-testid="ledger-mode"
-          >
-            <ToggleGroupItem value="month">{l.month}</ToggleGroupItem>
-            <ToggleGroupItem value="year">{l.year}</ToggleGroupItem>
-          </ToggleGroup>
-          <Button
-            variant="outline"
-            onClick={() => setMonth(shiftMonth(month, mode === "year" ? -12 : -1))}
-            aria-label={mode === "year" ? l.prevYear : t.common.prevMonth}
-          >
-            ‹
-          </Button>
-          <span
-            className="font-display min-w-36 self-center text-center text-xl"
-            data-testid="ledger-period"
-          >
-            {mode === "year" ? year : monthTitle(month)}
-          </span>
-          <Button
-            variant="outline"
-            onClick={() => setMonth(shiftMonth(month, mode === "year" ? 12 : 1))}
-            aria-label={mode === "year" ? l.nextYear : t.common.nextMonth}
-          >
-            ›
-          </Button>
+    <div className="px-8 pt-3 pb-12" data-testid="ledger">
+      <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3.5">
+            <h1 className="m-0 text-[30px] leading-tight font-bold tracking-[-0.02em]">
+              <span className="sr-only">{l.title}: </span>
+              <span data-testid="ledger-period">{isYear ? year : monthTitle(month)}</span>
+            </h1>
+            <span className="inline-flex gap-1">
+              <button
+                type="button"
+                className={ROUND_BTN}
+                onClick={() => setMonth(shiftMonth(month, isYear ? -12 : -1))}
+                aria-label={isYear ? l.prevYear : t.common.prevMonth}
+              >
+                <ChevronLeft className="size-4" />
+              </button>
+              <button
+                type="button"
+                className={ROUND_BTN}
+                onClick={() => setMonth(shiftMonth(month, isYear ? 12 : 1))}
+                aria-label={isYear ? l.nextYear : t.common.nextMonth}
+              >
+                <ChevronRight className="size-4" />
+              </button>
+            </span>
+            {!atHome && (
+              <button
+                type="button"
+                onClick={() =>
+                  setMonth(isYear ? `${today.slice(0, 4)}${month.slice(4)}` : thisMonth)
+                }
+                className="text-pirinc cursor-pointer text-[13px] font-semibold hover:underline focus-visible:outline-2"
+              >
+                {isYear ? d.backToYear : d.backToMonth}
+              </button>
+            )}
+          </div>
+          <p className="text-soluk m-0 mt-1 text-sm">{subtitle}</p>
         </div>
+        <Segmented<Mode>
+          value={mode}
+          onChange={setMode}
+          label={l.view}
+          data-testid="ledger-mode"
+          options={[
+            { value: "month", label: l.month },
+            { value: "year", label: l.year },
+          ]}
+        />
       </div>
 
-      <QuickEntry data={data} today={today} store={store} run={run} />
-      {ledgerIsEmpty(data) ? (
-        <LedgerEmpty nick={data.config.nick} onGoItems={onGoItems} />
-      ) : (
-        <Today data={data} today={today} store={store} run={run} onEditTx={onEditTx} />
-      )}
-
-      {ledgerIsEmpty(data) ? null : mode === "month" ? (
-        <>
-          <MonthSummary data={data} month={month} today={today} />
-          <ToggleGroup
-            value={[tab]}
-            onValueChange={(v: string[]) => v[0] && onTab(v[0] as LedgerTab)}
-            aria-label={t.ledgerTabs.view}
-            className="mb-2"
-            data-testid="ledger-tab"
-          >
-            <ToggleGroupItem value="categories" className="text-soluk">
-              {t.ledgerTabs.categories}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="movements" className="text-soluk" data-testid="tab-movements">
-              {t.ledgerTabs.movements}
-            </ToggleGroupItem>
-          </ToggleGroup>
-          {tab === "movements" ? (
-            <MonthMovements data={data} month={month} onEditTx={onEditTx} />
-          ) : (
-            <MonthTable
-              data={data}
-              ledger={monthLedger(data, month, today)}
-              month={month}
-              today={today}
-              store={store}
-              run={run}
-              onEditTx={onEditTx}
-              onGoItems={onGoItems}
-            />
-          )}
-        </>
-      ) : (
+      {isYear ? (
         <YearTable
           grid={yearGrid(data, year, today)}
           onPick={(ym) => {
@@ -191,289 +196,137 @@ export function LedgerView({
             setMode("month");
           }}
         />
+      ) : (
+        <>
+          <LedgerKpis kpis={kpis} balance={balance} accountCount={data.accounts.length} />
+          <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-lg:grid-cols-1">
+            <Card aria-label={tab === "movements" ? t.ledgerTabs.movements : l.monthTable}>
+              {empty ? (
+                <LedgerEmptyCard nick={data.config.nick} onGoItems={onGoItems} />
+              ) : (
+                <>
+                  <CardHead>
+                    <Segmented<LedgerTab>
+                      value={tab}
+                      onChange={onTab}
+                      label={t.ledgerTabs.view}
+                      data-testid="ledger-tab"
+                      options={[
+                        {
+                          value: "movements",
+                          label: t.ledgerTabs.movements,
+                          testId: "tab-movements",
+                        },
+                        { value: "categories", label: t.ledgerTabs.categories },
+                      ]}
+                    />
+                    {tab === "movements" && (
+                      <div
+                        className="flex flex-wrap gap-1.5"
+                        role="radiogroup"
+                        aria-label={d.filter}
+                        data-testid="ledger-filter"
+                      >
+                        {FEED_FILTERS.map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            role="radio"
+                            aria-checked={filter === f}
+                            onClick={() => setFilter(f)}
+                            className={cn(
+                              "cursor-pointer rounded-full border px-3 py-1 text-[12.5px] font-semibold transition-colors focus-visible:outline-2",
+                              filter === f
+                                ? "bg-pirinc/12 text-pirinc border-transparent"
+                                : "text-soluk hover:text-foreground hover:bg-yuzey-2",
+                            )}
+                          >
+                            {d.filters[f]}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </CardHead>
+                  {tab === "movements" ? (
+                    <MonthMovements
+                      data={data}
+                      month={month}
+                      today={today}
+                      filter={filter}
+                      onEditTx={onEditTx}
+                    />
+                  ) : (
+                    <MonthTable
+                      data={data}
+                      ledger={ledger}
+                      month={month}
+                      today={today}
+                      store={store}
+                      run={run}
+                      onEditTx={onEditTx}
+                      onGoItems={onGoItems}
+                    />
+                  )}
+                </>
+              )}
+            </Card>
+            <div className="grid gap-4">
+              <QuickEntry data={data} today={today} store={store} run={run} />
+              {!empty && <MonthSummary data={data} month={month} today={today} />}
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
 }
 
-// ---------- hızlı giriş ----------
+// ---------- boş defter ----------
 
-/** Son 60 günde en çok kullanılan gider kategorileri önce; sonra listenin kalanı. */
-function frequentCategories(data: ScryeData, today: IsoDate): string[] {
-  const since = addDays(today, -60);
-  const count = new Map<string, number>();
-  for (const t of data.transactions) {
-    if (t.kind !== "expense" || !t.category || t.date < since) continue;
-    count.set(t.category, (count.get(t.category) ?? 0) + 1);
-  }
-  // Hiç geçmiş yoksa günlük harcamaya en yakın olanlar önce. İki dilin adları da tanınır:
-  // Türkçe veri İngilizce arayüzde de aynı sıraya girer.
-  const tr = dictOf("tr").categories;
-  const en = dictOf("en").categories;
-  const daily = (name: string) => {
-    const i = Math.max(tr.daily.indexOf(name), en.daily.indexOf(name));
-    return i < 0 ? tr.daily.length : i;
-  };
-  // Planlı kalemlere ait türler (kart, fatura, abonelik) günlük girişte sona.
-  const late = new Set([...tr.late, ...en.late]);
-  const salary = new Set([tr.salary, en.salary]);
-  const all = categoriesOf(data).filter((c) => !salary.has(c));
-  return [...all].sort(
-    (a, b) =>
-      Number(late.has(a)) - Number(late.has(b)) ||
-      (count.get(b) ?? 0) - (count.get(a) ?? 0) ||
-      daily(a) - daily(b),
-  );
-}
-
-function QuickEntry({
-  data,
-  today,
-  store,
-  run,
-}: {
-  data: ScryeData;
-  today: IsoDate;
-  store: Store;
-  run: Run;
-}) {
+function LedgerEmptyCard({ nick, onGoItems }: { nick?: string; onGoItems?: () => void }) {
   const t = useT();
-  const l = t.ledger;
-  // Sıra açılışta bir kez belirlenir; her kayıttan sonra çipler yer değiştirmesin.
-  const [cats] = useState(() => frequentCategories(data, today));
-  const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState(cats[0] ?? "");
-  const [note, setNote] = useState("");
-  const [wantedMethod, setMethod] = useState<PayMethod | undefined>(undefined);
-  // Hesaplar değişirse (silinen hesap) seçim geçersiz kalmasın: her çizimde çözülür.
-  const method = resolveMethod(data, wantedMethod);
-  const available = availableMethods(data.accounts);
-  const cardsOn = useFeatures(data).cards;
-  const [day, setDay] = useState<"today" | "yesterday" | "other">("today");
-  const [otherDate, setOtherDate] = useState<IsoDate>(() => addDays(today, -2));
-  const [error, setError] = useState<string | null>(null);
-  const amountRef = useRef<HTMLInputElement>(null);
-  const date = day === "today" ? today : day === "yesterday" ? addDays(today, -1) : otherDate;
-
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    const value = parseAmount(amount);
-    if (value === null) {
-      setError(
-        parseAmount(amount.replace(/\d{4,}$/, "1")) !== null &&
-          amount.replace(/\D/g, "").length > 11
-          ? l.tooBig
-          : l.quickHint,
-      );
-      amountRef.current?.focus();
-      return;
-    }
-    setError(null);
-    const tx: Transaction = {
-      id: newTransactionId(date, new Set(data.transactions.map((x) => x.id))),
-      date,
-      kind: "expense",
-      amount: value,
-      category: category || undefined,
-      accountId: method ? accountForMethod(data.accounts, method) : undefined,
-      note: note.trim() || undefined,
-    };
-    const ok = await run(() => store.saveTransaction(tx));
-    if (!ok) return;
-    toast.success(l.written(money(value), category), {
-      action: {
-        label: t.common.undo,
-        onClick: () => void run(() => store.deleteTransaction(tx.id), t.common.undone),
-      },
-    });
-    setAmount("");
-    setNote("");
-    setDay("today"); // Dün ya da başka gün yalnız bu kayıt için.
-    amountRef.current?.focus();
-  };
-
-  return (
-    <form
-      onSubmit={submit}
-      className="bg-sayfa rounded-md border border-b-2 border-b-[var(--pirinc)] px-5 pt-4 pb-3"
-      aria-label={l.writeExpense}
-      data-testid="quick-entry"
-    >
-      <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="quick-amount" className="font-display text-soluk text-xl italic">
-          {day === "today" ? l.today : day === "yesterday" ? l.yesterday : l.thatDay}
-        </label>
-        <div className="relative">
-          <Input
-            id="quick-amount"
-            ref={amountRef}
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="0"
-            autoComplete="off"
-            aria-invalid={error ? true : undefined}
-            className="font-display h-11 w-40 pr-8 text-right text-2xl md:text-2xl"
-            data-testid="quick-amount"
-          />
-          <span className="text-soluk pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-lg">
-            ₺
-          </span>
-        </div>
-        <Input
-          aria-label={t.common.note}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder={l.notePlaceholder}
-          className="h-11 min-w-48 flex-1"
-          data-testid="quick-note"
-        />
-        {available.length > 1 && method && (
-          <ToggleGroup
-            value={[method]}
-            onValueChange={(v: string[]) => v[0] && setMethod(v[0] as PayMethod)}
-            variant="outline"
-            aria-label={t.giris.payMethod}
-            data-testid="quick-method"
-          >
-            {PAY_METHODS.map((m) => {
-              const has = available.includes(m);
-              // Kredi kartı özelliği kapalıysa (kart hesabı da yok) Kredi hiç gösterilmez.
-              if (m === "credit" && !has && !cardsOn) return null;
-              return (
-                <ToggleGroupItem
-                  key={m}
-                  value={m}
-                  disabled={!has}
-                  title={has ? t.giris.methodTitles[m] : t.giris.noAccount[m]}
-                  data-testid={`quick-method-${m}`}
-                >
-                  {t.giris.methods[m]}
-                </ToggleGroupItem>
-              );
-            })}
-          </ToggleGroup>
-        )}
-        <ToggleGroup
-          value={[day]}
-          onValueChange={(v: string[]) => v[0] && setDay(v[0] as "today" | "yesterday" | "other")}
-          variant="outline"
-          aria-label={l.day}
-        >
-          <ToggleGroupItem value="today">{l.today}</ToggleGroupItem>
-          <ToggleGroupItem value="yesterday">{l.yesterday}</ToggleGroupItem>
-          <ToggleGroupItem value="other">{l.otherDay}</ToggleGroupItem>
-        </ToggleGroup>
-        {day === "other" && (
-          <DatePicker
-            label={t.common.date}
-            value={otherDate}
-            onChange={setOtherDate}
-            max={today}
-            today={today}
-            className="h-11"
-            data-testid="quick-date"
-          />
-        )}
-        <Button type="submit" className="h-11" disabled={data.readOnly} data-testid="quick-save">
-          {l.write}
-        </Button>
+  const f = t.firstRun;
+  const step = (n: number, title: ReactNode, help: string) => (
+    <li className="grid grid-cols-[2.25rem_1fr] items-start gap-x-3">
+      <span className="bg-pirinc/12 text-pirinc grid size-9 place-items-center rounded-full text-sm font-bold">
+        {n}
+      </span>
+      <div>
+        <p className="m-0 text-[15px] font-semibold">{title}</p>
+        <p className="text-soluk m-0 mt-1 max-w-[56ch] text-sm">{help}</p>
       </div>
-      <div
-        className="mt-3 flex flex-wrap gap-1.5"
-        role="radiogroup"
-        aria-label={t.common.category}
-        data-testid="quick-categories"
-      >
-        {cats.map((c) => (
-          <button
-            key={c}
-            type="button"
-            role="radio"
-            aria-checked={category === c}
-            onClick={() => setCategory(c)}
-            className={cn(
-              "cursor-pointer rounded-sm border px-2.5 py-0.5 text-sm focus-visible:outline-2",
-              category === c
-                ? "border-[var(--pirinc)] bg-[var(--pirinc)] text-[var(--murekkep)]"
-                : "text-soluk hover:text-foreground",
-            )}
-          >
-            {c}
-          </button>
-        ))}
-      </div>
-      {error && <p className="text-muhur-acik mt-2 text-sm">{error}</p>}
-    </form>
+    </li>
   );
-}
-
-// ---------- bugün ----------
-
-function Today({ data, today, store, run, onEditTx }: Props) {
-  const t = useT();
-  const l = t.ledger;
-  const d = dailySpending(data, today);
-  const label = (x: Transaction) => x.note || x.category || t.common.spending;
   return (
-    <section className="mt-5 mb-10" aria-label={l.todayLabel} data-testid="today">
-      <p className="font-display text-[21px] leading-snug">
-        {l.spent(moneyShort(d.today), moneyShort(d.week), moneyShort(d.month))}
-        {d.installmentsThisMonth > 0 && (
-          <span className="text-soluk">{l.installmentsElsewhere}</span>
-        )}
-        {d.allowance !== undefined && (
-          <span className="text-soluk">
-            {" "}
-            {d.allowance > 0 ? l.allowance(moneyShort(d.allowance)) : l.budgetGone}
-          </span>
-        )}
-      </p>
-      {d.allowance === undefined && !data.readOnly && (
-        <VariableBudgetPrompt data={data} store={store} run={run} />
-      )}
-      {d.todayList.length > 0 && (
-        <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0" data-testid="today-list">
-          {d.todayList.map((x) => (
-            <li
-              key={x.id}
-              className="flex items-center gap-1 rounded-sm border py-0.5 pr-1 pl-2.5 text-sm"
+    <div className="py-2" data-testid="ledger-empty">
+      <p className="m-0 mb-5 text-lg font-bold tracking-tight">{f.ledgerHello(nick)}</p>
+      <ol className="m-0 grid list-none gap-5 p-0">
+        {step(1, t.defter2.emptyFirst, f.ledgerFirstHelp)}
+        {step(
+          2,
+          onGoItems ? (
+            <button
+              type="button"
+              onClick={onGoItems}
+              className="text-pirinc inline-flex cursor-pointer items-center gap-1.5 text-left hover:underline focus-visible:outline-2"
+              data-testid="ledger-empty-recurring"
             >
-              <button
-                type="button"
-                className="cursor-pointer hover:underline"
-                onClick={() => onEditTx(x)}
-              >
-                {label(x)} {moneyShort(x.amount)}
-                {x.installments && x.installments > 1
-                  ? `, ${t.common.installments(x.installments)}`
-                  : ""}
-              </button>
-              <button
-                type="button"
-                aria-label={l.deleteEntry(label(x))}
-                className="text-soluk hover:text-foreground grid size-5 cursor-pointer place-items-center rounded-sm"
-                onClick={async () => {
-                  if (!(await run(() => store.deleteTransaction(x.id)))) return;
-                  toast.success(l.deletedEntry(label(x)), {
-                    action: {
-                      label: t.common.undo,
-                      onClick: () => void run(() => store.saveTransaction(x), t.common.undone),
-                    },
-                  });
-                }}
-              >
-                <X className="size-3.5" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+              {f.ledgerSecond}
+              <ArrowRight className="size-4" />
+            </button>
+          ) : (
+            f.ledgerSecond
+          ),
+          f.ledgerSecondHelp,
+        )}
+      </ol>
+    </div>
   );
 }
 
-// ---------- ay tablosu ----------
+// ---------- ay tablosu (kategoriler) ----------
+
+const TH = "text-soluk-2 px-2 pb-2 text-xs font-bold tracking-[0.06em] uppercase";
 
 function MonthTable({
   data,
@@ -498,6 +351,15 @@ function MonthTable({
   const l = tt.ledger;
   const [open, setOpen] = useState<string | null>(null);
   const t = ledger.totals;
+  const past = month < today.slice(0, 7);
+  const colors = useMemo(
+    () =>
+      categoryColors(
+        categoriesOf(data),
+        [...ledger.income, ...ledger.expense].map((r) => r.category),
+      ),
+    [data, ledger],
+  );
   const saveBudget = (category: string, value: Kurus | null) => {
     const budgets = { ...data.config.budgets };
     const key = Object.keys(budgets).find(
@@ -520,23 +382,19 @@ function MonthTable({
   const section = (kind: "income" | "expense", rows: LedgerRow[], title: string) => (
     <tbody data-testid={`ledger-${kind}`}>
       <tr>
-        <th
-          colSpan={5}
-          scope="colgroup"
-          className="font-display text-pirinc pt-6 pb-1 text-left text-xl font-medium italic"
-        >
+        <th colSpan={5} scope="colgroup" className={cn(TH, "pt-4 text-left")}>
           {title}
         </th>
       </tr>
       {rows.length === 0 && (
         <tr>
-          <td colSpan={5} className="text-soluk px-2 py-2">
+          <td colSpan={5} className="text-soluk px-2 py-2 text-sm">
             {kind === "income" ? l.noIncome : l.noExpense}
             {kind === "income" && onGoItems && suggestIncome(data) && (
               <button
                 type="button"
                 onClick={onGoItems}
-                className="text-pirinc ml-2 cursor-pointer hover:underline focus-visible:outline-2"
+                className="text-pirinc ml-2 cursor-pointer font-semibold hover:underline focus-visible:outline-2"
                 data-testid="ledger-add-income"
               >
                 {tt.firstRun.addIncome} →
@@ -554,10 +412,11 @@ function MonthTable({
             key={id}
             row={row}
             kind={kind}
+            color={colors.get(row.category.toLocaleLowerCase("tr")) ?? -1}
             expanded={expanded}
             onToggle={() => setOpen(expanded ? null : id)}
             entries={entries}
-            past={month < today.slice(0, 7)}
+            past={past}
             onEditTx={onEditTx}
             onBudget={kind === "expense" && !data.readOnly ? saveBudget : undefined}
           />
@@ -567,32 +426,35 @@ function MonthTable({
   );
 
   return (
-    <section aria-label={l.monthTable}>
-      <table className="w-full border-collapse text-[16px]" data-testid="ledger-month">
+    <div className="-mx-1 overflow-x-auto px-1">
+      <table
+        className="w-full min-w-[560px] border-collapse text-[14px]"
+        data-testid="ledger-month"
+      >
         <thead>
-          <tr className="text-soluk border-b text-left text-sm">
-            <th scope="col" className="px-2 pb-2 font-normal">
+          <tr className="border-b">
+            <th scope="col" className={cn(TH, "text-left")}>
               {tt.common.category}
             </th>
-            <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
+            <th scope="col" className={cn(TH, "w-26 text-right")}>
               {l.actual}
             </th>
-            <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
-              {month < today.slice(0, 7) ? l.unpaid : l.pending}
+            <th scope="col" className={cn(TH, "w-26 text-right")}>
+              {past ? l.unpaid : l.pending}
             </th>
-            <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
+            <th scope="col" className={cn(TH, "w-26 text-right")}>
               {l.monthTotal}
             </th>
-            <th scope="col" className="w-52 px-2 pb-2 text-right font-normal">
+            <th scope="col" className={cn(TH, "w-32 text-right")}>
               {l.limit}
             </th>
           </tr>
         </thead>
         {section("income", ledger.income, tt.common.incomes)}
         {section("expense", ledger.expense, tt.common.expenses)}
-        <tfoot className="font-display text-lg">
-          <tr className="border-t-2 border-t-[var(--cizgi)]">
-            <th scope="row" className="px-2 pt-4 text-left font-medium">
+        <tfoot>
+          <tr className="border-t">
+            <th scope="row" className="px-2 pt-3.5 text-left text-[15px] font-bold">
               {l.net}
             </th>
             <NetCell value={t.net.actual} />
@@ -600,15 +462,15 @@ function MonthTable({
             <NetCell value={t.net.expected} strong />
             <td />
           </tr>
-          <tr className="text-soluk font-sans text-sm">
-            <td colSpan={5} className="px-2 pt-1">
-              {l.totals(moneyShort(t.income.expected), moneyShort(t.expense.expected))}
-              {month < today.slice(0, 7) ? l.unpaidNote : l.pendingNote}
+          <tr>
+            <td colSpan={5} className="text-soluk-2 px-2 pt-2 text-xs">
+              {l.totals(moneyShort(t.income.expected), moneyShort(t.expense.expected))}{" "}
+              {past ? l.unpaidNote : l.pendingNote}
             </td>
           </tr>
         </tfoot>
       </table>
-    </section>
+    </div>
   );
 }
 
@@ -616,9 +478,9 @@ function NetCell({ value, strong }: { value: Kurus; strong?: boolean }) {
   return (
     <td
       className={cn(
-        "px-2 pt-4 text-right",
+        "px-2 pt-3.5 text-right font-semibold whitespace-nowrap",
         value < 0 ? "text-muhur-acik" : value > 0 && "text-yosun",
-        strong && "font-bold",
+        strong && "text-[15px] font-bold",
       )}
     >
       {money(value, { signed: true })}
@@ -629,6 +491,7 @@ function NetCell({ value, strong }: { value: Kurus; strong?: boolean }) {
 function LedgerLine({
   row,
   kind,
+  color,
   expanded,
   onToggle,
   entries,
@@ -638,6 +501,7 @@ function LedgerLine({
 }: {
   row: LedgerRow;
   kind: "income" | "expense";
+  color: number;
   expanded: boolean;
   onToggle: () => void;
   entries: MonthEntry[];
@@ -650,48 +514,58 @@ function LedgerLine({
   const sign = (v: Kurus) => (kind === "income" ? v : -v);
   return (
     <>
-      <tr className={cn("border-b", expanded && "bg-sayfa")} data-testid="ledger-row">
-        <th scope="row" className="px-2 py-2.5 text-left font-normal">
+      <tr
+        className={cn("border-b border-b-(--cizgi)/60 last:border-b-0", expanded && "bg-yuzey-2")}
+        data-testid="ledger-row"
+      >
+        <th scope="row" className="px-2 py-2 text-left font-normal">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={expanded}
-            className="cursor-pointer text-left focus-visible:outline-2"
+            className="flex w-full min-w-0 cursor-pointer items-center gap-3 text-left focus-visible:outline-2"
           >
-            <span className="text-[17px]">{categoryLabel(row.category)}</span>
-            {row.items.length > 0 && (
-              <span className="text-soluk ml-2 text-sm">{row.items.join(", ")}</span>
-            )}
+            <CategoryBadge category={row.category} color={color} size="sm" />
+            <span className="min-w-0">
+              <span className="block truncate text-[14.5px] font-semibold">
+                {categoryLabel(row.category)}
+              </span>
+              {row.items.length > 0 && (
+                <span className="text-soluk block truncate text-xs">{row.items.join(", ")}</span>
+              )}
+            </span>
           </button>
         </th>
-        <td className="px-2 py-2.5 text-right">{row.actual ? money(sign(row.actual)) : "–"}</td>
+        <td className="px-2 py-2 text-right whitespace-nowrap">
+          {row.actual ? money(sign(row.actual)) : <span className="text-soluk-2">–</span>}
+        </td>
         <td
           className={cn(
-            "px-2 py-2.5 text-right",
+            "px-2 py-2 text-right whitespace-nowrap",
             past && row.pending ? "text-muhur-acik" : "text-soluk",
           )}
           title={past && row.pending ? l.unpaidTitle : undefined}
         >
-          {row.pending ? money(sign(row.pending)) : "–"}
+          {row.pending ? money(sign(row.pending)) : <span className="text-soluk-2">–</span>}
         </td>
         <td
           className={cn(
-            "px-2 py-2.5 text-right",
+            "px-2 py-2 text-right font-bold whitespace-nowrap",
             kind === "income" && "text-yosun",
             row.over && "text-muhur-acik",
           )}
         >
           {money(sign(row.expected))}
         </td>
-        <td className="px-2 py-2.5 text-right">
+        <td className="px-2 py-2 text-right">
           {onBudget ? <BudgetCell row={row} save={onBudget} /> : null}
         </td>
       </tr>
       {expanded && (
-        <tr className="bg-sayfa border-b">
-          <td colSpan={5} className="px-6 pt-1 pb-3">
+        <tr className="bg-yuzey-2">
+          <td colSpan={5} className="px-4 pt-0 pb-3 pl-[3.25rem]">
             {entries.length === 0 ? (
-              <p className="text-soluk text-sm">
+              <p className="text-soluk m-0 text-sm">
                 {l.noEntries}
                 {row.pending > 0 && row.items.length > 0
                   ? l.plannedItems(past, row.items.join(", "))
@@ -704,15 +578,18 @@ function LedgerLine({
                     <button
                       type="button"
                       onClick={() => onEditTx(tx)}
-                      className="flex w-full cursor-pointer items-baseline gap-2 py-1 text-left hover:underline"
+                      className="hover:text-pirinc flex w-full cursor-pointer items-baseline gap-3 py-1 text-left"
                     >
-                      <span className="text-soluk w-20">{dayMonth(date)}</span>
-                      <span>{tx.note || categoryLabel(row.category)}</span>
-                      {part && (
-                        <span className="text-soluk">{l.part(part, moneyShort(tx.amount))}</span>
-                      )}
-                      <span className="leader" aria-hidden="true" />
-                      <span>{money(sign(amount))}</span>
+                      <span className="text-soluk w-24 shrink-0">{dayMonth(date)}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {tx.note || categoryLabel(row.category)}
+                        {part && (
+                          <span className="text-soluk ml-2">
+                            {l.part(part, moneyShort(tx.amount))}
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-semibold whitespace-nowrap">{money(sign(amount))}</span>
                     </button>
                   </li>
                 ))}
@@ -759,7 +636,7 @@ function BudgetCell({
   };
   if (editing)
     return (
-      <Input
+      <input
         autoFocus
         inputMode="decimal"
         aria-label={l.limitOf(name)}
@@ -772,7 +649,7 @@ function BudgetCell({
           if (e.key === "Escape") setEditing(false);
         }}
         placeholder={l.limitPlaceholder}
-        className="ml-auto h-8 w-36 text-right"
+        className="border-pirinc bg-card placeholder:text-soluk-2 ml-auto h-8 w-36 rounded-full border px-3 text-right text-[13px] outline-none focus-visible:outline-none"
         data-testid="budget-input"
       />
     );
@@ -781,7 +658,7 @@ function BudgetCell({
       <button
         type="button"
         onClick={start}
-        className="text-soluk/70 hover:text-foreground cursor-pointer text-sm focus-visible:outline-2"
+        className="text-soluk-2 hover:text-pirinc cursor-pointer text-xs font-semibold focus-visible:outline-2"
         aria-label={l.setLimitFor(name)}
       >
         {l.setLimit}
@@ -789,23 +666,26 @@ function BudgetCell({
     );
   const ratio = Math.min(1, row.expected / Math.max(1, row.budget));
   const left = row.budget - row.expected;
+  const leftText = left < 0 ? l.over(moneyShort(-left)) : l.left(moneyShort(left));
   return (
     <button
       type="button"
       onClick={start}
-      className="ml-auto grid w-44 cursor-pointer gap-1 text-right focus-visible:outline-2"
+      className="ml-auto grid w-28 cursor-pointer gap-1.5 text-right focus-visible:outline-2"
       aria-label={l.changeLimit(name)}
+      title={leftText}
       data-testid="budget-cell"
     >
-      <span className="text-sm">
-        {moneyShort(row.budget)}
-        <span className={cn("ml-1.5", left < 0 ? "text-muhur-acik" : "text-soluk")}>
-          {left < 0 ? l.over(moneyShort(-left)) : l.left(moneyShort(left))}
-        </span>
+      <span className="text-xs whitespace-nowrap">
+        <b className={cn("font-semibold", row.over && "text-muhur-acik")}>
+          {moneyBare(row.expected)}
+        </b>
+        <span className="text-soluk"> / {moneyShort(row.budget)}</span>
+        <span className="sr-only">, {leftText}</span>
       </span>
-      <span className="bg-cizgi block h-1 overflow-hidden rounded-full" aria-hidden="true">
+      <span className="bg-yuzey-2 block h-1.5 overflow-hidden rounded-full" aria-hidden="true">
         <span
-          className={cn("block h-full", row.over ? "bg-muhur" : "bg-[var(--pirinc)]")}
+          className={cn("block h-full rounded-full", row.over ? "bg-muhur" : "bg-pirinc")}
           style={{ width: `${Math.round(ratio * 100)}%` }}
         />
       </span>
@@ -823,146 +703,108 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
       key={i}
       className={cn(
         "px-1.5 py-2 text-right whitespace-nowrap",
-        grid.kind[i] === "future" && "text-soluk italic",
-        grid.kind[i] === "current" && "bg-sayfa",
+        grid.kind[i] === "future" && "text-soluk",
+        grid.kind[i] === "current" && "bg-pirinc/8",
         extra,
       )}
     >
-      {v ? moneyShort(sign * v) : "–"}
+      {v ? moneyShort(sign * v) : <span className="text-soluk-2">–</span>}
     </td>
   );
   const rows = (list: YearGrid["income"], sign: 1 | -1, title: string, kind: string) => (
     <tbody data-testid={`year-${kind}`}>
       <tr>
-        <th
-          colSpan={14}
-          scope="colgroup"
-          className="font-display text-pirinc pt-5 pb-1 text-left text-lg font-medium italic"
-        >
+        <th colSpan={14} scope="colgroup" className={cn(TH, "pt-4 text-left")}>
           {title}
         </th>
       </tr>
       {list.map((r) => (
-        <tr key={r.category} className="border-b">
-          <th scope="row" className="px-2 py-2 text-left font-normal whitespace-nowrap">
+        <tr key={r.category} className="hover:bg-yuzey-2/60 border-b border-b-(--cizgi)/60">
+          <th scope="row" className="px-2 py-2 text-left font-semibold whitespace-nowrap">
             {categoryLabel(r.category)}
           </th>
           {r.values.map((v, i) => cell(v, i, sign))}
-          <td className="px-2 py-2 text-right font-medium whitespace-nowrap">
+          <td className="px-2 py-2 text-right font-bold whitespace-nowrap">
             {moneyShort(sign * r.total)}
           </td>
         </tr>
       ))}
     </tbody>
   );
-  const sum = (xs: Kurus[]) => xs.reduce((a, b) => a + b, 0);
   const t = grid.totals;
+  const yearNet = t.cumulative.at(-1) ?? 0;
   return (
-    <section aria-label={l.yearTable} className="overflow-x-auto">
-      <table
-        className="w-full min-w-[1040px] border-collapse text-[15px]"
-        data-testid="ledger-year"
-      >
-        <thead>
-          <tr className="text-soluk border-b text-sm">
-            <th scope="col" className="px-2 pb-2 text-left font-normal">
-              {tt.common.category}
-            </th>
-            {grid.months.map((ym, i) => (
-              <th
-                key={ym}
-                scope="col"
+    <Card aria-label={l.yearTable} className="pt-4">
+      <div className="overflow-x-auto">
+        <table
+          className="w-full min-w-[1040px] border-collapse text-[13.5px]"
+          data-testid="ledger-year"
+        >
+          <thead>
+            <tr className="border-b">
+              <th scope="col" className={cn(TH, "pt-1 text-left")}>
+                {tt.common.category}
+              </th>
+              {grid.months.map((ym, i) => (
+                <th
+                  key={ym}
+                  scope="col"
+                  className={cn(
+                    TH,
+                    "px-1.5 pt-1 text-right",
+                    grid.kind[i] === "current" && "bg-pirinc/8 text-pirinc rounded-t-md",
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onPick(ym)}
+                    className="hover:text-foreground cursor-pointer uppercase focus-visible:outline-2"
+                    aria-label={l.openMonth(monthTitle(ym))}
+                  >
+                    {monthName(i + 1).slice(0, 3)}
+                  </button>
+                </th>
+              ))}
+              <th scope="col" className={cn(TH, "pt-1 text-right")}>
+                {l.yearTotal}
+              </th>
+            </tr>
+          </thead>
+          {rows(grid.income, 1, tt.common.incomes, "income")}
+          {rows(grid.expense, -1, tt.common.expenses, "expense")}
+          <tfoot>
+            <tr className="border-t">
+              <th scope="row" className="px-2 pt-3 text-left text-[15px] font-bold">
+                {l.net}
+              </th>
+              {t.net.map((v, i) =>
+                cell(
+                  v,
+                  i,
+                  1,
+                  cn("pt-3 font-semibold", v < 0 ? "text-muhur-acik" : v > 0 && "text-yosun"),
+                ),
+              )}
+              <td
                 className={cn(
-                  "px-1.5 pb-2 text-right font-normal",
-                  grid.kind[i] === "current" && "text-pirinc",
+                  "px-2 pt-3 text-right font-bold whitespace-nowrap",
+                  yearNet < 0 ? "text-muhur-acik" : "text-yosun",
                 )}
               >
-                <button
-                  type="button"
-                  onClick={() => onPick(ym)}
-                  className="cursor-pointer hover:underline focus-visible:outline-2"
-                  aria-label={l.openMonth(monthTitle(ym))}
-                >
-                  {monthName(i + 1).slice(0, 3)}
-                </button>
+                {moneyShort(yearNet)}
+              </td>
+            </tr>
+            <tr className="text-soluk text-[12.5px]">
+              <th scope="row" className="px-2 py-1 text-left font-normal">
+                {l.cumulative}
               </th>
-            ))}
-            <th scope="col" className="px-2 pb-2 text-right font-normal">
-              {l.yearTotal}
-            </th>
-          </tr>
-        </thead>
-        {rows(grid.income, 1, tt.common.incomes, "income")}
-        {rows(grid.expense, -1, tt.common.expenses, "expense")}
-        <tfoot>
-          <tr className="border-t-2 border-t-[var(--cizgi)]">
-            <th scope="row" className="font-display px-2 pt-3 text-left text-lg font-medium">
-              {l.net}
-            </th>
-            {t.net.map((v, i) =>
-              cell(v, i, 1, cn("pt-3", v < 0 ? "text-muhur-acik" : v > 0 && "text-yosun")),
-            )}
-            <td
-              className={cn(
-                "px-2 pt-3 text-right font-bold whitespace-nowrap",
-                sum(t.net) < 0 ? "text-muhur-acik" : "text-yosun",
-              )}
-            >
-              {moneyShort(sum(t.net))}
-            </td>
-          </tr>
-          <tr className="text-soluk text-sm">
-            <th scope="row" className="px-2 py-1 text-left font-normal">
-              {l.cumulative}
-            </th>
-            {t.cumulative.map((v, i) => cell(v, i, 1, v < 0 ? "text-muhur-acik" : undefined))}
-            <td />
-          </tr>
-        </tfoot>
-      </table>
-      <p className="text-soluk mt-3 text-sm">{l.yearNote}</p>
-    </section>
-  );
-}
-
-/** Değişken bütçe yoksa Defter'den tek satırda yazılabilsin (Hesaplar → Ayarlar ile aynı alan). */
-function VariableBudgetPrompt({ data, store, run }: Pick<Props, "data" | "store" | "run">) {
-  const t = useT();
-  const l = t.ledger;
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  if (!open)
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="text-pirinc mt-1 cursor-pointer text-[15px] hover:underline focus-visible:outline-2"
-        data-testid="variable-budget-open"
-      >
-        {l.budgetPrompt}
-      </button>
-    );
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    const v = parseAmount(text);
-    if (v === null) return toast.error(t.common.budgetHint);
-    if (await run(() => store.saveConfig({ ...data.config, variableBudget: v }), l.budgetSaved))
-      setOpen(false);
-  };
-  return (
-    <form onSubmit={save} className="mt-2 flex items-center gap-2">
-      <Input
-        autoFocus
-        inputMode="decimal"
-        aria-label={l.budgetLabel}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={l.budgetPlaceholder}
-        className="h-9 w-72"
-      />
-      <Button type="submit" variant="outline" className="h-9">
-        {t.common.save}
-      </Button>
-    </form>
+              {t.cumulative.map((v, i) => cell(v, i, 1, v < 0 ? "text-muhur-acik" : undefined))}
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="text-soluk-2 m-0 mt-3 text-xs">{tt.defter2.yearNote}</p>
+    </Card>
   );
 }
