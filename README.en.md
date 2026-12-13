@@ -8,7 +8,7 @@ expenses and answers "will I go negative before the end of the month?" on a cale
 
 The name comes from _scrying_: looking into a mirror to see the future.
 
-> The interface is currently in Turkish; data files can use English field names.
+> The interface is available in English and Turkish (switch with `Ctrl K` → Language, or in Accounts); data files can use English or Turkish field names.
 
 ![Almanac: month calendar with each day's items and end-of-day balance, a 90-day balance line on top](docs/img/almanak.png)
 
