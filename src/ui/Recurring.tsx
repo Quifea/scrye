@@ -18,6 +18,8 @@ import {
 } from "./ledger";
 import { dayMonth, describeRule, fullDate, money, moneyShort } from "./model";
 import { useT } from "@/i18n/react";
+import { useFeatures } from "./features";
+import { PAGE_PAD, PageHead } from "./PageHead";
 
 interface Props {
   data: ScryeData;
@@ -41,7 +43,9 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   const rc = tt.recurring;
   const rows = recurringList(data, today);
   const totals = groupTotals(rows);
-  const purchases = cardInstallments(data, today);
+  // Kartla taksitli alımlar yalnız kart özelliği açıkken (Ayarlar > Özellikler).
+  const cards = useFeatures(data).cards;
+  const purchases = cards ? cardInstallments(data, today) : [];
   const activePurchases = purchases.filter((p) => p.paid < p.count);
   const expenseMonthly =
     totals.bill.monthly +
@@ -51,25 +55,22 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   const purchaseMonthly = activePurchases.reduce((s, p) => s + p.per, 0);
 
   return (
-    <div className="max-w-5xl px-8 pt-7 pb-12" data-testid="recurring">
-      <div className="mb-3 flex flex-wrap items-baseline gap-4">
-        <h1 className="font-display text-[44px] leading-none font-medium">{rc.title}</h1>
-        <div className="flex flex-1 flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            onClick={() => onNew("expense", "subscription")}
-            data-testid="new-subscription"
-          >
-            <Plus /> {rc.newSubscription}
-          </Button>
-          <Button variant="outline" onClick={() => onNew("expense", "installment")}>
-            <Plus /> {rc.newInstallment}
-          </Button>
-          <Button onClick={() => onNew("expense")} data-testid="new-item">
-            <Plus /> {rc.newRegular}
-          </Button>
-        </div>
-      </div>
+    <div className={cn("max-w-5xl", PAGE_PAD)} data-testid="recurring">
+      <PageHead title={rc.title} className="mb-3">
+        <Button
+          variant="outline"
+          onClick={() => onNew("expense", "subscription")}
+          data-testid="new-subscription"
+        >
+          <Plus /> {rc.newSubscription}
+        </Button>
+        <Button variant="outline" onClick={() => onNew("expense", "installment")}>
+          <Plus /> {rc.newInstallment}
+        </Button>
+        <Button onClick={() => onNew("expense")} data-testid="new-item">
+          <Plus /> {rc.newRegular}
+        </Button>
+      </PageHead>
       <p
         className="font-display mb-8 max-w-[70ch] text-[21px] leading-snug"
         data-testid="recurring-summary"
@@ -107,7 +108,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                     const [kind, group] = s.add!();
                     onNew(kind, group);
                   }}
-                  className="text-soluk hover:text-foreground cursor-pointer text-sm focus-visible:outline-2"
+                  className="text-soluk hover:text-foreground cursor-pointer rounded-sm text-sm"
                   aria-label={rc.addTo(title)}
                 >
                   {rc.add}
@@ -175,6 +176,23 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   );
 }
 
+/**
+ * Kalem satırı ızgarası: ad | sıradaki tarih | tutar; altında kural | ilerleme | aylık-yıllık yük.
+ * Sağ sütun sabit genişlikte, iki satırın tutarları aynı sağ kenarda biter.
+ */
+const ROW = "grid grid-cols-[minmax(0,1fr)_auto_8.5rem] items-baseline gap-x-5 gap-y-0.5 py-3";
+
+/** Ad ve yanında küçük, noktayla ayrılmış ek bilgi (kategori · hesap). */
+function NameLine({ name, meta }: { name: string; meta: (string | undefined)[] }) {
+  const extra = meta.filter(Boolean).join(" · ");
+  return (
+    <span className="min-w-0 text-[17px]">
+      {name}
+      {extra && <span className="text-soluk ml-2 text-sm">{extra}</span>}
+    </span>
+  );
+}
+
 function isBroken(data: ScryeData, item: RuleItem): boolean {
   return data.brokenFiles.some((f) => f.endsWith(`/${item.id}.md`));
 }
@@ -225,14 +243,13 @@ function ItemLine({
         type="button"
         onClick={() => onEdit(item)}
         disabled={broken}
-        className="hover:bg-sayfa grid w-full cursor-pointer grid-cols-[1fr_auto_8.5rem] items-baseline gap-x-5 px-2 py-3 text-left focus-visible:outline-2 disabled:cursor-not-allowed"
+        className={cn(
+          ROW,
+          "hover:bg-sayfa -mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-sm px-2 text-left disabled:cursor-not-allowed",
+        )}
         data-testid="recurring-row"
       >
-        <span className="text-[17px]">
-          {item.name}
-          {item.category && <span className="text-soluk ml-2 text-sm">{item.category}</span>}
-          {row.accountName && <span className="text-soluk ml-2 text-sm">· {row.accountName}</span>}
-        </span>
+        <NameLine name={item.name} meta={[item.category, row.accountName]} />
         <span className="text-soluk text-right text-sm">
           {row.status === "ended"
             ? t.common.ended
@@ -272,17 +289,8 @@ function PurchaseLine({ p }: { p: InstallmentPurchase }) {
   const rc = t.recurring;
   const done = p.paid >= p.count;
   return (
-    <li
-      className={cn(
-        "grid grid-cols-[1fr_auto_8.5rem] items-baseline gap-x-5 border-b px-2 py-3",
-        done && "opacity-60",
-      )}
-      data-testid="purchase-row"
-    >
-      <span className="text-[17px]">
-        {p.name}
-        {p.accountName && <span className="text-soluk ml-2 text-sm">· {p.accountName}</span>}
-      </span>
+    <li className={cn(ROW, "border-b", done && "opacity-60")} data-testid="purchase-row">
+      <NameLine name={p.name} meta={[p.accountName]} />
       <span className="text-soluk text-right text-sm">
         {done ? t.common.ended : p.nextDue ? rc.nextStatement(dayMonth(p.nextDue)) : ""}
       </span>
