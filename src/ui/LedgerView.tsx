@@ -40,6 +40,7 @@ import {
   shiftMonth,
 } from "./model";
 import { MonthMovements } from "./Movements";
+import { MonthSummary } from "./MonthSummaryPanel";
 import type { Run } from "./useScrye";
 import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { LedgerEmpty } from "./EmptyStates";
@@ -152,6 +153,7 @@ export function LedgerView({
 
       {ledgerIsEmpty(data) ? null : mode === "month" ? (
         <>
+          <MonthSummary data={data} month={month} today={today} />
           <ToggleGroup
             value={[tab]}
             onValueChange={(v: string[]) => v[0] && onTab(v[0] as LedgerTab)}

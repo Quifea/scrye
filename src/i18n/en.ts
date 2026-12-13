@@ -711,4 +711,32 @@ export const en: Dict = {
       trigger: (label: string, date: string) => `${label}: ${date}`,
     },
   },
+  ozet: {
+    title: "Month summary",
+    side: "Shown in summary",
+    expense: "Expenses",
+    income: "Income",
+    net: "Net",
+    closed: "Month closed: what actually happened.",
+    open: "So far + still planned.",
+    future: "Planned for this month.",
+    totalExpense: "total spent",
+    totalIncome: "total income",
+    sofar: (amount: string) => `${amount} so far`,
+    planned: (amount: string) => `${amount} planned`,
+    fadedNote: "Faded part: planned, not happened yet.",
+    unpaid: (expense: string | null, income: string | null) =>
+      `Unpaid planned ${[expense && `${expense} expenses`, income && `${income} income`]
+        .filter(Boolean)
+        .join(", ")} not included; see the Ledger table.`,
+    members: (names: string) => `Includes: ${names}`,
+    percent: (n: number) => (n === 0 ? "<1%" : `${n}%`),
+    noExpense: "No expenses this month.",
+    noIncome: "No income this month.",
+    empty: "Nothing to summarise for this month.",
+    legend: (side: string) => `${side} by category`,
+    chartLabel: (month: string, side: string, total: string, parts: string) =>
+      `${month} ${side.toLowerCase()} breakdown, total ${total}: ${parts}.`,
+    chartPart: (name: string, amount: string, percent: string) => `${name} ${amount} (${percent})`,
+  },
 };

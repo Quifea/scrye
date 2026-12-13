@@ -720,6 +720,34 @@ export const tr = {
       trigger: (label: string, date: string) => `${label}: ${date}`,
     },
   },
+  ozet: {
+    title: "Ay özeti",
+    side: "Özette gösterilen",
+    expense: "Gider",
+    income: "Gelir",
+    net: "Net",
+    closed: "Ay kapandı: gerçekleşenler.",
+    open: "Şu ana kadar gerçekleşen + hâlâ planlanan.",
+    future: "Bu ay için planlanan.",
+    totalExpense: "toplam gider",
+    totalIncome: "toplam gelir",
+    sofar: (amount: string) => `${amount} gerçekleşti`,
+    planned: (amount: string) => `${amount} planlanan`,
+    fadedNote: "Soluk kısım: henüz gerçekleşmemiş planlanan.",
+    unpaid: (expense: string | null, income: string | null) =>
+      `Ödenmemiş planlı ${[expense && `${expense} gider`, income && `${income} gelir`]
+        .filter(Boolean)
+        .join(", ")} özete katılmadı; Defter tablosunda görünür.`,
+    members: (names: string) => `İçinde: ${names}`,
+    percent: (n: number) => (n === 0 ? "<%1" : `%${n}`),
+    noExpense: "Bu ay gider yok.",
+    noIncome: "Bu ay gelir yok.",
+    empty: "Bu ay özetlenecek hareket yok.",
+    legend: (side: string) => `${side} kategorileri`,
+    chartLabel: (month: string, side: string, total: string, parts: string) =>
+      `${month} ${side.toLocaleLowerCase("tr")} dağılımı, toplam ${total}: ${parts}.`,
+    chartPart: (name: string, amount: string, percent: string) => `${name} ${amount} (${percent})`,
+  },
 };
 
 export type Dict = typeof tr;
