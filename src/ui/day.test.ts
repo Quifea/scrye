@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, type Kurus } from "@/core";
 import type { Account, RuleItem, ScryeData, Transaction } from "@/storage";
-import { dayDetail } from "./day";
+import { dayDetail, plannedAction } from "./day";
 import { monthLedger, monthMovements } from "./ledger";
 import { buildForecast } from "./model";
 
@@ -118,6 +118,9 @@ describe("dayDetail: durumlar", () => {
       }),
     ]);
     expect(d5.net).toBe(0);
+    // Kendi gününde de "ödendi" akışına bağlanır: tahmindeki gecikmiş olayın aynısı.
+    expect(d5.planned[0]?.event).toBe(forecast.overdue.find((e) => e.itemId === "kira"));
+    expect(d5.planned[0]?.event?.nominal).toBe("2026-12-05");
 
     const today = at(TODAY);
     expect(today.tense).toBe("today");
@@ -216,5 +219,40 @@ describe("dayDetail: Defter ve tahminle tutarlılık", () => {
     expect(income).toBe(ledger.totals.income.expected);
     expect(expense).toBe(ledger.totals.expense.expected);
     expect(income).toBe(3_000_000);
+  });
+});
+
+describe("plannedAction: gün panelindeki ödendi eylemi", () => {
+  const data = makeData();
+  const forecast = buildForecast(data, TODAY, 120);
+  const at = (date: string) => dayDetail(data, forecast, date, TODAY);
+  const action = (date: string, name: string) => {
+    const p = at(date).planned.find((x) => x.name === name);
+    return p ? plannedAction(p, TODAY) : undefined;
+  };
+
+  it("gecikmiş tekrar hem kendi gününde hem bugünde tek tıkla işaretlenir", () => {
+    expect(action("2026-12-05", "kira")).toBe("pay");
+    expect(action(TODAY, "kira")).toBe("pay");
+  });
+
+  it("günü gelmemiş tekrar tek tıkla yazılmaz: erken ödeme penceresi", () => {
+    expect(action("2026-12-15", "fatura")).toBe("early");
+    expect(action("2027-01-01", "maas")).toBe("early");
+  });
+
+  it("ödenmiş, kartla ödenen ve ekstre için eylem yok", () => {
+    expect(action("2026-12-01", "maas")).toBeNull();
+    expect(action("2026-12-03", "muzik")).toBeNull();
+    const statement = [at("2026-12-20"), at("2026-12-21")]
+      .flatMap((d) => d.planned)
+      .find((p) => p.statement);
+    expect(statement && plannedAction(statement, TODAY)).toBeNull();
+  });
+
+  it("tahmin penceresi dışında bağlı olay yok, eylem de yok", () => {
+    const short = buildForecast(data, TODAY, 10);
+    const p = dayDetail(data, short, "2027-01-15", TODAY).planned[0]!;
+    expect(plannedAction(p, TODAY)).toBeNull();
   });
 });

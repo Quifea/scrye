@@ -1,6 +1,6 @@
 /**
- * Ufuk: Almanak'ın üstündeki bakiye çizgisi (30/60/90 gün). Tek çizgi, sıfırın altı mühür
- * kırmızısı, ilk eksi gün işaretli; üzerine gelince günün bakiyesi ve kalemleri, tıklayınca
+ * Ufuk: Takvim'deki bakiye çizgisi kartı (30/60/90 gün). Tek ince vurgu çizgisi, sıfırın altı
+ * eksi rengi, silik yatay ızgara ve solda tutar etiketleri, ilk eksi gün işaretli; üzerine gelince günün bakiyesi ve kalemleri, tıklayınca
  * takvim o aya geçer. Grafik elle SVG; bağımlılık yok.
  *
  * Hareket: aralık değişince 90 noktanın hepsi yerinde kalır, yalnız x ölçeği değişir; böylece
@@ -16,10 +16,11 @@ import { dayMonth, dayMonthWeekday, money, moneyShort } from "./model";
 
 const RANGES = [30, 60, 90] as const;
 type Range = (typeof RANGES)[number];
-const H = 130;
+const H = 180;
 const TOP = 22;
 const BOTTOM = 26;
-const PAD_L = 6;
+/** Solda tutar etiketleri için yer. */
+const PAD_L = 64;
 const PAD_R = 12;
 
 interface Props {
@@ -93,6 +94,8 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
     let line = `M${x(0)},${y(days[0]!.closing)}`;
     for (let i = 1; i < days.length; i++) line += ` L${x(i)},${y(days[i]!.closing)}`;
     const area = `${line} L${x(days.length - 1)},${y0} L${x(0)},${y0} Z`;
+    const ticks: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
     let altLine: string | null = null;
     if (alt && alt.length === days.length) {
       altLine = `M${x(0)},${y(alt[0]!.closing)}`;
@@ -101,7 +104,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
     const idx = days.flatMap((d, i) => (i < n && d.date.startsWith(month) ? [i] : []));
     const band =
       idx.length > 0 ? { x1: x(idx[0]!), x2: x(Math.min(idx.at(-1)! + 1, n - 1)) } : null;
-    return { x, y, y0, line, area, band, altLine };
+    return { x, y, y0, line, area, band, altLine, ticks };
   }, [W, days, n, month, alt]);
 
   const choose = (r: Range) => {
@@ -118,64 +121,71 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
   const hovered = hover !== null ? days[hover] : undefined;
 
   return (
-    <section className="mb-5" aria-label={h.label} data-testid="horizon">
-      <div className="text-soluk flex items-center justify-between gap-4 text-sm">
-        <span>
-          <b className="font-display text-foreground text-[17px] font-medium">{h.title}</b> ·{" "}
-          {h.hint}
-        </span>
-        <div className="flex overflow-hidden rounded-md border" role="group" aria-label={h.range}>
-          {RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              aria-pressed={range === r}
-              onClick={() => choose(r)}
-              className={cn(
-                // Kutu `overflow-hidden`; odak çizgisi içeride çizilir ki kesilmesin.
-                "cursor-pointer px-3 py-0.5 text-sm not-first:border-l focus-visible:-outline-offset-2",
-                range === r ? "bg-pirinc text-primary-foreground font-bold" : "text-soluk",
+    <section
+      className="bg-card mt-4 rounded-xl border p-5 shadow-(--golge)"
+      aria-label={h.label}
+      data-testid="horizon"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold tracking-[-0.01em]">
+            {h.title}
+            <span className="text-soluk ml-2 text-xs font-medium">{h.hint}</span>
+          </h2>
+          <p className="mt-1 text-sm leading-snug font-semibold" data-testid="horizon-warning">
+            {first ? (
+              <>
+                <span className="text-muhur-acik">{h.goesNegative(dateLocative(first))}</span>
+                {summary.recovery ? h.recovers(dateLocative(summary.recovery)) : h.noRecovery(n)}
+              </>
+            ) : (
+              <>{h.staysPositive(n)}</>
+            )}
+            <small className="text-soluk mt-0.5 block text-[13px] font-normal">
+              {summary.negativeSpells > 1 && h.spells(n, summary.negativeSpells)}
+              {(first ? h.worst : h.lowest)(
+                dayMonth(summary.worst.date),
+                moneyShort(summary.worst.balance),
               )}
-            >
-              {h.days(r)}
-            </button>
-          ))}
+            </small>
+            {compare && compareText && (
+              <small
+                className="text-pirinc mt-0.5 block text-[13px] font-medium"
+                data-testid="scenario-text"
+              >
+                {compareText(n)}
+              </small>
+            )}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <div
+            className="bg-card inline-flex rounded-full border p-[3px]"
+            role="group"
+            aria-label={h.range}
+          >
+            {RANGES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                aria-pressed={range === r}
+                onClick={() => choose(r)}
+                className={cn(
+                  "cursor-pointer rounded-full px-3.5 py-1 text-[13px] font-semibold transition-colors",
+                  range === r
+                    ? "bg-yuzey-2 text-foreground shadow-[inset_0_0_0_1px_var(--cizgi)]"
+                    : "text-soluk hover:text-foreground",
+                )}
+              >
+                {h.days(r)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
+      {scenario && <div className="mt-2">{scenario}</div>}
 
-      <p
-        className="font-display mt-1 text-base leading-snug font-medium italic"
-        data-testid="horizon-warning"
-      >
-        {first ? (
-          <>
-            <span className="text-muhur-acik not-italic">
-              {h.goesNegative(dateLocative(first))}
-            </span>
-            {summary.recovery ? h.recovers(dateLocative(summary.recovery)) : h.noRecovery(n)}
-          </>
-        ) : (
-          <>{h.staysPositive(n)}</>
-        )}
-        <small className="text-soluk mt-0.5 block font-sans text-sm not-italic">
-          {summary.negativeSpells > 1 && h.spells(n, summary.negativeSpells)}
-          {(first ? h.worst : h.lowest)(
-            dayMonth(summary.worst.date),
-            moneyShort(summary.worst.balance),
-          )}
-        </small>
-        {compare && compareText && (
-          <small
-            className="text-pirinc mt-0.5 block font-sans text-sm not-italic"
-            data-testid="scenario-text"
-          >
-            {compareText(n)}
-          </small>
-        )}
-      </p>
-      {scenario}
-
-      <div ref={box} className="horizon relative">
+      <div ref={box} className="horizon relative mt-3">
         {geo && (
           <svg
             viewBox={`0 0 ${W} ${H}`}
@@ -196,10 +206,35 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 <rect className="hz-anim" x={0} width={W} y={geo.y0} height={H - geo.y0} />
               </clipPath>
               <linearGradient id="hz-fill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0" stopColor="var(--kemik)" stopOpacity="0.13" />
-                <stop offset="1" stopColor="var(--kemik)" stopOpacity="0" />
+                <stop offset="0" stopColor="var(--pirinc)" stopOpacity="0.2" />
+                <stop offset="1" stopColor="var(--pirinc)" stopOpacity="0" />
               </linearGradient>
             </defs>
+
+            <g key={`g${drawn}`} className={drawn ? "hz-fade" : undefined}>
+              {geo.ticks.map((v) => (
+                <g key={v}>
+                  {v !== 0 && (
+                    <line
+                      x1={PAD_L}
+                      x2={W - PAD_R}
+                      y1={geo.y(v)}
+                      y2={geo.y(v)}
+                      stroke="var(--cizgi)"
+                      strokeOpacity={0.7}
+                    />
+                  )}
+                  <text
+                    className="fill-soluk-2 text-[11px] font-medium"
+                    x={PAD_L - 10}
+                    y={geo.y(v) + 4}
+                    textAnchor="end"
+                  >
+                    {moneyShort(v)}
+                  </text>
+                </g>
+              ))}
+            </g>
 
             {geo.band && (
               <rect
@@ -208,12 +243,12 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 width={Math.max(2, geo.band.x2 - geo.band.x1)}
                 height={H - TOP - BOTTOM + 18}
                 rx={4}
-                fill="color-mix(in srgb, var(--pirinc) 8%, transparent)"
+                fill="color-mix(in srgb, var(--pirinc) 6%, transparent)"
               />
             )}
 
             <g key={drawn} className={drawn ? "hz-fade" : undefined}>
-              <text className="fill-pirinc text-[13px]" x={geo.x(0)} y={H - 6}>
+              <text className="fill-pirinc text-xs font-semibold" x={geo.x(0)} y={H - 6}>
                 {h.today}
               </text>
               {days.slice(0, n).map((d, i) =>
@@ -225,8 +260,9 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                       y1={TOP - 10}
                       y2={H - BOTTOM}
                       stroke="var(--cizgi)"
+                      strokeDasharray="2 4"
                     />
-                    <text className="fill-soluk text-[13px]" x={geo.x(i) + 6} y={H - 6}>
+                    <text className="fill-soluk text-xs font-medium" x={geo.x(i) + 6} y={H - 6}>
                       {dayMonth(d.date)}
                     </text>
                   </g>
@@ -243,16 +279,17 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
               />
               <path
                 className="hz-anim"
-                fill="color-mix(in srgb, var(--muhur) 26%, transparent)"
+                fill="color-mix(in srgb, var(--muhur) 22%, transparent)"
                 clipPath="url(#hz-below)"
                 {...pathProps(geo.area)}
               />
               <path
                 className="hz-anim"
                 fill="none"
-                stroke="var(--kemik)"
+                stroke="var(--pirinc)"
                 strokeWidth={2}
                 strokeLinejoin="round"
+                strokeLinecap="round"
                 clipPath="url(#hz-above)"
                 {...pathProps(geo.line)}
               />
@@ -260,7 +297,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 className="hz-anim"
                 fill="none"
                 stroke="var(--muhur-acik)"
-                strokeWidth={2.2}
+                strokeWidth={2}
                 strokeLinejoin="round"
                 clipPath="url(#hz-below)"
                 {...pathProps(geo.line)}
@@ -293,7 +330,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
               cy={geo.y(days[0]!.closing)}
               r={4}
               fill="var(--pirinc)"
-              stroke="var(--murekkep)"
+              stroke="var(--sayfa)"
               strokeWidth={2}
             />
             {firstIdx >= 0 && firstIdx < n && (
@@ -303,7 +340,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                   cy={geo.y0}
                   r={6.5}
                   fill="var(--muhur)"
-                  stroke="var(--murekkep)"
+                  stroke="var(--sayfa)"
                   strokeWidth={2}
                 />
                 <text
@@ -331,8 +368,8 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                   cx={geo.x(hover)}
                   cy={geo.y(hovered.closing)}
                   r={5}
-                  fill={hovered.closing < 0 ? "var(--muhur-acik)" : "var(--kemik)"}
-                  stroke="var(--murekkep)"
+                  fill={hovered.closing < 0 ? "var(--muhur-acik)" : "var(--pirinc)"}
+                  stroke="var(--sayfa)"
                   strokeWidth={2}
                 />
               </g>
@@ -387,17 +424,12 @@ function Tip({
   const left = x + 14 + TIP_W > width ? x - 14 - TIP_W : x + 14;
   return (
     <div
-      className="bg-sayfa pointer-events-none absolute z-10 rounded-md border px-2.5 py-1.5 text-[13.5px] leading-snug shadow-lg"
+      className="bg-popover pointer-events-none absolute z-10 rounded-lg border px-3 py-2 text-[13px] leading-snug shadow-xl"
       style={{ left, top: Math.max(0, Math.min(y - 20, H - 60)), width: TIP_W }}
       data-testid="horizon-tip"
     >
-      <span className="text-soluk">{dayMonthWeekday(day.date as IsoDate)}</span>
-      <b
-        className={cn(
-          "font-display block text-base font-medium",
-          day.closing < 0 && "text-muhur-acik",
-        )}
-      >
+      <span className="text-soluk text-xs font-medium">{dayMonthWeekday(day.date as IsoDate)}</span>
+      <b className={cn("block text-[15px] font-bold", day.closing < 0 && "text-muhur-acik")}>
         {money(day.closing)}
       </b>
       {[...grouped].map(([name, g]) => (
