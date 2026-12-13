@@ -10,17 +10,20 @@ import type { Forecast, ForecastEvent, IsoDate, Kurus } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { localeOf, t as dictOf } from "@/i18n";
+import { useLang, useT } from "@/i18n/react";
 import {
   buildForecast,
   dayMonth,
   dayMonthWeekday,
   money,
-  MONTHS,
+  moneyBare,
   moneyShort,
   monthCells,
+  monthName,
   monthTitle,
   shiftMonth,
-  WEEKDAYS,
+  weekdayName,
   type Scenario,
   amountsHidden,
   HIDDEN_AMOUNT,
@@ -63,8 +66,9 @@ function groupEvents(list: { name: string; amount: Kurus }[]): CellEvent[] {
 }
 
 function txLabel(t: Transaction, data: ScryeData): string {
-  if (t.itemId) return data.items.find((i) => i.id === t.itemId)?.name ?? t.category ?? "Ödeme";
-  return t.note || t.category || (t.kind === "income" ? "Gelir" : "Harcama");
+  const c = dictOf().common;
+  if (t.itemId) return data.items.find((i) => i.id === t.itemId)?.name ?? t.category ?? c.payment;
+  return t.note || t.category || (t.kind === "income" ? c.income : c.spending);
 }
 
 export function Almanac({
@@ -77,11 +81,14 @@ export function Almanac({
   onPay,
   onEditPay,
 }: Props) {
+  const t = useT();
+  const lang = useLang();
   const byDate = useMemo(() => new Map(forecast.days.map((d) => [d.date, d])), [forecast]);
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const alt = useMemo(
     () => (scenario ? buildForecast(data, today, forecast.days.length, scenario) : null),
-    [data, today, scenario, forecast.days.length],
+    // `forecast` dil değişince de yenilenir; senaryo çizgisi onunla birlikte yeniden kurulur.
+    [data, today, scenario, forecast],
   );
   const pastByDate = useMemo(() => {
     const map = new Map<IsoDate, { name: string; amount: Kurus }[]>();
@@ -92,7 +99,9 @@ export function Almanac({
       map.set(t.date, list);
     }
     return map;
-  }, [data, today]);
+    // Dil değişince adsız işlemlerin etiketi ("Harcama") de değişsin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, today, lang]);
 
   const cells = monthCells(month);
   const thisMonth = today.slice(0, 7);
@@ -121,7 +130,7 @@ export function Almanac({
             <Button
               variant="outline"
               size="icon"
-              aria-label="Önceki ay"
+              aria-label={t.common.prevMonth}
               onClick={() => setMonth(shiftMonth(month, -1))}
             >
               <ChevronLeft />
@@ -129,7 +138,7 @@ export function Almanac({
             <Button
               variant="outline"
               size="icon"
-              aria-label="Sonraki ay"
+              aria-label={t.common.nextMonth}
               onClick={() => setMonth(shiftMonth(month, 1))}
             >
               <ChevronRight />
@@ -137,7 +146,7 @@ export function Almanac({
           </div>
           {month !== thisMonth && (
             <Button variant="ghost" onClick={() => setMonth(thisMonth)}>
-              Bu aya dön
+              {t.almanac.backToThisMonth}
             </Button>
           )}
         </div>
@@ -146,31 +155,33 @@ export function Almanac({
           className="font-display mt-3.5 mb-5 max-w-[60ch] text-[21px] leading-snug font-medium italic"
           data-testid="prophecy"
         >
-          Elinde{" "}
+          {t.almanac.have}{" "}
           {amountsHidden() ? (
             <span>{HIDDEN_AMOUNT}</span>
           ) : (
             <NumberFlow
               value={balance / 100}
-              locales="tr-TR"
+              locales={localeOf(lang)}
               format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-              suffix=" ₺"
+              prefix={lang === "en" ? "₺" : undefined}
+              suffix={lang === "en" ? undefined : " ₺"}
               className={cn(balance < 0 && "text-muhur-acik")}
             />
-          )}{" "}
-          var.{" "}
+          )}
+          {lang === "en" ? "" : " "}
+          {t.almanac.haveEnd}{" "}
           {monthNeg ? (
             <>
-              {monthPhrase(month, today)}{" "}
-              <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span> günü
-              eksiye düşüyorsun.{" "}
+              {t.almanac.negBefore(monthPhrase(month, today))}
+              <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span>
+              {t.almanac.negAfter}
             </>
           ) : month >= thisMonth && monthClose ? (
-            <>{monthPhrase(month, today)} eksiye düşmüyorsun. </>
+            <>{t.almanac.noNeg(monthPhrase(month, today))}</>
           ) : null}
           {monthClose && month >= thisMonth && (
             <>
-              {MONTHS[Number(month.slice(5, 7)) - 1]} sonunda tahmini bakiye{" "}
+              {t.almanac.closing(monthName(Number(month.slice(5, 7))))}
               <span className={cn(monthClose.closing < 0 && "text-muhur-acik not-italic")}>
                 {money(monthClose.closing)}
               </span>
@@ -196,7 +207,7 @@ export function Almanac({
           )}
           style={{ "--slide-from": slideFrom ?? "0px" } as React.CSSProperties}
           role="grid"
-          aria-label={`${monthTitle(month)} günlük bakiye`}
+          aria-label={t.almanac.calendarLabel(monthTitle(month))}
           data-testid="calendar"
         >
           {([1, 2, 3, 4, 5, 6, 7] as const).map((w) => (
@@ -205,7 +216,7 @@ export function Almanac({
               role="columnheader"
               className="text-soluk border-r border-b px-2.5 py-1.5 text-sm"
             >
-              {WEEKDAYS[w].short}
+              {weekdayName(w, "short")}
             </div>
           ))}
           {cells.map(({ date, inMonth }) => {
@@ -238,10 +249,12 @@ export function Almanac({
                 >
                   {Number(date.slice(8))}
                   {isToday && (
-                    <span className="text-pirinc ml-1.5 font-sans text-[13px]">bugün</span>
+                    <span className="text-pirinc ml-1.5 font-sans text-[13px]">
+                      {t.almanac.today}
+                    </span>
                   )}
                 </span>
-                {date === neg && <span className="seal" aria-label="İlk eksi gün" />}
+                {date === neg && <span className="seal" aria-label={t.almanac.firstNegative} />}
                 {inMonth &&
                   events.slice(0, 3).map((e) => (
                     <span
@@ -264,12 +277,14 @@ export function Almanac({
                       </span>
                       <span className="shrink-0 whitespace-nowrap">
                         {e.amount > 0 ? "+" : "−"}
-                        {moneyShort(Math.abs(e.amount)).replace(" ₺", "")}
+                        {moneyBare(e.amount)}
                       </span>
                     </span>
                   ))}
                 {inMonth && events.length > 3 && (
-                  <span className="text-soluk text-[12px]">+{events.length - 3} kalem daha</span>
+                  <span className="text-soluk text-[12px]">
+                    {t.almanac.moreItems(events.length - 3)}
+                  </span>
                 )}
                 {inMonth && day && (
                   <span

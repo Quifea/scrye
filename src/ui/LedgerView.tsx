@@ -19,7 +19,10 @@ import {
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { t as dictOf } from "@/i18n";
+import { useT } from "@/i18n/react";
 import {
+  categoryLabel,
   dailySpending,
   monthEntries,
   monthLedger,
@@ -36,7 +39,7 @@ import {
   dayMonth,
   money,
   moneyShort,
-  MONTHS,
+  monthName,
   monthTitle,
   newTransactionId,
   parseAmount,
@@ -61,6 +64,8 @@ interface Props {
 type Mode = "month" | "year";
 
 export function LedgerView({ data, today, store, run, onEditTx }: Props) {
+  const t = useT();
+  const l = t.ledger;
   const [mode, setMode] = useState<Mode>("month");
   const [month, setMonth] = useState(today.slice(0, 7));
   const year = Number(month.slice(0, 4));
@@ -68,22 +73,22 @@ export function LedgerView({ data, today, store, run, onEditTx }: Props) {
   return (
     <div className="max-w-6xl px-8 pt-7 pb-12" data-testid="ledger">
       <div className="mb-6 flex flex-wrap items-baseline gap-4">
-        <h1 className="font-display text-[44px] leading-none font-medium">Defter</h1>
+        <h1 className="font-display text-[44px] leading-none font-medium">{l.title}</h1>
         <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
           <ToggleGroup
             value={[mode]}
             onValueChange={(v: string[]) => v[0] && setMode(v[0] as Mode)}
             variant="outline"
-            aria-label="Görünüm"
+            aria-label={l.view}
             data-testid="ledger-mode"
           >
-            <ToggleGroupItem value="month">Ay</ToggleGroupItem>
-            <ToggleGroupItem value="year">Yıl</ToggleGroupItem>
+            <ToggleGroupItem value="month">{l.month}</ToggleGroupItem>
+            <ToggleGroupItem value="year">{l.year}</ToggleGroupItem>
           </ToggleGroup>
           <Button
             variant="outline"
             onClick={() => setMonth(shiftMonth(month, mode === "year" ? -12 : -1))}
-            aria-label={mode === "year" ? "Önceki yıl" : "Önceki ay"}
+            aria-label={mode === "year" ? l.prevYear : t.common.prevMonth}
           >
             ‹
           </Button>
@@ -96,7 +101,7 @@ export function LedgerView({ data, today, store, run, onEditTx }: Props) {
           <Button
             variant="outline"
             onClick={() => setMonth(shiftMonth(month, mode === "year" ? 12 : 1))}
-            aria-label={mode === "year" ? "Sonraki yıl" : "Sonraki ay"}
+            aria-label={mode === "year" ? l.nextYear : t.common.nextMonth}
           >
             ›
           </Button>
@@ -139,17 +144,23 @@ function frequentCategories(data: ScryeData, today: IsoDate): string[] {
     if (t.kind !== "expense" || !t.category || t.date < since) continue;
     count.set(t.category, (count.get(t.category) ?? 0) + 1);
   }
-  // Hiç geçmiş yoksa günlük harcamaya en yakın olanlar önce.
-  const daily = ["Market", "Yeme-içme", "Ulaşım", "Eğlence", "Giyim"];
-  const rank = (c: string) => (daily.includes(c) ? daily.indexOf(c) : daily.length);
+  // Hiç geçmiş yoksa günlük harcamaya en yakın olanlar önce. İki dilin adları da tanınır:
+  // Türkçe veri İngilizce arayüzde de aynı sıraya girer.
+  const tr = dictOf("tr").categories;
+  const en = dictOf("en").categories;
+  const daily = (name: string) => {
+    const i = Math.max(tr.daily.indexOf(name), en.daily.indexOf(name));
+    return i < 0 ? tr.daily.length : i;
+  };
   // Planlı kalemlere ait türler (kart, fatura, abonelik) günlük girişte sona.
-  const late = ["Kart", "Fatura", "Abonelik"];
-  const all = categoriesOf(data).filter((c) => c !== "Maaş");
+  const late = new Set([...tr.late, ...en.late]);
+  const salary = new Set([tr.salary, en.salary]);
+  const all = categoriesOf(data).filter((c) => !salary.has(c));
   return [...all].sort(
     (a, b) =>
-      Number(late.includes(a)) - Number(late.includes(b)) ||
+      Number(late.has(a)) - Number(late.has(b)) ||
       (count.get(b) ?? 0) - (count.get(a) ?? 0) ||
-      rank(a) - rank(b),
+      daily(a) - daily(b),
   );
 }
 
@@ -171,6 +182,8 @@ function QuickEntry({
   store: Store;
   run: Run;
 }) {
+  const t = useT();
+  const l = t.ledger;
   // Sıra açılışta bir kez belirlenir; her kayıttan sonra çipler yer değiştirmesin.
   const [cats] = useState(() => frequentCategories(data, today));
   const [amount, setAmount] = useState("");
@@ -190,15 +203,15 @@ function QuickEntry({
       setError(
         parseAmount(amount.replace(/\d{4,}$/, "1")) !== null &&
           amount.replace(/\D/g, "").length > 11
-          ? "Tutar en çok 999.999.999,99 ₺ olabilir."
-          : "Tutarı 85 ya da 1.250,50 gibi yaz.",
+          ? l.tooBig
+          : l.quickHint,
       );
       amountRef.current?.focus();
       return;
     }
     setError(null);
     const tx: Transaction = {
-      id: newTransactionId(date, new Set(data.transactions.map((t) => t.id))),
+      id: newTransactionId(date, new Set(data.transactions.map((x) => x.id))),
       date,
       kind: "expense",
       amount: value,
@@ -208,10 +221,10 @@ function QuickEntry({
     };
     const ok = await run(() => store.saveTransaction(tx));
     if (!ok) return;
-    toast.success(`Deftere yazıldı: ${money(value)}${category ? `, ${category}` : ""}`, {
+    toast.success(l.written(money(value), category), {
       action: {
-        label: "Geri al",
-        onClick: () => void run(() => store.deleteTransaction(tx.id), "Geri alındı."),
+        label: t.common.undo,
+        onClick: () => void run(() => store.deleteTransaction(tx.id), t.common.undone),
       },
     });
     setAmount("");
@@ -224,12 +237,12 @@ function QuickEntry({
     <form
       onSubmit={submit}
       className="bg-sayfa rounded-md border border-b-2 border-b-[var(--pirinc)] px-5 pt-4 pb-3"
-      aria-label="Harcama yaz"
+      aria-label={l.writeExpense}
       data-testid="quick-entry"
     >
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor="quick-amount" className="font-display text-soluk text-xl italic">
-          {day === "today" ? "Bugün" : day === "yesterday" ? "Dün" : "O gün"}
+          {day === "today" ? l.today : day === "yesterday" ? l.yesterday : l.thatDay}
         </label>
         <div className="relative">
           <Input
@@ -249,18 +262,18 @@ function QuickEntry({
           </span>
         </div>
         <Input
-          aria-label="Not"
+          aria-label={t.common.note}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="ne için? (isteğe bağlı)"
+          placeholder={l.notePlaceholder}
           className="h-11 min-w-48 flex-1"
           data-testid="quick-note"
         />
         {data.accounts.length > 1 && (
           <Select value={account} onValueChange={(v) => setAccount(String(v ?? ""))}>
-            <SelectTrigger aria-label="Hesap" className="h-11 w-44">
-              <SelectValue placeholder="Hesap">
-                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? "Hesap"}
+            <SelectTrigger aria-label={t.common.account} className="h-11 w-44">
+              <SelectValue placeholder={t.common.account}>
+                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? t.common.account}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -276,16 +289,16 @@ function QuickEntry({
           value={[day]}
           onValueChange={(v: string[]) => v[0] && setDay(v[0] as "today" | "yesterday" | "other")}
           variant="outline"
-          aria-label="Gün"
+          aria-label={l.day}
         >
-          <ToggleGroupItem value="today">Bugün</ToggleGroupItem>
-          <ToggleGroupItem value="yesterday">Dün</ToggleGroupItem>
-          <ToggleGroupItem value="other">Başka gün</ToggleGroupItem>
+          <ToggleGroupItem value="today">{l.today}</ToggleGroupItem>
+          <ToggleGroupItem value="yesterday">{l.yesterday}</ToggleGroupItem>
+          <ToggleGroupItem value="other">{l.otherDay}</ToggleGroupItem>
         </ToggleGroup>
         {day === "other" && (
           <Input
             type="date"
-            aria-label="Tarih"
+            aria-label={t.common.date}
             value={otherDate}
             max={today}
             onChange={(e) => e.target.value && setOtherDate(e.target.value)}
@@ -293,13 +306,13 @@ function QuickEntry({
           />
         )}
         <Button type="submit" className="h-11" disabled={data.readOnly} data-testid="quick-save">
-          Deftere yaz
+          {l.write}
         </Button>
       </div>
       <div
         className="mt-3 flex flex-wrap gap-1.5"
         role="radiogroup"
-        aria-label="Kategori"
+        aria-label={t.common.category}
         data-testid="quick-categories"
       >
         {cats.map((c) => (
@@ -328,21 +341,21 @@ function QuickEntry({
 // ---------- bugün ----------
 
 function Today({ data, today, store, run, onEditTx }: Props) {
+  const t = useT();
+  const l = t.ledger;
   const d = dailySpending(data, today);
-  const parts = [`Bugün ${moneyShort(d.today)}`, `bu hafta ${moneyShort(d.week)}`];
+  const label = (x: Transaction) => x.note || x.category || t.common.spending;
   return (
-    <section className="mt-5 mb-10" aria-label="Bugünün harcaması" data-testid="today">
+    <section className="mt-5 mb-10" aria-label={l.todayLabel} data-testid="today">
       <p className="font-display text-[21px] leading-snug">
-        {parts.join(", ")}, bu ay {moneyShort(d.month)} harcadın.
+        {l.spent(moneyShort(d.today), moneyShort(d.week), moneyShort(d.month))}
         {d.installmentsThisMonth > 0 && (
-          <span className="text-soluk"> Taksitli alımlar Düzenli sayfasında.</span>
+          <span className="text-soluk">{l.installmentsElsewhere}</span>
         )}
         {d.allowance !== undefined && (
           <span className="text-soluk">
             {" "}
-            {d.allowance > 0
-              ? `Bütçene göre ay sonuna kadar günde ${moneyShort(d.allowance)} harcayabilirsin.`
-              : "Bu ayın değişken bütçesi bitti."}
+            {d.allowance > 0 ? l.allowance(moneyShort(d.allowance)) : l.budgetGone}
           </span>
         )}
       </p>
@@ -351,29 +364,31 @@ function Today({ data, today, store, run, onEditTx }: Props) {
       )}
       {d.todayList.length > 0 && (
         <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0" data-testid="today-list">
-          {d.todayList.map((t) => (
+          {d.todayList.map((x) => (
             <li
-              key={t.id}
+              key={x.id}
               className="flex items-center gap-1 rounded-sm border py-0.5 pr-1 pl-2.5 text-sm"
             >
               <button
                 type="button"
                 className="cursor-pointer hover:underline"
-                onClick={() => onEditTx(t)}
+                onClick={() => onEditTx(x)}
               >
-                {t.note || t.category || "Harcama"} {moneyShort(t.amount)}
-                {t.installments && t.installments > 1 ? `, ${t.installments} taksit` : ""}
+                {label(x)} {moneyShort(x.amount)}
+                {x.installments && x.installments > 1
+                  ? `, ${t.common.installments(x.installments)}`
+                  : ""}
               </button>
               <button
                 type="button"
-                aria-label={`${t.note || t.category || "Harcama"} kaydını sil`}
+                aria-label={l.deleteEntry(label(x))}
                 className="text-soluk hover:text-foreground grid size-5 cursor-pointer place-items-center rounded-sm"
                 onClick={async () => {
-                  if (!(await run(() => store.deleteTransaction(t.id)))) return;
-                  toast.success(`Silindi: ${t.note || t.category || "Harcama"}`, {
+                  if (!(await run(() => store.deleteTransaction(x.id)))) return;
+                  toast.success(l.deletedEntry(label(x)), {
                     action: {
-                      label: "Geri al",
-                      onClick: () => void run(() => store.saveTransaction(t), "Geri alındı."),
+                      label: t.common.undo,
+                      onClick: () => void run(() => store.saveTransaction(x), t.common.undone),
                     },
                   });
                 }}
@@ -407,6 +422,8 @@ function MonthTable({
   run: Run;
   onEditTx: (t: Transaction) => void;
 }) {
+  const tt = useT();
+  const l = tt.ledger;
   const [open, setOpen] = useState<string | null>(null);
   const t = ledger.totals;
   const saveBudget = (category: string, value: Kurus | null) => {
@@ -422,9 +439,7 @@ function MonthTable({
           ...data.config,
           budgets: Object.keys(budgets).length ? budgets : undefined,
         }),
-      value === null
-        ? `${category} sınırı kaldırıldı.`
-        : `${category} için aylık sınır kaydedildi.`,
+      value === null ? l.limitRemoved(category) : l.limitSaved(category),
     );
   };
   const entriesOf = (row: LedgerRow, kind: "income" | "expense") =>
@@ -444,7 +459,7 @@ function MonthTable({
       {rows.length === 0 && (
         <tr>
           <td colSpan={5} className="text-soluk px-2 py-2">
-            {kind === "income" ? "Bu ay gelir yok." : "Bu ay gider yok."}
+            {kind === "income" ? l.noIncome : l.noExpense}
           </td>
         </tr>
       )}
@@ -470,33 +485,33 @@ function MonthTable({
   );
 
   return (
-    <section aria-label="Aylık tablo">
+    <section aria-label={l.monthTable}>
       <table className="w-full border-collapse text-[16px]" data-testid="ledger-month">
         <thead>
           <tr className="text-soluk border-b text-left text-sm">
             <th scope="col" className="px-2 pb-2 font-normal">
-              Kategori
+              {tt.common.category}
             </th>
             <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
-              Gerçekleşen
+              {l.actual}
             </th>
             <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
-              {month < today.slice(0, 7) ? "Ödenmedi" : "Bekleyen"}
+              {month < today.slice(0, 7) ? l.unpaid : l.pending}
             </th>
             <th scope="col" className="w-36 px-2 pb-2 text-right font-normal">
-              Ay toplamı
+              {l.monthTotal}
             </th>
             <th scope="col" className="w-52 px-2 pb-2 text-right font-normal">
-              Aylık sınır
+              {l.limit}
             </th>
           </tr>
         </thead>
-        {section("income", ledger.income, "Gelirler")}
-        {section("expense", ledger.expense, "Giderler")}
+        {section("income", ledger.income, tt.common.incomes)}
+        {section("expense", ledger.expense, tt.common.expenses)}
         <tfoot className="font-display text-lg">
           <tr className="border-t-2 border-t-[var(--cizgi)]">
             <th scope="row" className="px-2 pt-4 text-left font-medium">
-              Net
+              {l.net}
             </th>
             <NetCell value={t.net.actual} />
             <NetCell value={t.net.pending} />
@@ -505,10 +520,8 @@ function MonthTable({
           </tr>
           <tr className="text-soluk font-sans text-sm">
             <td colSpan={5} className="px-2 pt-1">
-              Gelir {moneyShort(t.income.expected)}, gider {moneyShort(t.expense.expected)}.
-              {month < today.slice(0, 7)
-                ? "Ödenmedi sütunu, o ay ödendi ya da geldi diye işaretlenmemiş planlı kalemlerdir."
-                : "Bekleyen sütunu henüz ödenmemiş ya da gelmemiş planlı kalemlerdir."}
+              {l.totals(moneyShort(t.income.expected), moneyShort(t.expense.expected))}
+              {month < today.slice(0, 7) ? l.unpaidNote : l.pendingNote}
             </td>
           </tr>
         </tfoot>
@@ -550,6 +563,8 @@ function LedgerLine({
   onEditTx: (t: Transaction) => void;
   onBudget?: (category: string, value: Kurus | null) => Promise<boolean>;
 }) {
+  const t = useT();
+  const l = t.ledger;
   const sign = (v: Kurus) => (kind === "income" ? v : -v);
   return (
     <>
@@ -561,7 +576,7 @@ function LedgerLine({
             aria-expanded={expanded}
             className="cursor-pointer text-left focus-visible:outline-2"
           >
-            <span className="text-[17px]">{row.category}</span>
+            <span className="text-[17px]">{categoryLabel(row.category)}</span>
             {row.items.length > 0 && (
               <span className="text-soluk ml-2 text-sm">{row.items.join(", ")}</span>
             )}
@@ -573,7 +588,7 @@ function LedgerLine({
             "px-2 py-2.5 text-right",
             past && row.pending ? "text-muhur-acik" : "text-soluk",
           )}
-          title={past && row.pending ? "Geçmiş ayda ödendi işaretlenmemiş planlı kalem" : undefined}
+          title={past && row.pending ? l.unpaidTitle : undefined}
         >
           {row.pending ? money(sign(row.pending)) : "–"}
         </td>
@@ -595,26 +610,24 @@ function LedgerLine({
           <td colSpan={5} className="px-6 pt-1 pb-3">
             {entries.length === 0 ? (
               <p className="text-soluk text-sm">
-                Bu ay bu kategoride kayıtlı işlem yok
+                {l.noEntries}
                 {row.pending > 0 && row.items.length > 0
-                  ? `; ${past ? "işaretlenmemiş" : "bekleyen"} planlı kalemler: ${row.items.join(", ")}.`
+                  ? l.plannedItems(past, row.items.join(", "))
                   : "."}
               </p>
             ) : (
               <ul className="m-0 list-none p-0 text-sm">
-                {entries.map(({ tx: t, date, amount, part }) => (
-                  <li key={`${t.id}:${part ?? ""}`}>
+                {entries.map(({ tx, date, amount, part }) => (
+                  <li key={`${tx.id}:${part ?? ""}`}>
                     <button
                       type="button"
-                      onClick={() => onEditTx(t)}
+                      onClick={() => onEditTx(tx)}
                       className="flex w-full cursor-pointer items-baseline gap-2 py-1 text-left hover:underline"
                     >
-                      <span className="text-soluk w-16">{dayMonth(date)}</span>
-                      <span>{t.note || row.category}</span>
+                      <span className="text-soluk w-20">{dayMonth(date)}</span>
+                      <span>{tx.note || categoryLabel(row.category)}</span>
                       {part && (
-                        <span className="text-soluk">
-                          taksit {part}, toplam {moneyShort(t.amount)}
-                        </span>
+                        <span className="text-soluk">{l.part(part, moneyShort(tx.amount))}</span>
                       )}
                       <span className="leader" aria-hidden="true" />
                       <span>{money(sign(amount))}</span>
@@ -638,6 +651,9 @@ function BudgetCell({
   row: LedgerRow;
   save: (category: string, value: Kurus | null) => Promise<boolean>;
 }) {
+  const tt = useT();
+  const l = tt.ledger;
+  const name = categoryLabel(row.category);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const start = () => {
@@ -653,7 +669,7 @@ function BudgetCell({
     }
     const v = parseAmount(t);
     if (v === null) {
-      toast.error("Sınırı 4000 ya da 4.000,00 gibi yaz.");
+      toast.error(l.limitHint);
       return;
     }
     if (v !== row.budget) await save(row.category, v);
@@ -664,7 +680,7 @@ function BudgetCell({
       <Input
         autoFocus
         inputMode="decimal"
-        aria-label={`${row.category} aylık sınırı`}
+        aria-label={l.limitOf(name)}
         type={amountsHidden() ? "password" : "text"}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -673,7 +689,7 @@ function BudgetCell({
           if (e.key === "Enter") void commit();
           if (e.key === "Escape") setEditing(false);
         }}
-        placeholder="boş = sınır yok"
+        placeholder={l.limitPlaceholder}
         className="ml-auto h-8 w-36 text-right"
         data-testid="budget-input"
       />
@@ -684,9 +700,9 @@ function BudgetCell({
         type="button"
         onClick={start}
         className="text-soluk/70 hover:text-foreground cursor-pointer text-sm focus-visible:outline-2"
-        aria-label={`${row.category} için aylık sınır koy`}
+        aria-label={l.setLimitFor(name)}
       >
-        sınır koy
+        {l.setLimit}
       </button>
     );
   const ratio = Math.min(1, row.expected / Math.max(1, row.budget));
@@ -696,13 +712,13 @@ function BudgetCell({
       type="button"
       onClick={start}
       className="ml-auto grid w-44 cursor-pointer gap-1 text-right focus-visible:outline-2"
-      aria-label={`${row.category} aylık sınırını değiştir`}
+      aria-label={l.changeLimit(name)}
       data-testid="budget-cell"
     >
       <span className="text-sm">
         {moneyShort(row.budget)}
         <span className={cn("ml-1.5", left < 0 ? "text-muhur-acik" : "text-soluk")}>
-          {left < 0 ? `${moneyShort(-left)} aştı` : `${moneyShort(left)} kaldı`}
+          {left < 0 ? l.over(moneyShort(-left)) : l.left(moneyShort(left))}
         </span>
       </span>
       <span className="bg-cizgi block h-1 overflow-hidden rounded-full" aria-hidden="true">
@@ -718,6 +734,8 @@ function BudgetCell({
 // ---------- yıl tablosu ----------
 
 function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => void }) {
+  const tt = useT();
+  const l = tt.ledger;
   const cell = (v: Kurus, i: number, sign: 1 | -1, extra?: string) => (
     <td
       key={i}
@@ -745,7 +763,7 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
       {list.map((r) => (
         <tr key={r.category} className="border-b">
           <th scope="row" className="px-2 py-2 text-left font-normal whitespace-nowrap">
-            {r.category}
+            {categoryLabel(r.category)}
           </th>
           {r.values.map((v, i) => cell(v, i, sign))}
           <td className="px-2 py-2 text-right font-medium whitespace-nowrap">
@@ -758,7 +776,7 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
   const sum = (xs: Kurus[]) => xs.reduce((a, b) => a + b, 0);
   const t = grid.totals;
   return (
-    <section aria-label="Yıl tablosu" className="overflow-x-auto">
+    <section aria-label={l.yearTable} className="overflow-x-auto">
       <table
         className="w-full min-w-[1040px] border-collapse text-[15px]"
         data-testid="ledger-year"
@@ -766,7 +784,7 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
         <thead>
           <tr className="text-soluk border-b text-sm">
             <th scope="col" className="px-2 pb-2 text-left font-normal">
-              Kategori
+              {tt.common.category}
             </th>
             {grid.months.map((ym, i) => (
               <th
@@ -781,23 +799,23 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
                   type="button"
                   onClick={() => onPick(ym)}
                   className="cursor-pointer hover:underline focus-visible:outline-2"
-                  aria-label={`${monthTitle(ym)} tablosunu aç`}
+                  aria-label={l.openMonth(monthTitle(ym))}
                 >
-                  {MONTHS[i]!.slice(0, 3)}
+                  {monthName(i + 1).slice(0, 3)}
                 </button>
               </th>
             ))}
             <th scope="col" className="px-2 pb-2 text-right font-normal">
-              Yıl
+              {l.yearTotal}
             </th>
           </tr>
         </thead>
-        {rows(grid.income, 1, "Gelirler", "income")}
-        {rows(grid.expense, -1, "Giderler", "expense")}
+        {rows(grid.income, 1, tt.common.incomes, "income")}
+        {rows(grid.expense, -1, tt.common.expenses, "expense")}
         <tfoot>
           <tr className="border-t-2 border-t-[var(--cizgi)]">
             <th scope="row" className="font-display px-2 pt-3 text-left text-lg font-medium">
-              Net
+              {l.net}
             </th>
             {t.net.map((v, i) =>
               cell(v, i, 1, cn("pt-3", v < 0 ? "text-muhur-acik" : v > 0 && "text-yosun")),
@@ -813,23 +831,22 @@ function YearTable({ grid, onPick }: { grid: YearGrid; onPick: (ym: string) => v
           </tr>
           <tr className="text-soluk text-sm">
             <th scope="row" className="px-2 py-1 text-left font-normal">
-              Yıl içi toplam
+              {l.cumulative}
             </th>
             {t.cumulative.map((v, i) => cell(v, i, 1, v < 0 ? "text-muhur-acik" : undefined))}
             <td />
           </tr>
         </tfoot>
       </table>
-      <p className="text-soluk mt-3 text-sm">
-        Geçen aylar gerçekleşen, bu ay ve sonrası planlı kalemlerle beklenen tutardır (eğik yazı).
-        Değişken harcama tahmini dahil değil. Bir aya tıklayınca o ayın tablosu açılır.
-      </p>
+      <p className="text-soluk mt-3 text-sm">{l.yearNote}</p>
     </section>
   );
 }
 
 /** Değişken bütçe yoksa Defter'den tek satırda yazılabilsin (Hesaplar → Ayarlar ile aynı alan). */
 function VariableBudgetPrompt({ data, store, run }: Pick<Props, "data" | "store" | "run">) {
+  const t = useT();
+  const l = t.ledger;
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   if (!open)
@@ -840,19 +857,14 @@ function VariableBudgetPrompt({ data, store, run }: Pick<Props, "data" | "store"
         className="text-pirinc mt-1 cursor-pointer text-[15px] hover:underline focus-visible:outline-2"
         data-testid="variable-budget-open"
       >
-        Aylık harcama bütçeni yaz, günde ne kadar harcayabileceğini göstereyim
+        {l.budgetPrompt}
       </button>
     );
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const v = parseAmount(text);
-    if (v === null) return toast.error("Bütçeyi 6000 ya da 6.000,00 gibi yaz.");
-    if (
-      await run(
-        () => store.saveConfig({ ...data.config, variableBudget: v }),
-        "Aylık harcama bütçesi kaydedildi.",
-      )
-    )
+    if (v === null) return toast.error(t.common.budgetHint);
+    if (await run(() => store.saveConfig({ ...data.config, variableBudget: v }), l.budgetSaved))
       setOpen(false);
   };
   return (
@@ -860,14 +872,14 @@ function VariableBudgetPrompt({ data, store, run }: Pick<Props, "data" | "store"
       <Input
         autoFocus
         inputMode="decimal"
-        aria-label="Aylık harcama bütçesi"
+        aria-label={l.budgetLabel}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder="Market, yemek, ulaşım için ayda… ₺"
+        placeholder={l.budgetPlaceholder}
         className="h-9 w-72"
       />
       <Button type="submit" variant="outline" className="h-9">
-        Kaydet
+        {t.common.save}
       </Button>
     </form>
   );

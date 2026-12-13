@@ -16,6 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { dateLocative } from "./dashboard";
+import { getLang, t as dictOf, type Lang } from "@/i18n";
+import { useT } from "@/i18n/react";
 import { cardCycleOf, dayMonth, moneyShort, parseAmount, type Scenario } from "./model";
 
 const CHOICES = [1, 2, 3, 4, 6, 9, 12, 18, 24];
@@ -25,11 +27,12 @@ const NO_CARD = "-";
 export function scenarioFrom(
   input: { name: string; amount: string; installments: number; accountId: string },
   today: IsoDate,
+  lang: Lang = getLang(),
 ): Scenario | null {
-  const amount = parseAmount(input.amount);
+  const amount = parseAmount(input.amount, lang);
   if (amount === null || amount <= 0) return null;
   const s: Scenario = {
-    name: input.name.trim() || "Senaryo",
+    name: input.name.trim() || dictOf(lang).scenario.defaultName,
     amount,
     installments: input.installments,
     date: today,
@@ -47,6 +50,8 @@ export function ScenarioBar({
   today: IsoDate;
   onChange: (s: Scenario | null) => void;
 }) {
+  const t = useT();
+  const sc = t.scenario;
   const cards = data.accounts.filter((a) => cardCycleOf(a));
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
@@ -74,7 +79,7 @@ export function ScenarioBar({
         className="text-pirinc cursor-pointer text-sm hover:underline"
         data-testid="scenario-open"
       >
-        Bunu alırsam?
+        {sc.open}
       </button>
     );
   }
@@ -83,20 +88,20 @@ export function ScenarioBar({
       className="bg-sayfa mt-2 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
       data-testid="scenario"
     >
-      <span className="font-display text-base italic">Bunu alırsam:</span>
+      <span className="font-display text-base italic">{sc.lead}</span>
       <Input
-        aria-label="Ne alacaksın"
+        aria-label={sc.what}
         value={form.name}
         onChange={(e) => update({ name: e.target.value })}
-        placeholder="Telefon"
+        placeholder={sc.whatPlaceholder}
         className="h-8 w-32"
       />
       <Input
-        aria-label="Toplam tutar"
+        aria-label={sc.total}
         inputMode="decimal"
         value={form.amount}
         onChange={(e) => update({ amount: e.target.value })}
-        placeholder="24.000"
+        placeholder={sc.totalPlaceholder}
         className="h-8 w-28"
         autoFocus
         data-testid="scenario-amount"
@@ -105,13 +110,19 @@ export function ScenarioBar({
         value={String(form.installments)}
         onValueChange={(v) => update({ installments: Number(v ?? 1) })}
       >
-        <SelectTrigger aria-label="Taksit" className="h-8 w-32" data-testid="scenario-installments">
-          <SelectValue>{(v: string) => (v === "1" ? "Tek çekim" : `${v} taksit`)}</SelectValue>
+        <SelectTrigger
+          aria-label={sc.installments}
+          className="h-8 w-36"
+          data-testid="scenario-installments"
+        >
+          <SelectValue>
+            {(v: string) => (v === "1" ? t.common.singlePayment : t.common.installments(Number(v)))}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {CHOICES.map((n) => (
             <SelectItem key={n} value={String(n)}>
-              {n === 1 ? "Tek çekim" : `${n} taksit`}
+              {n === 1 ? t.common.singlePayment : t.common.installments(n)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -120,10 +131,10 @@ export function ScenarioBar({
         value={form.accountId}
         onValueChange={(v) => update({ accountId: String(v ?? NO_CARD) })}
       >
-        <SelectTrigger aria-label="Nasıl ödenecek" className="h-8 w-40">
+        <SelectTrigger aria-label={sc.how} className="h-8 w-40">
           <SelectValue>
             {(v: string) =>
-              v === NO_CARD ? "Karttan değil" : (cards.find((c) => c.id === v)?.name ?? v)
+              v === NO_CARD ? sc.notCard : (cards.find((c) => c.id === v)?.name ?? v)
             }
           </SelectValue>
         </SelectTrigger>
@@ -133,18 +144,24 @@ export function ScenarioBar({
               {c.name}
             </SelectItem>
           ))}
-          <SelectItem value={NO_CARD}>Karttan değil (ayda bir)</SelectItem>
+          <SelectItem value={NO_CARD}>{sc.notCardLong}</SelectItem>
         </SelectContent>
       </Select>
       <Button variant="ghost" size="sm" className="ml-auto" onClick={close}>
-        Kapat
+        {t.common.close}
       </Button>
     </div>
   );
 }
 
 /** Senaryonun gerçek tahminden farkı, tek cümle. */
-export function scenarioSentence(base: Forecast, alt: Forecast, n: number): string {
+export function scenarioSentence(
+  base: Forecast,
+  alt: Forecast,
+  n: number,
+  lang: Lang = getLang(),
+): string {
+  const sc = dictOf(lang).scenario;
   const lowest = (f: Forecast) =>
     f.days.slice(0, n).reduce((m, d) => (d.closing < m.closing ? d : m), f.days[0]!);
   const firstNeg = (f: Forecast) => f.days.slice(0, n).find((d) => d.closing < 0)?.date ?? null;
@@ -152,10 +169,14 @@ export function scenarioSentence(base: Forecast, alt: Forecast, n: number): stri
   const b = lowest(base);
   const negAlt = firstNeg(alt);
   const negBase = firstNeg(base);
-  const low = `en düşük nokta ${dayMonth(a.date)}: ${moneyShort(a.closing)} (şimdi ${moneyShort(b.closing)})`;
+  const low = sc.low(
+    dayMonth(a.date, lang),
+    moneyShort(a.closing, lang),
+    moneyShort(b.closing, lang),
+  );
   if (negAlt && (!negBase || negAlt < negBase)) {
-    return `Alırsan ${dateLocative(negAlt)} eksiye düşüyorsun; ${low}.`;
+    return sc.goesNegative(dateLocative(negAlt, lang), low);
   }
-  if (negAlt) return `Alırsan ${low}.`;
-  return `Alırsan ${n} günde eksiye düşmüyorsun; ${low}.`;
+  if (negAlt) return sc.stillNegative(low);
+  return sc.staysPositive(n, low);
 }

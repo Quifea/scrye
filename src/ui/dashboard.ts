@@ -1,6 +1,6 @@
 /**
  * Pano yardımcıları: ay için plan/gerçek karşılaştırması, ay tahmini, kategori dağılımı,
- * ufuk özeti ve Türkçe bulunma ekli tarih. React bilmez; testleri dashboard.test.ts.
+ * ufuk özeti ve dile göre "… günü/ayında" metni (Türkçede bulunma eki). React bilmez; testleri dashboard.test.ts.
  */
 import {
   addMonths,
@@ -14,14 +14,13 @@ import {
   type Kurus,
 } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
-import { cardCycleOf, moneyShort, MONTHS, shiftMonth } from "./model";
+import { getLang, t, type Lang } from "@/i18n";
+import { cardCycleOf, moneyShort, shiftMonth } from "./model";
 
 /** Kesim/son ödeme günü olan kartların id'leri. */
 function cardIds(data: ScryeData): Set<string> {
   return new Set(data.accounts.filter((a) => cardCycleOf(a)).map((a) => a.id));
 }
-
-const OTHER = "Diğer";
 
 function monthRange(month: string): { first: IsoDate; last: IsoDate } {
   const first = `${month}-01`;
@@ -260,7 +259,9 @@ export function categoryBreakdown(
   month: string,
   today: IsoDate,
   maxRows = 6,
+  lang: Lang = getLang(),
 ): CategoryShare[] {
+  const OTHER = t(lang).categories.other;
   const itemCategory = new Map(data.items.map((i) => [i.id, i.category]));
   const rows = new Map<string, CategoryShare>();
   const row = (name: string | undefined): CategoryShare => {
@@ -307,8 +308,13 @@ export function categoryBreakdown(
     .sort((a, b) => b.paid + b.planned - (a.paid + a.planned));
   if (sorted.length <= maxRows) return sorted;
 
-  const otherKey = OTHER.toLocaleLowerCase("tr");
-  const existing = sorted.find((r) => r.category.toLocaleLowerCase("tr") === otherKey);
+  // Veride "Diğer" ya da "Other" adlı kategori varsa toplama satırı onunla birleşir.
+  const otherKeys = new Set(
+    [OTHER, t("tr").categories.other, t("en").categories.other].map((o) =>
+      o.toLocaleLowerCase("tr"),
+    ),
+  );
+  const existing = sorted.find((r) => otherKeys.has(r.category.toLocaleLowerCase("tr")));
   const named = sorted.filter((r) => r !== existing);
   const keep = named.slice(0, Math.max(0, maxRows - 1));
   const folded = [...named.slice(keep.length), ...(existing ? [existing] : [])];
@@ -361,18 +367,15 @@ export function horizonSummary(forecast: Forecast, days: number): HorizonSummary
 
 // ---------- metin ----------
 
-const LOCATIVE = ["ta", "ta", "ta", "da", "ta", "da", "da", "ta", "de", "de", "ta", "ta"] as const;
-
-/** "28 Aralık'ta", "1 Ocak'ta", "5 Nisan'da", "3 Eylül'de" (bulunma eki ay adına göre). */
-export function dateLocative(date: IsoDate): string {
+/** "28 Aralık'ta", "1 Ocak'ta", "5 Nisan'da" (en: "on 28 December"). */
+export function dateLocative(date: IsoDate, lang: Lang = getLang()): string {
   const { month, day } = parseIsoDate(date);
-  return `${day} ${MONTHS[month - 1]}'${LOCATIVE[month - 1]}`;
+  return t(lang).date.on(day, month);
 }
 
-/** "Ocak'ta", "Nisan'da", "Eylül'de". `ym`: "2027-01". */
-export function monthLocative(ym: string): string {
-  const m = Number(ym.slice(5, 7));
-  return `${MONTHS[m - 1]}'${LOCATIVE[m - 1]}`;
+/** "Ocak'ta", "Nisan'da", "Eylül'de" (en: "in January"). `ym`: "2027-01". */
+export function monthLocative(ym: string, lang: Lang = getLang()): string {
+  return t(lang).date.inMonth(Number(ym.slice(5, 7)));
 }
 
 // ---------- ay kipi ----------
@@ -385,32 +388,37 @@ export function monthTense(month: string, today: IsoDate): MonthTense {
   return month < current ? "past" : month > current ? "future" : "current";
 }
 
-/** Cümle başı: bugünün ayında "Bu ay", başka ayda "Ocak'ta". */
-export function monthPhrase(month: string, today: IsoDate): string {
-  return monthTense(month, today) === "current" ? "Bu ay" : monthLocative(month);
+/** Cümle başı: bugünün ayında "Bu ay", başka ayda "Ocak'ta" (en: "This month", "In January"). */
+export function monthPhrase(month: string, today: IsoDate, lang: Lang = getLang()): string {
+  const d = t(lang).date;
+  return monthTense(month, today) === "current"
+    ? d.thisMonth
+    : d.inMonthStart(Number(month.slice(5, 7)));
 }
 
 /** Ay kartındaki gelir ve gider satırlarının notları, ayın kipine göre. */
 export function planActualNotes(
   pa: MonthPlanActual,
   tense: MonthTense,
+  lang: Lang = getLang(),
 ): { income: string; expense: string } {
+  const n = t(lang).dash.notes;
+  const short = (k: Kurus) => moneyShort(k, lang);
+  const past = tense === "past";
   const { planned, actual } = pa.income;
   let income: string;
-  if (planned === 0 && actual === 0) income = "planlı gelir yok";
-  else if (tense === "future") income = "planlanan";
-  else if (actual >= planned) income = "hepsi geldi";
-  else if (actual === 0) income = tense === "past" ? "gelmedi" : "henüz gelmedi";
-  else
-    income = `${moneyShort(actual)} geldi, ${moneyShort(planned - actual)} ${tense === "past" ? "gelmedi" : "bekleniyor"}`;
+  if (planned === 0 && actual === 0) income = n.noIncome;
+  else if (tense === "future") income = n.planned;
+  else if (actual >= planned) income = n.allIn;
+  else if (actual === 0) income = past ? n.notIn : n.notYetIn;
+  else income = n.partIn(short(actual), short(planned - actual), past);
 
   const { planned: due, paid } = pa.expense;
   const left = Math.max(0, due - paid);
   let expense: string;
-  if (due === 0) expense = "planlı gider yok";
-  else if (tense === "future") expense = "planlanan";
-  else if (left === 0) expense = "hepsi ödendi";
-  else
-    expense = `${moneyShort(paid)} ödendi, ${moneyShort(left)} ${tense === "past" ? "ödenmedi" : "kaldı"}`;
+  if (due === 0) expense = n.noExpense;
+  else if (tense === "future") expense = n.planned;
+  else if (left === 0) expense = n.allPaid;
+  else expense = n.partPaid(short(paid), short(left), past);
   return { income, expense };
 }

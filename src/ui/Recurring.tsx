@@ -17,6 +17,7 @@ import {
   type RecurringRow,
 } from "./ledger";
 import { dayMonth, describeRule, fullDate, money, moneyShort } from "./model";
+import { useT } from "@/i18n/react";
 
 interface Props {
   data: ScryeData;
@@ -25,46 +26,19 @@ interface Props {
   onEdit: (item: RuleItem) => void;
 }
 
-const SECTIONS: {
-  group: Group;
-  title: string;
-  empty: string;
-  add?: () => [ItemKind, ItemGroup?];
-}[] = [
-  {
-    group: "income",
-    title: "Gelirler",
-    empty: "Maaş, kira geliri, burs gibi düzenli gelirlerini ekle.",
-    add: () => ["income"],
-  },
-  {
-    group: "bill",
-    title: "Faturalar",
-    empty: "Elektrik, su, doğalgaz, internet, telefon faturası.",
-    add: () => ["expense", "bill"],
-  },
-  {
-    group: "regular",
-    title: "Sabit giderler",
-    empty: "Kira, aidat, okul taksidi gibi her ay aynı giden ödemeler.",
-    add: () => ["expense"],
-  },
-  {
-    group: "subscription",
-    title: "Abonelikler",
-    empty: "Müzik, film, oyun, bulut depolama… Nereye ne ödediğini burada gör.",
-    add: () => ["expense", "subscription"],
-  },
-  {
-    group: "installment",
-    title: "Taksitler ve krediler",
-    empty: "Kaç taksit kaldığını, ne zaman biteceğini burada gör.",
-    add: () => ["expense", "installment"],
-  },
-  { group: "once", title: "Tek seferlik", empty: "" },
+/** Bölüm sırası; başlık ve boş metni sözlükte (`recurring.sections`). */
+const SECTIONS: { group: Group; add?: () => [ItemKind, ItemGroup?] }[] = [
+  { group: "income", add: () => ["income"] },
+  { group: "bill", add: () => ["expense", "bill"] },
+  { group: "regular", add: () => ["expense"] },
+  { group: "subscription", add: () => ["expense", "subscription"] },
+  { group: "installment", add: () => ["expense", "installment"] },
+  { group: "once" },
 ];
 
 export function RecurringView({ data, today, onNew, onEdit }: Props) {
+  const tt = useT();
+  const rc = tt.recurring;
   const rows = recurringList(data, today);
   const totals = groupTotals(rows);
   const purchases = cardInstallments(data, today);
@@ -79,20 +53,20 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   return (
     <div className="max-w-5xl px-8 pt-7 pb-12" data-testid="recurring">
       <div className="mb-3 flex flex-wrap items-baseline gap-4">
-        <h1 className="font-display text-[44px] leading-none font-medium">Düzenli</h1>
+        <h1 className="font-display text-[44px] leading-none font-medium">{rc.title}</h1>
         <div className="flex flex-1 flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             onClick={() => onNew("expense", "subscription")}
             data-testid="new-subscription"
           >
-            <Plus /> Abonelik
+            <Plus /> {rc.newSubscription}
           </Button>
           <Button variant="outline" onClick={() => onNew("expense", "installment")}>
-            <Plus /> Taksit
+            <Plus /> {rc.newInstallment}
           </Button>
           <Button onClick={() => onNew("expense")} data-testid="new-item">
-            <Plus /> Sabit gider
+            <Plus /> {rc.newRegular}
           </Button>
         </div>
       </div>
@@ -100,16 +74,15 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
         className="font-display mb-8 max-w-[70ch] text-[21px] leading-snug"
         data-testid="recurring-summary"
       >
-        Düzenli giderlerin ayda {moneyShort(expenseMonthly + purchaseMonthly)}
-        {totals.income.monthly > 0 && (
-          <>, düzenli gelirin ayda {moneyShort(totals.income.monthly)}</>
-        )}
-        .
+        {rc.summary(moneyShort(expenseMonthly + purchaseMonthly))}
+        {totals.income.monthly > 0 && rc.summaryIncome(moneyShort(totals.income.monthly))}.
         {totals.subscription.count > 0 && (
           <span className="text-soluk">
-            {" "}
-            Bunun {moneyShort(totals.subscription.monthly)} kadarı {totals.subscription.count}{" "}
-            abonelik; yılda {moneyShort(totals.subscription.yearly)} eder.
+            {rc.summarySubs(
+              moneyShort(totals.subscription.monthly),
+              totals.subscription.count,
+              moneyShort(totals.subscription.yearly),
+            )}
           </span>
         )}
       </p>
@@ -119,13 +92,14 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
         const live = list.filter((r) => r.status !== "ended");
         const ended = list.filter((r) => r.status === "ended");
         const t = totals[s.group];
+        const { title, empty } = rc.sections[s.group];
         const isInstallment = s.group === "installment";
         if (s.group === "once" && list.length === 0) return null;
         const hasPurchases = isInstallment && purchases.length > 0;
         return (
           <section key={s.group} className="mb-10" data-testid={`group-${s.group}`}>
             <div className="mb-1 flex items-baseline gap-3 border-b pb-1">
-              <h2 className="font-display text-pirinc text-[26px] font-medium italic">{s.title}</h2>
+              <h2 className="font-display text-pirinc text-[26px] font-medium italic">{title}</h2>
               {s.add && (
                 <button
                   type="button"
@@ -134,19 +108,19 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                     onNew(kind, group);
                   }}
                   className="text-soluk hover:text-foreground cursor-pointer text-sm focus-visible:outline-2"
-                  aria-label={`${s.title}: yeni ekle`}
+                  aria-label={rc.addTo(title)}
                 >
-                  + ekle
+                  {rc.add}
                 </button>
               )}
               <span className="flex-1" />
               {s.group !== "once" && t.count + (isInstallment ? activePurchases.length : 0) > 0 && (
                 <span className="text-soluk text-sm">
-                  ayda{" "}
+                  {rc.perMonth}{" "}
                   <span className="text-foreground">
                     {moneyShort(t.monthly + (isInstallment ? purchaseMonthly : 0))}
                   </span>
-                  , önümüzdeki 12 ayda{" "}
+                  {rc.next12}{" "}
                   {moneyShort(
                     t.yearly +
                       (isInstallment
@@ -159,8 +133,8 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                 </span>
               )}
             </div>
-            {live.length === 0 && !hasPurchases && s.empty && (
-              <p className="text-soluk py-3">{s.empty}</p>
+            {live.length === 0 && !hasPurchases && empty && (
+              <p className="text-soluk py-3">{empty}</p>
             )}
             <ul className="m-0 list-none p-0">
               {live.map((r) => (
@@ -169,7 +143,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
             </ul>
             {hasPurchases && (
               <>
-                <h3 className="text-soluk mt-4 mb-1 text-sm">Kartla taksitli alımlar</h3>
+                <h3 className="text-soluk mt-4 mb-1 text-sm">{rc.cardPurchases}</h3>
                 <ul className="m-0 list-none p-0" data-testid="card-installments">
                   {purchases.map((p) => (
                     <PurchaseLine key={p.tx.id} p={p} />
@@ -180,7 +154,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
             {ended.length > 0 && (
               <details className="mt-2">
                 <summary className="text-soluk cursor-pointer text-sm">
-                  Biten {ended.length} kalem
+                  {rc.endedItems(ended.length)}
                 </summary>
                 <ul className="m-0 list-none p-0 opacity-70">
                   {ended.map((r) => (
@@ -207,6 +181,7 @@ function isBroken(data: ScryeData, item: RuleItem): boolean {
 
 /** Taksit ilerlemesi: her taksit için bir çentik; ödenenler dolu. */
 function Pips({ paid, count }: { paid: number; count: number }) {
+  const t = useT();
   if (count > 36) {
     return (
       <span className="text-soluk text-sm">
@@ -218,7 +193,7 @@ function Pips({ paid, count }: { paid: number; count: number }) {
     <span
       className="flex items-center gap-[3px]"
       role="img"
-      aria-label={`${count} taksitten ${paid} tanesi ödendi`}
+      aria-label={t.recurring.pips(count, paid)}
     >
       {Array.from({ length: count }, (_, i) => (
         <span
@@ -239,6 +214,8 @@ function ItemLine({
   onEdit: (i: RuleItem) => void;
   broken: boolean;
 }) {
+  const t = useT();
+  const rc = t.recurring;
   const { item } = row;
   const income = item.kind === "income";
   const count = item.rule.count;
@@ -258,9 +235,9 @@ function ItemLine({
         </span>
         <span className="text-soluk text-right text-sm">
           {row.status === "ended"
-            ? "Bitti"
+            ? t.common.ended
             : row.next
-              ? `${row.status === "upcoming" ? "Başlıyor" : "Sıradaki"}: ${dayMonth(row.next)}${
+              ? `${(row.status === "upcoming" ? rc.starts : t.common.next)(dayMonth(row.next))}${
                   row.nextAmount !== undefined && row.nextAmount !== item.amount
                     ? ` (${moneyShort(row.nextAmount)})`
                     : ""
@@ -278,11 +255,11 @@ function ItemLine({
         </span>
         <span className="text-soluk text-right text-sm">
           {row.remaining
-            ? `${row.remaining.count} kaldı, ${moneyShort(row.remaining.amount)}`
+            ? rc.remaining(row.remaining.count, moneyShort(row.remaining.amount))
             : row.monthly && item.rule.freq !== "monthly"
-              ? `ayda ~${moneyShort(row.monthly)}`
+              ? rc.monthlyApprox(moneyShort(row.monthly))
               : row.yearly
-                ? `yılda ${moneyShort(row.yearly)}`
+                ? rc.yearly(moneyShort(row.yearly))
                 : ""}
         </span>
       </button>
@@ -291,6 +268,8 @@ function ItemLine({
 }
 
 function PurchaseLine({ p }: { p: InstallmentPurchase }) {
+  const t = useT();
+  const rc = t.recurring;
   const done = p.paid >= p.count;
   return (
     <li
@@ -305,18 +284,17 @@ function PurchaseLine({ p }: { p: InstallmentPurchase }) {
         {p.accountName && <span className="text-soluk ml-2 text-sm">· {p.accountName}</span>}
       </span>
       <span className="text-soluk text-right text-sm">
-        {done ? "Bitti" : p.nextDue ? `Sıradaki ekstre: ${dayMonth(p.nextDue)}` : ""}
+        {done ? t.common.ended : p.nextDue ? rc.nextStatement(dayMonth(p.nextDue)) : ""}
       </span>
       <span className="text-right">{money(-p.per)}</span>
       <span className="text-soluk text-sm">
-        {fullDate(p.tx.date)} alındı, toplam {moneyShort(p.total)}, {p.count} taksit; son{" "}
-        {dayMonth(p.lastDue)}
+        {rc.purchase(fullDate(p.tx.date), moneyShort(p.total), p.count, dayMonth(p.lastDue))}
       </span>
       <span className="flex justify-end">
         <Pips paid={p.paid} count={p.count} />
       </span>
       <span className="text-soluk text-right text-sm">
-        {done ? "" : `${p.count - p.paid} kaldı, ${moneyShort(p.remainingAmount)}`}
+        {done ? "" : rc.remaining(p.count - p.paid, moneyShort(p.remainingAmount))}
       </span>
     </li>
   );

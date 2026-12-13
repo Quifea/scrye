@@ -33,6 +33,7 @@ import {
   newTransactionId,
   parseAmount,
 } from "./model";
+import { useT } from "@/i18n/react";
 
 const INSTALLMENT_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12, 18, 24];
 
@@ -104,6 +105,7 @@ export function TxDialog({ draft, data, today, onClose, onSave, onDelete }: Prop
 }
 
 function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { draft: TxDraft }) {
+  const t = useT();
   const base: Transaction =
     draft.mode === "edit"
       ? draft.tx
@@ -144,18 +146,18 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
       : [];
   const title =
     draft.mode === "pay"
-      ? `${draft.event.name}: ${draft.event.kind === "income" ? "geldi" : "ödendi"}`
+      ? t.tx.payTitle(draft.event.name, draft.event.kind === "income")
       : draft.mode === "edit"
-        ? "İşlemi düzenle"
+        ? t.tx.editTitle
         : kind === "income"
-          ? "Gelir ekle"
-          : "Harcama ekle";
+          ? t.tx.addIncome
+          : t.tx.addExpense;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const value = parseAmount(amount);
-    if (value === null) return setError("Tutarı 250 ya da 1.250,50 gibi yaz.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError("Tarih seç.");
+    if (value === null) return setError(t.common.amountHint);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return setError(t.tx.pickDate);
     setBusy(true);
     const tx: Transaction = {
       ...base,
@@ -169,10 +171,10 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
     };
     const done =
       draft.mode === "pay"
-        ? `${draft.event.name} ${kind === "income" ? "geldi" : "ödendi"} olarak işaretlendi.`
+        ? t.tx.paidDone(draft.event.name, kind === "income")
         : draft.mode === "edit"
-          ? "İşlem kaydedildi."
-          : `${kind === "income" ? "Gelir" : "Harcama"} eklendi: ${money(value)}.`;
+          ? t.tx.savedDone
+          : t.tx.addedDone(kind === "income", money(value));
     const ok = await onSave(tx, done);
     setBusy(false);
     if (ok) onClose();
@@ -184,10 +186,13 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
         <DialogTitle className="font-display text-2xl font-medium">{title}</DialogTitle>
         <DialogDescription>
           {draft.mode === "pay"
-            ? `Planlanan: ${money(Math.abs(draft.event.amount))}, ${dayMonth(draft.event.nominal)}. Farklıysa düzelt.`
+            ? t.tx.payDescription(
+                money(Math.abs(draft.event.amount)),
+                dayMonth(draft.event.nominal),
+              )
             : linked
-              ? `${linked.name} kalemine bağlı ödeme (${dayMonth(base.planned ?? base.date)}).`
-              : "Planlı olmayan harcamalar aylık değişken bütçeden düşer."}
+              ? t.tx.linkedDescription(linked.name, dayMonth(base.planned ?? base.date))
+              : t.tx.freeDescription}
         </DialogDescription>
       </DialogHeader>
 
@@ -196,28 +201,28 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
           value={[kind]}
           onValueChange={(v: string[]) => v[0] && setKind(v[0] as ItemKind)}
           variant="outline"
-          aria-label="Tür"
+          aria-label={t.common.kind}
         >
-          <ToggleGroupItem value="expense">Harcama</ToggleGroupItem>
-          <ToggleGroupItem value="income">Gelir</ToggleGroupItem>
+          <ToggleGroupItem value="expense">{t.common.spending}</ToggleGroupItem>
+          <ToggleGroupItem value="income">{t.common.income}</ToggleGroupItem>
         </ToggleGroup>
       )}
 
       <div className="grid grid-cols-[1fr_auto] gap-3">
-        <Field label="Tutar (₺)" id="tx-amount">
+        <Field label={t.common.amount} id="tx-amount">
           <Input
             id="tx-amount"
             type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="0,00"
+            placeholder={t.common.amountPlaceholder}
             autoFocus
             aria-invalid={error ? true : undefined}
             data-testid="tx-amount"
           />
         </Field>
-        <Field label="Tarih" id="tx-date">
+        <Field label={t.common.date} id="tx-date">
           <Input
             id="tx-date"
             type="date"
@@ -229,10 +234,10 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Kategori" id="tx-category">
+        <Field label={t.common.category} id="tx-category">
           <Select value={category} onValueChange={(v) => setCategory(String(v ?? ""))}>
             <SelectTrigger id="tx-category" className="w-full">
-              <SelectValue placeholder="Seç" />
+              <SelectValue placeholder={t.common.choose} />
             </SelectTrigger>
             <SelectContent>
               {categoriesOf(data).map((c) => (
@@ -243,11 +248,11 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Hesap" id="tx-account">
+        <Field label={t.common.account} id="tx-account">
           <Select value={account} onValueChange={(v) => setAccount(String(v ?? ""))}>
             <SelectTrigger id="tx-account" className="w-full">
-              <SelectValue placeholder="Seç">
-                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? "Seç"}
+              <SelectValue placeholder={t.common.choose}>
+                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? t.common.choose}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -262,18 +267,22 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
       </div>
 
       {canSplit && (
-        <Field label="Taksit" id="tx-installments">
+        <Field label={t.tx.installment} id="tx-installments">
           <Select
             value={String(installments)}
             onValueChange={(v) => setInstallments(Number(v ?? 1))}
           >
             <SelectTrigger id="tx-installments" className="w-full" data-testid="tx-installments">
-              <SelectValue>{(v: string) => (v === "1" ? "Tek çekim" : `${v} taksit`)}</SelectValue>
+              <SelectValue>
+                {(v: string) =>
+                  v === "1" ? t.common.singlePayment : t.common.installments(Number(v))
+                }
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {INSTALLMENT_CHOICES.map((n) => (
                 <SelectItem key={n} value={String(n)}>
-                  {n === 1 ? "Tek çekim" : `${n} taksit`}
+                  {n === 1 ? t.common.singlePayment : t.common.installments(n)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -284,18 +293,26 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
         <p className="text-soluk -mt-1 text-sm" data-testid="tx-statement">
           {cycle!.statementDay
             ? schedule.length > 1
-              ? `İlk taksit ${dayMonth(schedule[0].statement.due)} ekstresinde, son taksit ${dayMonth(schedule[schedule.length - 1]!.statement.due)} ${schedule[schedule.length - 1]!.statement.due.slice(0, 4)}; ayda ${money(schedule[0].amount)}.`
-              : `${dayMonth(schedule[0].statement.closing)} kesimli ekstreye düşer, ${dayMonth(schedule[0].statement.due)} günü ödenir.`
+              ? t.tx.scheduleMany(
+                  dayMonth(schedule[0].statement.due),
+                  dayMonth(schedule[schedule.length - 1]!.statement.due),
+                  schedule[schedule.length - 1]!.statement.due.slice(0, 4),
+                  money(schedule[0].amount),
+                )
+              : t.tx.scheduleOne(
+                  dayMonth(schedule[0].statement.closing),
+                  dayMonth(schedule[0].statement.due),
+                )
             : null}
         </p>
       )}
 
-      <Field label="Not" id="tx-note">
+      <Field label={t.common.note} id="tx-note">
         <Input
           id="tx-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="İsteğe bağlı"
+          placeholder={t.common.optional}
           data-testid="tx-note"
         />
       </Field>
@@ -314,14 +331,14 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
             className="text-muhur-acik mr-auto"
             onClick={async () => (await onDelete(draft.tx)) && onClose()}
           >
-            Sil
+            {t.common.delete}
           </Button>
         )}
         <Button type="button" variant="outline" onClick={onClose}>
-          Vazgeç
+          {t.common.cancel}
         </Button>
         <Button type="submit" disabled={busy} data-testid="tx-submit">
-          {draft.mode === "pay" ? "İşaretle" : draft.mode === "edit" ? "Kaydet" : "Ekle"}
+          {draft.mode === "pay" ? t.tx.mark : draft.mode === "edit" ? t.common.save : t.common.add}
         </Button>
       </DialogFooter>
     </form>

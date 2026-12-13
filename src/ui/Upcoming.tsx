@@ -8,7 +8,9 @@ import { nominalDates, type Forecast, type ForecastEvent, type IsoDate } from "@
 import type { ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { dayMonth, dayMonthWeekday, money } from "./model";
+import { t as dictOf } from "@/i18n";
+import { useT } from "@/i18n/react";
+import { dayMonth, dayMonthShort, dayMonthWeekday, money } from "./model";
 
 const LIMIT = 9;
 /** Satırın sönme süresi; kayıt bundan sonra yazılır. Hareket azaltma açıksa beklenmez. */
@@ -31,6 +33,8 @@ export function Upcoming({
   onPay: (events: ForecastEvent[]) => void;
   onEditPay: (event: ForecastEvent) => void;
 }) {
+  const t = useT();
+  const u = t.upcoming;
   const overdue = forecast.overdue;
   const upcoming: ForecastEvent[] = [];
   for (const day of forecast.days) {
@@ -63,9 +67,9 @@ export function Upcoming({
   return (
     <aside
       className="border-l pl-6 max-[1000px]:border-l-0 max-[1000px]:pl-0 xl:pl-8"
-      aria-label="Önümüzdeki günler"
+      aria-label={u.title}
     >
-      <h2 className="font-display mt-1 mb-3 text-[26px] font-medium">Önümüzdeki günler</h2>
+      <h2 className="font-display mt-1 mb-3 text-[26px] font-medium">{u.title}</h2>
 
       {overdue.length > 0 && (
         <div
@@ -80,7 +84,7 @@ export function Upcoming({
               onClick={() => onPay(overdue)}
               data-testid="pay-overdue"
             >
-              {overdue.length > 1 ? "Hepsini işaretle" : "İşaretle"}
+              {overdue.length > 1 ? u.markAll : u.mark}
             </Button>
             {overdue.length > 1 &&
               overdue.slice(0, 3).map((e) => (
@@ -97,12 +101,7 @@ export function Upcoming({
         </div>
       )}
 
-      {groups.size === 0 && (
-        <p className="text-soluk">
-          Yaklaşan planlı kalem yok. Kira, maaş ya da abonelik gibi tekrarlananları Kalemler'den
-          ekleyebilirsin.
-        </p>
-      )}
+      {groups.size === 0 && <p className="text-soluk">{u.empty}</p>}
 
       <ul className="m-0 list-none p-0" data-testid="upcoming">
         {[...groups].map(([date, events]) => (
@@ -124,11 +123,11 @@ export function Upcoming({
                         e.amount > 0 && "text-yosun",
                         warn && "text-muhur-acik",
                       )}
-                      title="İleri tarihli kayıtlı işlem"
+                      title={u.futureTx}
                     >
                       <span className="w-[15px] shrink-0" aria-hidden="true" />
                       <span>{e.name}</span>
-                      <span className="text-soluk text-sm">kayıtlı</span>
+                      <span className="text-soluk text-sm">{u.recorded}</span>
                       <span className="leader" aria-hidden="true" />
                       <span>{money(e.amount, { signed: true })}</span>
                     </li>
@@ -148,7 +147,7 @@ export function Upcoming({
                     <input
                       type="checkbox"
                       className="accent-pirinc size-[15px] shrink-0 self-center"
-                      aria-label={`${e.name}, ${dayMonth(e.date)}: ${e.amount > 0 ? "geldi" : "ödendi"} olarak işaretle`}
+                      aria-label={u.markAs(e.name, dayMonth(e.date), e.amount > 0)}
                       onChange={() => tick(e)}
                       checked={gone}
                       data-testid="pay-checkbox"
@@ -157,7 +156,7 @@ export function Upcoming({
                       type="button"
                       className="cursor-pointer text-left hover:underline focus-visible:underline"
                       onClick={() => onEditPay(e)}
-                      title="Tutarı ya da tarihi düzeltip işaretle"
+                      title={u.editHint}
                     >
                       {e.name}
                       {installmentNote(e, data)}
@@ -180,6 +179,7 @@ export function Upcoming({
  * harcama ve taksitler açılır.
  */
 function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) {
+  const t = useT();
   const card = event.card!;
   // Aynı kalemin tekrarları (haftalık spor gibi) tek satırda: "Spor salonu ×7".
   const rows: { key: string; text: string; amount: number }[] = [];
@@ -213,7 +213,7 @@ function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) 
           </span>
           <span className="min-w-0 truncate hover:underline">{event.name}</span>
           <span className="text-soluk shrink-0 text-sm whitespace-nowrap">
-            kesim {dayMonth(card.closing)}
+            {t.upcoming.statement(dayMonthShort(card.closing))}
           </span>
           <span className="leader" aria-hidden="true" />
           <span>{money(event.amount, { signed: true })}</span>
@@ -236,8 +236,12 @@ function overdueSentence(list: ForecastEvent[]): string {
   const names = new Set(list.map((e) => e.name));
   const dates = list.map((e) => dayMonth(e.nominal).split(" ")[0]).join(", ");
   const month = dayMonth(list[0]!.nominal).split(" ")[1];
-  const what = names.size === 1 ? `${[...names][0]} ödemesi` : "kalem";
-  return `${list.length} ${what} işaretlenmedi (${dates} ${month}). Gider olarak bugüne yazıldı; ödediysen işaretle.`;
+  return dictOf().upcoming.overdue(
+    list.length,
+    names.size === 1 ? [...names][0]! : null,
+    dates,
+    month ?? "",
+  );
 }
 
 /** Sayılı tekrar (taksit) ise ", 3/6": kaçıncı nominal tekrar olduğu. */

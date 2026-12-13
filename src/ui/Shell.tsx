@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  Languages,
   ListChecks,
   Plus,
   Receipt,
@@ -29,6 +30,8 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { setLang } from "@/i18n";
+import { useLang, useT } from "@/i18n/react";
 import { Almanac } from "./Almanac";
 import { ItemDialog, type ItemDraft } from "./ItemDialog";
 import { Mark } from "./Mark";
@@ -45,16 +48,12 @@ type Page = "almanac" | "ledger" | "items" | "transactions" | "accounts";
 
 const PRIVACY_KEY = "scrye.gizlilik";
 
-const PAGES: { id: Page; label: string }[] = [
-  { id: "almanac", label: "Almanak" },
-  { id: "ledger", label: "Defter" },
-  { id: "items", label: "Düzenli" },
-  { id: "transactions", label: "İşlemler" },
-  { id: "accounts", label: "Hesaplar" },
-];
+const PAGES: Page[] = ["almanac", "ledger", "items", "transactions", "accounts"];
 
 export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const { store, run, today } = state;
+  const t = useT();
+  const lang = useLang();
   const [page, setPage] = useState<Page>("almanac");
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tx, setTx] = useState<TxDraft | null>(null);
@@ -73,10 +72,12 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
     try {
       return buildForecast(data, today, 120);
     } catch (err) {
-      toast.error(`Tahmin hesaplanamadı: ${String(err)}`);
+      toast.error(t.shell.forecastFailed(String(err)));
       return null;
     }
-  }, [data, today]);
+    // Dil değişince kalem adı olmayan işlemlerin ("Harcama") adı da değişsin.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, today, lang]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,29 +95,34 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   }, []);
 
   const saveTx = (t: Transaction, done: string) => run(() => store.saveTransaction(t), done);
-  const deleteTx = (t: Transaction) => run(() => store.deleteTransaction(t.id), "İşlem silindi.");
+  const deleteTx = (tx: Transaction) =>
+    run(() => store.deleteTransaction(tx.id), t.shell.txDeleted);
   const saveItem = (i: RuleItem, done: string) => run(() => store.saveItem(i), done);
-  const deleteItem = (i: RuleItem) => run(() => store.deleteItem(i.id), `${i.name} silindi.`);
+  const deleteItem = (i: RuleItem) => run(() => store.deleteItem(i.id), t.common.deleted(i.name));
 
   /** Tek tıkla işaretleme; bildirimde "Geri al". */
   const pay = async (events: ForecastEvent[]) => {
     const taken = new Set(data.transactions.map((t) => t.id));
     const created = events.map((e) => paymentFor(e, data, today, taken));
     const ok = await run(async () => {
-      for (const t of created) await store.saveTransaction(t);
+      for (const tx of created) await store.saveTransaction(tx);
     });
     if (!ok) return;
     const label =
       events.length === 1
-        ? `${events[0]!.name} ${events[0]!.kind === "income" ? "geldi" : "ödendi"}: ${money(Math.abs(events[0]!.amount))}`
-        : `${events.length} kalem işaretlendi.`;
+        ? t.shell.paidOne(
+            events[0]!.name,
+            events[0]!.kind === "income",
+            money(Math.abs(events[0]!.amount)),
+          )
+        : t.shell.paidMany(events.length);
     toast.success(label, {
       action: {
-        label: "Geri al",
+        label: t.common.undo,
         onClick: () =>
           void run(async () => {
-            for (const t of created) await store.deleteTransaction(t.id);
-          }, "Geri alındı."),
+            for (const tx of created) await store.deleteTransaction(tx.id);
+          }, t.common.undone),
       },
     });
   };
@@ -132,32 +138,32 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
     <div className="min-h-screen">
       <header className="flex items-center gap-7 border-b px-8 py-4">
         <Mark />
-        <nav aria-label="Bölümler" className="flex gap-1">
+        <nav aria-label={t.shell.sections} className="flex gap-1">
           {PAGES.map((p) => (
             <button
-              key={p.id}
+              key={p}
               type="button"
-              aria-current={page === p.id ? "page" : undefined}
-              onClick={() => setPage(p.id)}
-              data-testid={`nav-${p.id}`}
+              aria-current={page === p ? "page" : undefined}
+              onClick={() => setPage(p)}
+              data-testid={`nav-${p}`}
               className={cn(
                 "text-soluk hover:text-foreground cursor-pointer rounded-md px-3 py-1.5 focus-visible:outline-2",
-                page === p.id && "bg-sayfa text-foreground shadow-[inset_0_-2px_0_var(--pirinc)]",
+                page === p && "bg-sayfa text-foreground shadow-[inset_0_-2px_0_var(--pirinc)]",
               )}
             >
-              {p.label}
+              {t.shell.pages[p]}
             </button>
           ))}
         </nav>
         <div className="flex-1" />
-        {data.readOnly && <span className="text-muhur-acik text-sm">Salt okunur</span>}
+        {data.readOnly && <span className="text-muhur-acik text-sm">{t.shell.readOnly}</span>}
         <Button
           variant="ghost"
           size="icon"
           onClick={togglePrivacy}
           aria-pressed={hidden}
-          aria-label={hidden ? "Tutarları göster (Ctrl H)" : "Tutarları gizle (Ctrl H)"}
-          title={hidden ? "Tutarları göster (Ctrl H)" : "Tutarları gizle (Ctrl H)"}
+          aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
+          title={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
           className={hidden ? "text-pirinc" : "text-soluk"}
           data-testid="privacy-toggle"
         >
@@ -167,12 +173,12 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
           variant="outline"
           onClick={() => setCommandOpen(true)}
           className="text-soluk"
-          aria-label="Komut menüsü (Ctrl K)"
+          aria-label={t.shell.commandMenu}
         >
           Ctrl K
         </Button>
         <Button onClick={newExpense} disabled={data.readOnly} data-testid="add-expense">
-          <Plus /> Harcama ekle
+          <Plus /> {t.shell.addExpense}
         </Button>
       </header>
 
@@ -183,14 +189,12 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
           data-testid="issues"
         >
           <p className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="text-muhur-acik size-4" /> {problems.length} dosyada sorun
-            var; bu dosyalar okunmadı ve üzerine yazılmayacak.
+            <AlertTriangle className="text-muhur-acik size-4" /> {t.shell.issues(problems.length)}
           </p>
           <ul className="text-soluk mt-1 text-sm">
             {problems.slice(0, 5).map((i) => (
               <li key={`${i.file}:${i.line}:${i.message}`}>
-                {i.file}
-                {i.line ? `, ${i.line}. satır` : ""}: {i.message}
+                {t.common.file(i.file, i.line)}: {i.message}
               </li>
             ))}
           </ul>
@@ -210,7 +214,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
             onEditPay={(event) => setTx({ mode: "pay", event })}
           />
         ) : (
-          <p className="text-soluk p-8">Tahmin hesaplanamadı; kalemleri kontrol et.</p>
+          <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>
         ))}
       {page === "items" && (
         <RecurringView
@@ -272,21 +276,21 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
       <CommandDialog
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        title="Komut menüsü"
-        description="Ne yapmak istiyorsun?"
+        title={t.command.title}
+        description={t.command.description}
       >
         <Command>
-          <CommandInput placeholder="Yaz: harcama, kira, kalemler…" />
+          <CommandInput placeholder={t.command.placeholder} />
           <CommandList>
-            <CommandEmpty>Sonuç yok.</CommandEmpty>
-            <CommandGroup heading="Ekle">
+            <CommandEmpty>{t.command.empty}</CommandEmpty>
+            <CommandGroup heading={t.command.groupAdd}>
               <CommandItem
                 onSelect={() => {
                   setCommandOpen(false);
                   newExpense();
                 }}
               >
-                <Receipt /> Harcama ekle
+                <Receipt /> {t.command.addExpense}
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -294,7 +298,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                   setTx({ mode: "new", kind: "income", date: today });
                 }}
               >
-                <Receipt /> Gelir ekle
+                <Receipt /> {t.command.addIncome}
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -302,7 +306,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                   setItem({ mode: "new", kind: "expense" });
                 }}
               >
-                <Plus /> Tekrarlı gider (kira, fatura…)
+                <Plus /> {t.command.addRecurringExpense}
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -310,7 +314,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                   setItem({ mode: "new", kind: "expense", group: "subscription" });
                 }}
               >
-                <Plus /> Abonelik ekle
+                <Plus /> {t.command.addSubscription}
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -318,7 +322,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                   setItem({ mode: "new", kind: "expense", group: "installment" });
                 }}
               >
-                <Plus /> Taksit / kredi ekle
+                <Plus /> {t.command.addInstallment}
               </CommandItem>
               <CommandItem
                 onSelect={() => {
@@ -326,24 +330,24 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                   setItem({ mode: "new", kind: "income" });
                 }}
               >
-                <Plus /> Tekrarlı gelir (maaş…)
+                <Plus /> {t.command.addRecurringIncome}
               </CommandItem>
             </CommandGroup>
-            <CommandGroup heading="Git">
+            <CommandGroup heading={t.command.groupGo}>
               <CommandItem onSelect={() => go("almanac")}>
-                <CalendarDays /> Almanak
+                <CalendarDays /> {t.shell.pages.almanac}
               </CommandItem>
               <CommandItem onSelect={() => go("ledger")}>
-                <BookOpen /> Defter
+                <BookOpen /> {t.shell.pages.ledger}
               </CommandItem>
               <CommandItem onSelect={() => go("items")}>
-                <ListChecks /> Düzenli (abonelik, taksit, fatura)
+                <ListChecks /> {t.command.goItems}
               </CommandItem>
               <CommandItem onSelect={() => go("transactions")}>
-                <Receipt /> İşlemler
+                <Receipt /> {t.shell.pages.transactions}
               </CommandItem>
               <CommandItem onSelect={() => go("accounts")}>
-                <Wallet /> Hesaplar ve ayarlar
+                <Wallet /> {t.command.goAccounts}
               </CommandItem>
               {IN_TAURI && (
                 <CommandItem
@@ -352,12 +356,24 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                     void state.pickDir();
                   }}
                 >
-                  <FolderOpen /> Veri klasörünü değiştir
+                  <FolderOpen /> {t.command.changeFolder}
                 </CommandItem>
               )}
             </CommandGroup>
+            <CommandGroup heading={t.command.groupSettings}>
+              <CommandItem
+                value={`${t.command.switchLang} ${t.command.switchLangKeywords}`}
+                onSelect={() => {
+                  setCommandOpen(false);
+                  setLang(lang === "tr" ? "en" : "tr");
+                }}
+                data-testid="command-lang"
+              >
+                <Languages /> {t.command.switchLang}
+              </CommandItem>
+            </CommandGroup>
             {data.items.length > 0 && (
-              <CommandGroup heading="Kalemler">
+              <CommandGroup heading={t.command.groupItems}>
                 {data.items.map((i) => (
                   <CommandItem
                     key={i.id}

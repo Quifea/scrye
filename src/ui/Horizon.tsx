@@ -11,7 +11,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { Forecast, IsoDate } from "@/core";
 import { cn } from "@/lib/utils";
 import { dateLocative, horizonSummary } from "./dashboard";
-import { dayMonth, dayMonthWeekday, money, moneyShort, MONTHS } from "./model";
+import { useT } from "@/i18n/react";
+import { dayMonth, dayMonthWeekday, money, moneyShort } from "./model";
 
 const RANGES = [30, 60, 90] as const;
 type Range = (typeof RANGES)[number];
@@ -59,6 +60,8 @@ function pathProps(d: string): { d: string; style: CSSProperties } {
 }
 
 export function Horizon({ forecast, month, setMonth, compare, scenario, compareText }: Props) {
+  const t = useT();
+  const h = t.horizon;
   const [range, setRange] = useState<Range>(90);
   const [hover, setHover] = useState<number | null>(null);
   const [drawn, setDrawn] = useState(0); // aralık değişince etiketler solarak gelsin
@@ -115,13 +118,13 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
   const hovered = hover !== null ? days[hover] : undefined;
 
   return (
-    <section className="mb-5" aria-label="Ufuk: bakiye çizgisi" data-testid="horizon">
+    <section className="mb-5" aria-label={h.label} data-testid="horizon">
       <div className="text-soluk flex items-center justify-between gap-4 text-sm">
         <span>
-          <b className="font-display text-foreground text-[17px] font-medium">Ufuk</b> · bir güne
-          tıklarsan takvim o aya geçer
+          <b className="font-display text-foreground text-[17px] font-medium">{h.title}</b> ·{" "}
+          {h.hint}
         </span>
-        <div className="flex overflow-hidden rounded-md border" role="group" aria-label="Aralık">
+        <div className="flex overflow-hidden rounded-md border" role="group" aria-label={h.range}>
           {RANGES.map((r) => (
             <button
               key={r}
@@ -133,7 +136,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 range === r ? "bg-pirinc text-primary-foreground font-bold" : "text-soluk",
               )}
             >
-              {r} gün
+              {h.days(r)}
             </button>
           ))}
         </div>
@@ -146,20 +149,19 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
         {first ? (
           <>
             <span className="text-muhur-acik not-italic">
-              {dateLocative(first)} eksiye düşüyorsun
+              {h.goesNegative(dateLocative(first))}
             </span>
-            {summary.recovery
-              ? `, ${dateLocative(summary.recovery)} düzeliyor.`
-              : `, ${n} gün içinde düzelmiyor.`}
+            {summary.recovery ? h.recovers(dateLocative(summary.recovery)) : h.noRecovery(n)}
           </>
         ) : (
-          <>Önümüzdeki {n} günde eksiye düşmüyorsun.</>
+          <>{h.staysPositive(n)}</>
         )}
         <small className="text-soluk mt-0.5 block font-sans text-sm not-italic">
-          {summary.negativeSpells > 1 &&
-            `${n} günde ${summary.negativeSpells} kez eksiye düşüyorsun. `}
-          {first ? "En kötü gün" : "En düşük nokta"} {dayMonth(summary.worst.date)}:{" "}
-          {moneyShort(summary.worst.balance)}.
+          {summary.negativeSpells > 1 && h.spells(n, summary.negativeSpells)}
+          {(first ? h.worst : h.lowest)(
+            dayMonth(summary.worst.date),
+            moneyShort(summary.worst.balance),
+          )}
         </small>
         {compare && compareText && (
           <small
@@ -179,7 +181,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
             width={W}
             height={H}
             role="img"
-            aria-label={`Önümüzdeki ${n} günün bakiye çizgisi`}
+            aria-label={h.chartLabel(n)}
             className="block overflow-visible"
           >
             <defs>
@@ -211,7 +213,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
 
             <g key={drawn} className={drawn ? "hz-fade" : undefined}>
               <text className="fill-pirinc text-[13px]" x={geo.x(0)} y={H - 6}>
-                Bugün
+                {h.today}
               </text>
               {days.slice(0, n).map((d, i) =>
                 i > 0 && d.date.endsWith("-01") ? (
@@ -224,7 +226,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                       stroke="var(--cizgi)"
                     />
                     <text className="fill-soluk text-[13px]" x={geo.x(i) + 6} y={H - 6}>
-                      1 {MONTHS[Number(d.date.slice(5, 7)) - 1]}
+                      {dayMonth(d.date)}
                     </text>
                   </g>
                 ) : null,
@@ -309,7 +311,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                   y={geo.y0 - 12}
                   textAnchor={geo.x(firstIdx) > W * 0.75 ? "end" : "start"}
                 >
-                  {dayMonth(days[firstIdx]!.date)}: eksiye düşer
+                  {h.negMark(dayMonth(days[firstIdx]!.date))}
                 </text>
               </g>
             )}

@@ -10,15 +10,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ScryeState } from "./useScrye";
 import { Mark } from "./Mark";
+import { useLang, useT } from "@/i18n/react";
 
 export function ChooseFolder({ state }: { state: ScryeState }) {
+  const t = useT();
+  const o = t.onboarding;
   return (
     <Frame>
-      <h1 className="font-display text-5xl leading-tight">Scrye'ye hoş geldin.</h1>
-      <p className="text-soluk mt-3 max-w-[52ch] text-lg">
-        Paranın geleceğini gösteren defterin. Önce verilerinin duracağı klasörü seç. Her şey o
-        klasörde, okunabilir dosyalar olarak kalır; hesap, şifre ya da internet yok.
-      </p>
+      <h1 className="font-display text-5xl leading-tight">{o.welcome}</h1>
+      <p className="text-soluk mt-3 max-w-[52ch] text-lg">{o.intro}</p>
       <div className="mt-8 flex flex-wrap gap-3">
         <Button
           size="lg"
@@ -26,7 +26,7 @@ export function ChooseFolder({ state }: { state: ScryeState }) {
           onClick={state.useDefaultDir}
           data-testid="use-default-dir"
         >
-          <FolderPlus /> Belgeler/Scrye klasörünü kullan
+          <FolderPlus /> {o.useDefault}
         </Button>
         <Button
           size="lg"
@@ -35,14 +35,13 @@ export function ChooseFolder({ state }: { state: ScryeState }) {
           onClick={state.pickDir}
           data-testid="pick-dir"
         >
-          <FolderOpen /> Başka klasör seç
+          <FolderOpen /> {o.pickOther}
         </Button>
       </div>
       {state.defaultDirPath && (
         <p className="text-soluk mt-4 text-sm">
-          Önerilen yer: <span className="text-foreground">{state.defaultDirPath}</span>. Klasör
-          yoksa oluşturulur. Obsidian kasana koymaman iyi olur: kasa yapay zekâ araçlarınca
-          okunabiliyor.
+          {o.suggested} <span className="text-foreground">{state.defaultDirPath}</span>
+          {o.suggestedNote}
         </p>
       )}
     </Frame>
@@ -50,6 +49,9 @@ export function ChooseFolder({ state }: { state: ScryeState }) {
 }
 
 export function Setup({ state }: { state: ScryeState }) {
+  const t = useT();
+  const o = t.onboarding;
+  const lang = useLang();
   const [nick, setNick] = useState("");
   const [balance, setBalance] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -58,35 +60,36 @@ export function Setup({ state }: { state: ScryeState }) {
     e.preventDefault();
     let opening: number;
     try {
-      opening = balance.trim() ? parseMoney(normalizeAmount(balance)) : 0;
+      opening = balance.trim() ? parseMoney(normalizeAmount(balance, lang)) : 0;
     } catch {
-      setError("Tutarı 12500 ya da 12.500,50 gibi yaz.");
+      setError(o.balanceError);
       return;
     }
     setError(null);
     await state.run(async () => {
-      await state.store.initialize({ lang: "tr", nick: nick.trim() || undefined });
+      // Yeni klasörün dosya dili arayüz dilini izler (scrye.yaml `dil`/`lang`).
+      await state.store.initialize({ lang, nick: nick.trim() || undefined });
       await state.store.saveAccounts([
         {
           id: "ana-hesap",
-          name: "Ana hesap",
+          name: o.mainAccount,
           type: "bank",
           openingBalance: opening,
           openingDate: state.today,
         },
       ]);
-    }, "Scrye hazır.");
+    }, o.ready);
   };
 
   return (
     <Frame>
-      <h1 className="font-display text-5xl leading-tight">Seni tanıyalım.</h1>
+      <h1 className="font-display text-5xl leading-tight">{o.setupTitle}</h1>
       <p className="text-soluk mt-3 max-w-[52ch] text-lg">
-        Klasör: <span className="text-foreground">{state.dir?.path}</span>
+        {o.folder} <span className="text-foreground">{state.dir?.path}</span>
       </p>
       <form onSubmit={submit} className="mt-8 grid max-w-md gap-5">
         <div className="grid gap-2">
-          <Label htmlFor="nick">Sana nasıl hitap edelim?</Label>
+          <Label htmlFor="nick">{o.nick}</Label>
           <Input
             id="nick"
             value={nick}
@@ -97,19 +100,17 @@ export function Setup({ state }: { state: ScryeState }) {
           />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="balance">Şu an elindeki toplam para</Label>
+          <Label htmlFor="balance">{o.balance}</Label>
           <Input
             id="balance"
             inputMode="decimal"
             value={balance}
             onChange={(e) => setBalance(e.target.value)}
-            placeholder="0,00"
+            placeholder={t.common.amountPlaceholder}
             aria-invalid={error ? true : undefined}
             data-testid="setup-balance"
           />
-          <p className="text-soluk text-sm">
-            Banka, nakit, hepsi bir arada. Hesapları sonra ayırabilirsin.
-          </p>
+          <p className="text-soluk text-sm">{o.balanceHelp}</p>
           {error && <p className="text-muhur-acik text-sm">{error}</p>}
         </div>
         <Button
@@ -118,7 +119,7 @@ export function Setup({ state }: { state: ScryeState }) {
           className="h-11 justify-self-start px-6 text-base"
           data-testid="setup-submit"
         >
-          Başla
+          {o.start}
         </Button>
       </form>
     </Frame>

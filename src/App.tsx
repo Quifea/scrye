@@ -8,24 +8,23 @@ import { Shell } from "./ui/Shell";
 import { useScrye } from "./ui/useScrye";
 import { DemoBanner } from "./demo/DemoBanner";
 import { IS_DEMO } from "./demo/mode";
+import { useT } from "./i18n/react";
 
 export default function App() {
   const state = useScrye();
+  const t = useT();
   const { dir, dirKnown, data } = state;
 
   let body;
   if (!dirKnown) body = null;
   else if (!dir?.path) body = <ChooseFolder state={state} />;
-  else if (!data) body = <p className="text-soluk p-10">Klasör okunuyor…</p>;
+  else if (!data) body = <p className="text-soluk p-10">{t.app.readingFolder}</p>;
   else if (data.needsMigration)
     body = (
       <div className="p-10">
-        <p className="mb-4 text-lg">
-          Bu klasör Scrye'nin eski bir sürümüyle yazılmış. Güncellemeden önce değişen dosyaların
-          yedeği alınır.
-        </p>
-        <Button onClick={() => state.run(() => state.store.migrate(), "Klasör güncellendi.")}>
-          Klasörü güncelle
+        <p className="mb-4 text-lg">{t.app.migrate}</p>
+        <Button onClick={() => state.run(() => state.store.migrate(), t.app.migrated)}>
+          {t.app.migrateButton}
         </Button>
       </div>
     );
