@@ -18,6 +18,26 @@ use crate::storage::{DataDir, DataDirInfo, Settings, save_settings, write_atomic
 /// İçe aktarılacak dosya için üst sınır.
 const MAX_IMPORT_BYTES: u64 = 32 * 1024 * 1024;
 
+/// Yedekten geri yüklemede en çok dosya sayısı.
+const MAX_RESTORE_FILES: usize = 10_000;
+
+/// Yedekten geri yüklemede toplam içerik üst sınırı (bayt).
+const MAX_RESTORE_BYTES: u64 = 200 * 1024 * 1024;
+
+/// Geri yüklenecek dosya haritasının sayı ve toplam boyut sınırlarını denetler.
+fn check_restore_limits(files: &BTreeMap<String, String>) -> Result<(), String> {
+    if files.len() > MAX_RESTORE_FILES {
+        return Err(format!(
+            "Yedekte çok fazla dosya var (en çok {MAX_RESTORE_FILES})"
+        ));
+    }
+    let total: u64 = files.values().map(|t| t.len() as u64).sum();
+    if total > MAX_RESTORE_BYTES {
+        return Err("Yedek çok büyük (toplam en çok 200 MB)".into());
+    }
+    Ok(())
+}
+
 /// Uzantı → pencere filtresi adı.
 fn filter_name(ext: &str) -> Result<&'static str, String> {
     match ext {
@@ -145,6 +165,7 @@ pub async fn restore_new_folder(
     state: State<'_, DataDir>,
     files: BTreeMap<String, String>,
 ) -> Result<Option<DataDirInfo>, String> {
+    check_restore_limits(&files)?;
     let dir = if let Some(dir) = test_dir() {
         let d = dir.join("geri-yukleme");
         fs::create_dir_all(&d).map_err(|e| e.to_string())?;
@@ -196,6 +217,32 @@ mod tests {
         assert!(filter_name("scrye").is_ok());
         assert!(filter_name("exe").is_err());
         assert!(filter_name("").is_err());
+    }
+
+    #[test]
+    fn geri_yukleme_sinirlari() {
+        let mut files = BTreeMap::new();
+        files.insert("a.md".to_string(), "x".repeat(10));
+        assert!(check_restore_limits(&files).is_ok());
+
+        let cok: BTreeMap<String, String> = (0..=MAX_RESTORE_FILES)
+            .map(|i| (format!("d/{i}.md"), String::new()))
+            .collect();
+        assert!(check_restore_limits(&cok).is_err());
+        let sinirda: BTreeMap<String, String> = (0..MAX_RESTORE_FILES)
+            .map(|i| (format!("d/{i}.md"), String::new()))
+            .collect();
+        assert!(check_restore_limits(&sinirda).is_ok());
+
+        let parca = "x".repeat(16 * 1024 * 1024);
+        let buyuk: BTreeMap<String, String> = (0..13)
+            .map(|i| (format!("b/{i}.md"), parca.clone()))
+            .collect();
+        assert!(check_restore_limits(&buyuk).is_err());
+        let tam: BTreeMap<String, String> = (0..12)
+            .map(|i| (format!("b/{i}.md"), parca.clone()))
+            .collect();
+        assert!(check_restore_limits(&tam).is_ok());
     }
 
     #[test]

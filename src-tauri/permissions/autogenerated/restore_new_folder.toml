@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-restore-new-folder"
+description = "Enables the restore_new_folder command without any pre-configured scope."
+commands.allow = ["restore_new_folder"]
+
+[[permission]]
+identifier = "deny-restore-new-folder"
+description = "Denies the restore_new_folder command without any pre-configured scope."
+commands.deny = ["restore_new_folder"]
