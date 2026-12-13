@@ -781,6 +781,30 @@ export const tr = {
       lacivert: "Gece mavisi, mor vurgu",
     },
   },
+  /** Faz 10: Ayarlar, pencereler ve ilk açılışın yeni görünümündeki metinler. */
+  ayarlar2: {
+    subtitle:
+      "Hesaplar, kategoriler, görünüm ve yedekler. Değişiklikler hemen dosyalarına yazılır.",
+    hints: {
+      accounts: "Bakiyen bu hesapların toplamıdır.",
+      categories: "Harcama ve gelirleri gruplar; kullanılan kategori silinemez.",
+      general: "Dil, hitap ve aylık değişken bütçe.",
+    },
+    colAccount: "Hesap",
+    colType: "Tür",
+    colOpening: "Açılış bakiyesi",
+    noOpening: "yok",
+    addAccount: "Hesap ekle",
+    addCategory: "Kategori ekle",
+    categoryUses: (n: number) => (n === 0 ? "kullanılmıyor" : `${n} kayıt`),
+    backupTitle: "Tam yedek",
+    backupHint: "Klasörün tamamı tek dosyada; istersen parolayla şifrelenir.",
+    exportTitle: "Dışa aktar",
+    exportHint: "Başka bir uygulamada açmak ya da Excel'de incelemek için.",
+    importTitle: "İçe al",
+    importHint: "Yedekten geri yükle ya da bankanın CSV ekstresini ekle; önce önizlenir.",
+    step: (n: number, total: number) => `${n}/${total}`,
+  },
 };
 
 export type Dict = typeof tr;

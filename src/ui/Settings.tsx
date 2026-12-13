@@ -1,5 +1,5 @@
 /**
- * Ayarlar sayfası: solda yapışkan içindekiler listesi, sağda tek sütun bölümler. Hesap,
+ * Ayarlar sayfası: solda yapışkan içindekiler listesi, sağda her bölüm bir kart. Hesap,
  * kategori ve genel ayar formları Views.tsx'te; bu dosya düzeni, özellik anahtarlarını ve veri
  * klasörü bilgisini çizer.
  */
@@ -39,11 +39,14 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
   const saveConfig = (c: ScryeData["config"], done: string) => run(() => store.saveConfig(c), done);
 
   return (
-    <div className="px-8 pt-7 pb-24" data-testid="settings">
-      <h1 className="font-display mb-10 text-[44px] leading-none font-medium">{s.title}</h1>
-      <div className="grid grid-cols-[180px_minmax(0,760px)] gap-12 max-[900px]:grid-cols-1">
-        <nav aria-label={s.contents} className="sticky top-8 self-start max-[900px]:hidden">
-          <ul className="m-0 grid list-none gap-0.5 p-0">
+    <div className="px-8 pt-6 pb-24" data-testid="settings">
+      <header className="mb-7">
+        <h1 className="text-[30px] leading-tight font-bold tracking-tight">{s.title}</h1>
+        <p className="text-soluk mt-1 text-sm">{t.ayarlar2.subtitle}</p>
+      </header>
+      <div className="grid grid-cols-[200px_minmax(0,820px)] gap-8 max-[900px]:grid-cols-1">
+        <nav aria-label={s.contents} className="sticky top-6 self-start max-[900px]:hidden">
+          <ul className="m-0 grid list-none gap-1 p-0">
             {SECTIONS.map((id) => (
               <li key={id}>
                 <a
@@ -51,10 +54,10 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
                   onClick={(e) => goTo(e, id)}
                   aria-current={active === id ? "location" : undefined}
                   className={cn(
-                    "block border-l-2 py-1.5 pl-3 text-[15px] transition-colors focus-visible:outline-2",
+                    "block rounded-full px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-2",
                     active === id
-                      ? "border-pirinc text-pirinc"
-                      : "text-soluk hover:text-foreground border-transparent",
+                      ? "bg-pirinc/12 text-pirinc"
+                      : "text-soluk hover:bg-card hover:text-foreground",
                   )}
                 >
                   {s.sections[id]}
@@ -64,8 +67,8 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
           </ul>
         </nav>
 
-        <div>
-          <Section id="accounts">
+        <div className="grid gap-5">
+          <Section id="accounts" hint={t.ayarlar2.hints.accounts}>
             <AccountsSection
               data={data}
               today={today}
@@ -73,18 +76,17 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
               save={(list, done) => run(() => store.saveAccounts(list), done)}
             />
           </Section>
-          <Section id="categories">
+          <Section id="categories" hint={t.ayarlar2.hints.categories}>
             <CategoriesSection data={data} save={saveConfig} />
           </Section>
-          <Section id="general">
+          <Section id="general" hint={t.ayarlar2.hints.general}>
             <SettingsSection data={data} save={saveConfig} />
           </Section>
           <Section id="appearance">
             <ThemeSection />
           </Section>
-          <Section id="features">
-            <p className="text-soluk mb-2 max-w-[62ch] text-sm">{s.featuresIntro}</p>
-            <ul className="m-0 list-none p-0" data-testid="features">
+          <Section id="features" hint={s.featuresIntro}>
+            <ul className="m-0 -my-3 list-none divide-y p-0" data-testid="features">
               <FeatureRow
                 feature="cards"
                 name={s.cards}
@@ -109,29 +111,28 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
               adoptDir={state.adoptDir}
             />
           </Section>
-          <Section id="folder">
-            {IN_TAURI ? (
-              <>
-                <p className="text-soluk mb-2 text-sm">{s.folderIntro}</p>
-                <p
-                  className="text-soluk mb-4 text-[17px] break-all select-text"
-                  data-testid="data-dir"
-                >
-                  {state.dir?.path}
-                </p>
+          <Section id="folder" hint={IN_TAURI ? s.folderIntro : undefined}>
+            <div className="flex flex-wrap items-center gap-3">
+              <p
+                className="bg-foreground/4 m-0 flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm break-all select-text"
+                data-testid="data-dir"
+              >
+                <FolderOpen aria-hidden className="text-soluk size-4 shrink-0" />
+                <span className={cn(!IN_TAURI && "text-soluk")}>
+                  {IN_TAURI || !IS_DEMO ? state.dir?.path : s.demoFolder}
+                </span>
+              </p>
+              {IN_TAURI && (
                 <Button
                   variant="outline"
+                  size="lg"
                   onClick={() => void state.pickDir()}
                   data-testid="change-dir"
                 >
                   <FolderOpen /> {s.changeFolder}
                 </Button>
-              </>
-            ) : (
-              <p className="text-soluk" data-testid="data-dir">
-                {IS_DEMO ? s.demoFolder : state.dir?.path}
-              </p>
-            )}
+              )}
+            </div>
           </Section>
         </div>
       </div>
@@ -139,17 +140,21 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
   );
 }
 
-function Section({ id, children }: { id: SectionId; children: ReactNode }) {
+/** Ayarlar bölümü: başlık satırı (ad, kısa açıklama) ve altında içerik, tek kartta. */
+function Section({ id, hint, children }: { id: SectionId; hint?: string; children: ReactNode }) {
   const t = useT();
   return (
     <section
       id={anchor(id)}
       aria-labelledby={`${anchor(id)}-title`}
-      className="mt-12 scroll-mt-8 border-t pt-10 first:mt-0 first:border-t-0 first:pt-0"
+      className="bg-card scroll-mt-6 rounded-xl border p-6 shadow-(--golge)"
     >
-      <h2 id={`${anchor(id)}-title`} className="font-display mb-4 text-[30px] font-medium">
-        {t.settingsPage.sections[id]}
-      </h2>
+      <header className="mb-5">
+        <h2 id={`${anchor(id)}-title`} className="text-[17px] leading-tight font-bold">
+          {t.settingsPage.sections[id]}
+        </h2>
+        {hint && <p className="text-soluk mt-1 max-w-[64ch] text-sm">{hint}</p>}
+      </header>
       {children}
     </section>
   );
@@ -172,16 +177,20 @@ function FeatureRow({
   const id = `feature-${feature}`;
   const locked = note !== undefined;
   return (
-    <li className="border-b last:border-b-0">
+    <li>
       <label className={cn("flex items-start gap-6 py-4", !locked && "cursor-pointer")}>
         <span className="flex-1">
-          <span id={`${id}-name`} className="block text-[17px] font-normal">
+          <span id={`${id}-name`} className="block text-[15px] font-semibold">
             {name}
           </span>
           <span id={`${id}-desc`} className="text-soluk mt-0.5 block text-sm">
             {description}
           </span>
-          {note && <span className="text-soluk mt-1.5 block text-xs italic">{note}</span>}
+          {note && (
+            <span className="bg-yuzey-2 text-soluk mt-2 inline-block rounded-full px-2.5 py-0.5 text-xs font-medium">
+              {note}
+            </span>
+          )}
         </span>
         <Switch
           checked={on}

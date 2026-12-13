@@ -9,10 +9,11 @@ export function DemoBanner() {
     <div
       role="note"
       data-testid="demo-banner"
-      className="text-soluk flex flex-wrap items-baseline justify-center gap-x-2 border-b border-[var(--cizgi)] bg-popover px-8 py-1.5 text-center text-sm"
+      className="text-soluk bg-card flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 border-b px-8 py-2 text-center text-[13px]"
     >
-      <span className="font-display text-[var(--pirinc)] italic">{d.label}</span>
-      <span aria-hidden>·</span>
+      <span className="bg-pirinc/14 text-pirinc rounded-full px-2.5 py-0.5 text-xs font-bold">
+        {d.label}
+      </span>
       <span>{d.note}</span>
       <span aria-hidden>·</span>
       {DEMO_DOWNLOAD_URL ? (
@@ -20,12 +21,12 @@ export function DemoBanner() {
           href={DEMO_DOWNLOAD_URL}
           target="_blank"
           rel="noreferrer"
-          className="text-[var(--kemik)] underline decoration-[var(--pirinc)] underline-offset-4 hover:text-[var(--pirinc)]"
+          className="text-foreground decoration-pirinc hover:text-pirinc font-semibold underline underline-offset-4"
         >
           {d.download}
         </a>
       ) : (
-        <span className="text-[var(--kemik)]">{d.downloadText}</span>
+        <span className="text-foreground font-semibold">{d.downloadText}</span>
       )}
     </div>
   );

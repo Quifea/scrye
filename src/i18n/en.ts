@@ -773,4 +773,28 @@ export const en: Dict = {
       lacivert: "Midnight blue, violet accent",
     },
   },
+  /** Phase 10: strings for the new look of Settings, dialogs and first run. */
+  ayarlar2: {
+    subtitle:
+      "Accounts, categories, appearance and backups. Changes are written to your files at once.",
+    hints: {
+      accounts: "Your balance is the sum of these accounts.",
+      categories: "Groups spending and income; a category in use can't be removed.",
+      general: "Language, how we address you and the monthly variable budget.",
+    },
+    colAccount: "Account",
+    colType: "Type",
+    colOpening: "Opening balance",
+    noOpening: "none",
+    addAccount: "Add account",
+    addCategory: "Add category",
+    categoryUses: (n: number) => (n === 0 ? "not used" : `${n} ${n === 1 ? "record" : "records"}`),
+    backupTitle: "Full backup",
+    backupHint: "The whole folder in one file; optionally encrypted with a password.",
+    exportTitle: "Export",
+    exportHint: "To open in another app or look through in Excel.",
+    importTitle: "Import",
+    importHint: "Restore from a backup or add your bank's CSV statement; previewed first.",
+    step: (n: number, total: number) => `${n}/${total}`,
+  },
 };

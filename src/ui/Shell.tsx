@@ -235,20 +235,26 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
       <main className="mx-auto max-w-[1280px]">
         {problems.length > 0 && (
           <div
-            className="bg-sayfa border-muhur mx-8 mt-5 rounded-r-md border-l-[3px] px-4 py-3"
+            className="border-muhur/35 bg-muhur/8 mx-8 mt-2 mb-2 flex gap-3.5 rounded-xl border px-5 py-4"
             role="alert"
             data-testid="issues"
           >
-            <p className="flex items-center gap-2 font-medium">
-              <AlertTriangle className="text-muhur-acik size-4" /> {t.shell.issues(problems.length)}
-            </p>
-            <ul className="text-soluk mt-1 text-sm">
-              {problems.slice(0, 5).map((i) => (
-                <li key={`${i.file}:${i.line}:${i.message}`}>
-                  {t.common.file(i.file, i.line)}: {i.message}
-                </li>
-              ))}
-            </ul>
+            <span className="bg-muhur/15 text-muhur-acik grid size-9 shrink-0 place-items-center rounded-full">
+              <AlertTriangle aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0 pt-1.5">
+              <p className="text-[15px] font-semibold">{t.shell.issues(problems.length)}</p>
+              <ul className="text-soluk m-0 mt-1.5 grid list-none gap-0.5 p-0 text-[13px]">
+                {problems.slice(0, 5).map((i) => (
+                  <li key={`${i.file}:${i.line}:${i.message}`} className="break-words">
+                    <span className="text-foreground font-medium">
+                      {t.common.file(i.file, i.line)}
+                    </span>
+                    : {i.message}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
 

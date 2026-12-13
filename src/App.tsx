@@ -9,10 +9,12 @@ import { useScrye } from "./ui/useScrye";
 import { DemoBanner } from "./demo/DemoBanner";
 import { IS_DEMO } from "./demo/mode";
 import { useT } from "./i18n/react";
+import { useTheme } from "./ui/theme";
 
 export default function App() {
   const state = useScrye();
   const t = useT();
+  const theme = useTheme();
   const { dir, dirKnown, data } = state;
 
   let body;
@@ -35,13 +37,24 @@ export default function App() {
     <>
       {IS_DEMO && <DemoBanner />}
       {body}
+      {/* Bildirimler temanın açılır yüzeyinde; Gün temasında açık, diğerlerinde koyu. */}
       <Toaster
-        theme="dark"
+        theme={theme === "gun" ? "light" : "dark"}
         position="bottom-right"
+        gap={10}
         toastOptions={{
           classNames: {
-            toast: "!bg-popover !border-[var(--cizgi)] !text-[var(--kemik)] !font-sans",
-            actionButton: "!bg-[var(--pirinc)] !text-[var(--murekkep)]",
+            toast:
+              "!bg-popover !border-border !text-foreground !font-sans !rounded-xl !px-4 !py-3.5 !shadow-lg !gap-3",
+            title: "!font-semibold !text-sm",
+            description: "!text-soluk !text-[13px]",
+            success: "[&_[data-icon]]:!text-yosun",
+            error: "[&_[data-icon]]:!text-muhur-acik",
+            warning: "[&_[data-icon]]:!text-uyari",
+            info: "[&_[data-icon]]:!text-pirinc",
+            actionButton:
+              "!bg-pirinc !text-vurgu-yazi !rounded-full !h-7 !px-3 !text-xs !font-semibold",
+            cancelButton: "!bg-yuzey-2 !text-foreground !rounded-full !h-7 !px-3 !text-xs",
           },
         }}
       />
