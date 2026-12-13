@@ -122,15 +122,25 @@ async function main() {
         .join(", ")}`,
     );
   await page.waitForLoadState("domcontentloaded");
-  // Adımlar Türkçe metinle yazıldı: arayüz dili sistem diline bağlı olmasın.
-  if ((await page.evaluate(() => localStorage.getItem("scrye.lang"))) !== "tr") {
-    await page.evaluate(() => localStorage.setItem("scrye.lang", "tr"));
+  // Adımlar Türkçe metinle yazıldı: arayüz dili sistem diline bağlı olmasın. Senaryo (adım 7)
+  // varsayılan kapalı bir özellik; duman testi onu da dener.
+  const prefs = await page.evaluate(() => [
+    localStorage.getItem("scrye.lang"),
+    localStorage.getItem("scrye.ozellikler"),
+  ]);
+  if (prefs[0] !== "tr" || prefs[1] !== '{"scenario":true}') {
+    await page.evaluate(() => {
+      localStorage.setItem("scrye.lang", "tr");
+      localStorage.setItem("scrye.ozellikler", '{"scenario":true}');
+    });
     await page.reload();
     await page.waitForLoadState("domcontentloaded");
   }
 
-  // 1. Örnek klasör hatasız yüklendi: Almanak takvimi ve 5 kalem.
-  await page.getByTestId("calendar").waitFor({ timeout: 60_000 });
+  // 1. Örnek klasör hatasız yüklendi: açılış ekranı Defter; Takvim ve 5 kalem.
+  await page.getByTestId("ledger").waitFor({ timeout: 60_000 });
+  await page.getByTestId("nav-almanac").click();
+  await page.getByTestId("calendar").waitFor({ timeout: STEP_TIMEOUT });
   if (await page.getByTestId("issues").isVisible()) throw new Error("Örnek veride sorun görünüyor");
   await page.screenshot({ path: join(OUT, "1-almanak.png"), fullPage: true });
   await page.getByTestId("nav-items").click();
@@ -294,7 +304,7 @@ async function main() {
   await page.getByTestId("privacy-toggle").click();
   await until("tutarlar açık", async () => !(await prophecy()).includes("••••"));
 
-  await page.getByTestId("nav-accounts").click();
+  await page.getByTestId("nav-settings").click();
   await page.getByTestId("transfer").waitFor({ timeout: STEP_TIMEOUT });
   const zipPath = join(transferDir, "disa-aktar.zip");
   await page.getByTestId("backup-save").click();

@@ -1,9 +1,9 @@
 /**
- * Kod bölme: açılış ekranı Almanak olduğu için diğer sayfalar ve komut menüsü ayrı parçalarda
+ * Kod bölme: açılış ekranı Defter olduğu için diğer sayfalar ve komut menüsü ayrı parçalarda
  * durur ve ilk kez gösterildiklerinde yüklenir. Shell bunları asıllarıyla aynı adlarla alır;
  * sayfa çiziminde değişiklik gerekmez.
  *
- * - Defter, Düzenli, İşlemler/Hesaplar: ilk tıklamada yüklenir.
+ * - Takvim (Almanak), Düzenli, İşlemler/Ayarlar: ilk tıklamada yüklenir.
  * - Transfer (yedek, içe/dışa aktarma): fflate ve şifreleme yalnız burada gerekir.
  * - Komut menüsü (cmdk + bağımlılıkları) ve kalem penceresi: ilk açılışta yüklenir.
  *
@@ -24,7 +24,7 @@ import type * as Item from "./ItemDialog";
 import { IS_DEMO } from "../demo/mode";
 
 const loadViews = () => import("./Views");
-const loadLedger = () => import("./LedgerView");
+const loadAlmanac = () => import("./Almanac");
 const loadRecurring = () => import("./Recurring");
 const loadTransfer = () => import("./Transfer");
 const loadCommand = () => import("@/components/ui/command");
@@ -58,12 +58,12 @@ export const TransactionsView = deferred(
   () => loadViews().then((m) => m.TransactionsView),
   <PageFallback />,
 );
-export const LedgerView = deferred(() => loadLedger().then((m) => m.LedgerView), <PageFallback />);
+export const Almanac = deferred(() => loadAlmanac().then((m) => m.Almanac), <PageFallback />);
 export const RecurringView = deferred(
   () => loadRecurring().then((m) => m.RecurringView),
   <PageFallback />,
 );
-/** Hesaplar sayfasının altında; yüksekliği belirsiz olduğu için boş yer tutmaz. */
+/** Ayarlar sayfasının altında; yüksekliği belirsiz olduğu için boş yer tutmaz. */
 export const TransferSection = deferred(() => loadTransfer().then((m) => m.TransferSection), null);
 
 /**
@@ -105,7 +105,7 @@ export function ItemDialog(props: ComponentProps<typeof Item.ItemDialog>) {
 if (IS_DEMO && typeof window !== "undefined") {
   const prefetch = () => {
     for (const load of [
-      loadLedger,
+      loadAlmanac,
       loadRecurring,
       loadViews,
       loadTransfer,

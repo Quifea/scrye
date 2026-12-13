@@ -185,11 +185,11 @@ export const tr = {
   },
   shell: {
     pages: {
-      almanac: "Almanak",
+      almanac: "Takvim",
       ledger: "Defter",
       items: "Düzenli",
       transactions: "İşlemler",
-      accounts: "Hesaplar",
+      settings: "Ayarlar",
     },
     sections: "Bölümler",
     readOnly: "Salt okunur",
@@ -221,7 +221,7 @@ export const tr = {
     addInstallment: "Taksit / kredi ekle",
     addRecurringIncome: "Tekrarlı gelir (maaş…)",
     goItems: "Düzenli (abonelik, taksit, fatura)",
-    goAccounts: "Hesaplar ve ayarlar",
+    goAccounts: "Ayarlar (hesaplar, kategoriler, yedek)",
     changeFolder: "Veri klasörünü değiştir",
     /** Öbür dile geçiren komut, o dilde de okunur. */
     switchLang: "Dil: English",

@@ -43,6 +43,8 @@ interface Props {
   setMonth: (ym: string) => void;
   onPay: (events: ForecastEvent[]) => void;
   onEditPay: (event: ForecastEvent) => void;
+  /** Ayarlar > Özellikler'den açılır; kapalıyken "Ya bunu alırsam?" görünmez. */
+  scenarioEnabled: boolean;
 }
 
 interface CellEvent {
@@ -80,6 +82,7 @@ export function Almanac({
   setMonth,
   onPay,
   onEditPay,
+  scenarioEnabled,
 }: Props) {
   const t = useT();
   const lang = useLang();
@@ -118,7 +121,7 @@ export function Almanac({
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 px-8 pt-7 pb-10 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
-      <main>
+      <div>
         <div className="flex items-baseline gap-4">
           <h1
             className="font-display text-[52px] leading-none font-medium"
@@ -196,7 +199,11 @@ export function Almanac({
           setMonth={setMonth}
           compare={alt}
           compareText={alt ? (n) => scenarioSentence(forecast, alt, n) : undefined}
-          scenario={<ScenarioBar data={data} today={today} onChange={setScenario} />}
+          scenario={
+            scenarioEnabled ? (
+              <ScenarioBar data={data} today={today} onChange={setScenario} />
+            ) : undefined
+          }
         />
 
         <div
@@ -302,7 +309,7 @@ export function Almanac({
         </div>
 
         <DashCards data={data} forecast={forecast} month={month} today={today} />
-      </main>
+      </div>
 
       <Upcoming data={data} forecast={forecast} onPay={onPay} onEditPay={onEditPay} />
     </div>

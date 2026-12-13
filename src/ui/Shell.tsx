@@ -10,13 +10,14 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  Settings,
   Languages,
   ListChecks,
   Plus,
   Receipt,
   Wallet,
 } from "lucide-react";
-import type { ForecastEvent } from "@/core";
+import type { Forecast, ForecastEvent } from "@/core";
 import type { RuleItem, ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +33,9 @@ import {
 import { cn } from "@/lib/utils";
 import { setLang } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
-import { Almanac } from "./Almanac";
 import type { ItemDraft } from "./ItemDialog";
+import { useFeatures } from "./features";
+import { LedgerView } from "./LedgerView";
 import { Mark } from "./Mark";
 import { buildForecast, currentBalance, money, setAmountsHidden } from "./model";
 import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
@@ -41,24 +43,26 @@ import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
 import {
   AccountsView,
+  Almanac,
   ItemDialog,
-  LedgerView,
   RecurringView,
   TransactionsView,
   TransferSection,
 } from "./lazyViews";
 
-type Page = "almanac" | "ledger" | "items" | "transactions" | "accounts";
+type Page = "ledger" | "almanac" | "items" | "transactions" | "settings";
 
 const PRIVACY_KEY = "scrye.gizlilik";
 
-const PAGES: Page[] = ["almanac", "ledger", "items", "transactions", "accounts"];
+/** Üst çubuktaki sekmeler; Ayarlar dişli düğmesiyle, İşlemler Ctrl K ile açılır. */
+const TABS: Page[] = ["ledger", "almanac", "items"];
 
 export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const { store, run, today } = state;
   const t = useT();
   const lang = useLang();
-  const [page, setPage] = useState<Page>("almanac");
+  const [page, setPage] = useState<Page>("ledger");
+  const features = useFeatures(data);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tx, setTx] = useState<TxDraft | null>(null);
   const [item, setItem] = useState<ItemDraft | null>(null);
@@ -72,16 +76,22 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
     });
 
   const balance = useMemo(() => currentBalance(data, today), [data, today]);
-  const forecast = useMemo(() => {
+  const forecastResult = useMemo((): { ok: Forecast } | { error: string } => {
     try {
-      return buildForecast(data, today, 120);
+      return { ok: buildForecast(data, today, 120) };
     } catch (err) {
-      toast.error(t.shell.forecastFailed(String(err)));
-      return null;
+      return { error: String(err) };
     }
     // Dil değişince kalem adı olmayan işlemlerin ("Harcama") adı da değişsin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, today, lang]);
+  const forecast = "ok" in forecastResult ? forecastResult.ok : null;
+  const forecastError = "error" in forecastResult ? forecastResult.error : null;
+  // Bildirim çizimde değil etkide: geliştirme modunda iki kez çıkmasın.
+  useEffect(() => {
+    if (forecastError) toast.error(t.shell.forecastFailed(forecastError));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [forecastError]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -140,125 +150,142 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
 
   return (
     <div className="min-h-screen">
-      <header className="flex items-center gap-7 border-b px-8 py-4">
-        <Mark />
-        <nav aria-label={t.shell.sections} className="flex gap-1">
-          {PAGES.map((p) => (
-            <button
-              key={p}
-              type="button"
-              aria-current={page === p ? "page" : undefined}
-              onClick={() => setPage(p)}
-              data-testid={`nav-${p}`}
-              className={cn(
-                "text-soluk hover:text-foreground cursor-pointer rounded-md px-3 py-1.5 focus-visible:outline-2",
-                page === p && "bg-sayfa text-foreground shadow-[inset_0_-2px_0_var(--pirinc)]",
-              )}
-            >
-              {t.shell.pages[p]}
-            </button>
-          ))}
-        </nav>
-        <div className="flex-1" />
-        {data.readOnly && <span className="text-muhur-acik text-sm">{t.shell.readOnly}</span>}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={togglePrivacy}
-          aria-pressed={hidden}
-          aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
-          title={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
-          className={hidden ? "text-pirinc" : "text-soluk"}
-          data-testid="privacy-toggle"
-        >
-          {hidden ? <EyeOff /> : <Eye />}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() => setCommandOpen(true)}
-          className="text-soluk"
-          aria-label={t.shell.commandMenu}
-        >
-          Ctrl K
-        </Button>
-        <Button onClick={newExpense} disabled={data.readOnly} data-testid="add-expense">
-          <Plus /> {t.shell.addExpense}
-        </Button>
+      <header className="border-b">
+        <div className="mx-auto flex max-w-[1240px] items-center gap-7 px-8 py-4">
+          <Mark />
+          <nav aria-label={t.shell.sections} className="flex gap-1">
+            {TABS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                aria-current={page === p ? "page" : undefined}
+                onClick={() => setPage(p)}
+                data-testid={`nav-${p}`}
+                className={cn(
+                  "text-soluk hover:text-foreground cursor-pointer rounded-md px-3 py-1.5 focus-visible:outline-2",
+                  page === p && "bg-sayfa text-foreground shadow-[inset_0_-2px_0_var(--pirinc)]",
+                )}
+              >
+                {t.shell.pages[p]}
+              </button>
+            ))}
+          </nav>
+          <div className="flex-1" />
+          {data.readOnly && <span className="text-muhur-acik text-sm">{t.shell.readOnly}</span>}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setPage("settings")}
+            aria-current={page === "settings" ? "page" : undefined}
+            aria-label={t.shell.pages.settings}
+            title={t.shell.pages.settings}
+            className={page === "settings" ? "text-pirinc" : "text-soluk"}
+            data-testid="nav-settings"
+          >
+            <Settings />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={togglePrivacy}
+            aria-pressed={hidden}
+            aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
+            title={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
+            className={hidden ? "text-pirinc" : "text-soluk"}
+            data-testid="privacy-toggle"
+          >
+            {hidden ? <EyeOff /> : <Eye />}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setCommandOpen(true)}
+            className="text-soluk"
+            aria-label={t.shell.commandMenu}
+          >
+            Ctrl K
+          </Button>
+          <Button onClick={newExpense} disabled={data.readOnly} data-testid="add-expense">
+            <Plus /> {t.shell.addExpense}
+          </Button>
+        </div>
       </header>
 
-      {problems.length > 0 && (
-        <div
-          className="bg-sayfa border-muhur mx-8 mt-5 rounded-r-md border-l-[3px] px-4 py-3"
-          role="alert"
-          data-testid="issues"
-        >
-          <p className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="text-muhur-acik size-4" /> {t.shell.issues(problems.length)}
-          </p>
-          <ul className="text-soluk mt-1 text-sm">
-            {problems.slice(0, 5).map((i) => (
-              <li key={`${i.file}:${i.line}:${i.message}`}>
-                {t.common.file(i.file, i.line)}: {i.message}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <main className="mx-auto max-w-[1240px]">
+        {problems.length > 0 && (
+          <div
+            className="bg-sayfa border-muhur mx-8 mt-5 rounded-r-md border-l-[3px] px-4 py-3"
+            role="alert"
+            data-testid="issues"
+          >
+            <p className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="text-muhur-acik size-4" /> {t.shell.issues(problems.length)}
+            </p>
+            <ul className="text-soluk mt-1 text-sm">
+              {problems.slice(0, 5).map((i) => (
+                <li key={`${i.file}:${i.line}:${i.message}`}>
+                  {t.common.file(i.file, i.line)}: {i.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-      {page === "almanac" &&
-        (forecast ? (
-          <Almanac
+        {page === "almanac" &&
+          (forecast ? (
+            <Almanac
+              data={data}
+              today={today}
+              balance={balance}
+              forecast={forecast}
+              month={month}
+              setMonth={setMonth}
+              onPay={pay}
+              onEditPay={(event) => setTx({ mode: "pay", event })}
+              scenarioEnabled={features.scenario}
+            />
+          ) : (
+            <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>
+          ))}
+        {page === "items" && (
+          <RecurringView
             data={data}
             today={today}
-            balance={balance}
-            forecast={forecast}
-            month={month}
-            setMonth={setMonth}
-            onPay={pay}
-            onEditPay={(event) => setTx({ mode: "pay", event })}
+            onNew={(kind, group) => setItem({ mode: "new", kind, group })}
+            onEdit={(i) => setItem({ mode: "edit", item: i })}
           />
-        ) : (
-          <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>
-        ))}
-      {page === "items" && (
-        <RecurringView
-          data={data}
-          today={today}
-          onNew={(kind, group) => setItem({ mode: "new", kind, group })}
-          onEdit={(i) => setItem({ mode: "edit", item: i })}
-        />
-      )}
-      {page === "ledger" && (
-        <LedgerView
-          data={data}
-          today={today}
-          store={store}
-          run={run}
-          onEditTx={(t) => setTx({ mode: "edit", tx: t })}
-        />
-      )}
-      {page === "transactions" && (
-        <TransactionsView
-          data={data}
-          today={today}
-          onNew={newExpense}
-          onEdit={(t) => setTx({ mode: "edit", tx: t })}
-        />
-      )}
-      {page === "accounts" && (
-        <>
-          <AccountsView data={data} today={today} store={store} run={run} />
-          <div className="max-w-5xl px-8 pb-12">
-            <TransferSection
-              data={data}
-              store={store}
-              today={today}
-              run={run}
-              adoptDir={state.adoptDir}
-            />
-          </div>
-        </>
-      )}
+        )}
+        {page === "ledger" && (
+          <LedgerView
+            data={data}
+            today={today}
+            store={store}
+            run={run}
+            onEditTx={(t) => setTx({ mode: "edit", tx: t })}
+          />
+        )}
+        {page === "transactions" && (
+          <TransactionsView
+            data={data}
+            today={today}
+            onNew={newExpense}
+            onEdit={(t) => setTx({ mode: "edit", tx: t })}
+          />
+        )}
+        {page === "settings" && (
+          <>
+            <AccountsView data={data} today={today} store={store} run={run} />
+            <div className="max-w-5xl px-8 pb-12">
+              <TransferSection
+                data={data}
+                store={store}
+                today={today}
+                run={run}
+                adoptDir={state.adoptDir}
+              />
+            </div>
+          </>
+        )}
+      </main>
 
       <TxDialog
         draft={tx}
@@ -338,11 +365,11 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
               </CommandItem>
             </CommandGroup>
             <CommandGroup heading={t.command.groupGo}>
-              <CommandItem onSelect={() => go("almanac")}>
-                <CalendarDays /> {t.shell.pages.almanac}
-              </CommandItem>
               <CommandItem onSelect={() => go("ledger")}>
                 <BookOpen /> {t.shell.pages.ledger}
+              </CommandItem>
+              <CommandItem onSelect={() => go("almanac")}>
+                <CalendarDays /> {t.shell.pages.almanac}
               </CommandItem>
               <CommandItem onSelect={() => go("items")}>
                 <ListChecks /> {t.command.goItems}
@@ -350,7 +377,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
               <CommandItem onSelect={() => go("transactions")}>
                 <Receipt /> {t.shell.pages.transactions}
               </CommandItem>
-              <CommandItem onSelect={() => go("accounts")}>
+              <CommandItem onSelect={() => go("settings")}>
                 <Wallet /> {t.command.goAccounts}
               </CommandItem>
               {IN_TAURI && (

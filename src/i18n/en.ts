@@ -173,11 +173,11 @@ export const en: Dict = {
   },
   shell: {
     pages: {
-      almanac: "Almanac",
+      almanac: "Calendar",
       ledger: "Ledger",
       items: "Recurring",
       transactions: "Transactions",
-      accounts: "Accounts",
+      settings: "Settings",
     },
     sections: "Sections",
     readOnly: "Read-only",
@@ -210,7 +210,7 @@ export const en: Dict = {
     addInstallment: "Add instalment / loan",
     addRecurringIncome: "Recurring income (salary…)",
     goItems: "Recurring (subscriptions, instalments, bills)",
-    goAccounts: "Accounts and settings",
+    goAccounts: "Settings (accounts, categories, backup)",
     changeFolder: "Change data folder",
     switchLang: "Language: Türkçe",
     switchLangKeywords: "language dil turkish türkçe",
