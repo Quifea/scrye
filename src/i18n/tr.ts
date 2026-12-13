@@ -522,7 +522,7 @@ export const tr = {
   },
   views: {
     items: "Kalemler",
-    noItems: "Henüz kalem yok. Maaşını ve kiranı ekleyerek başla; Almanak gerisini hesaplar.",
+    noItems: "Henüz kalem yok. Maaşını ve kiranı ekleyerek başla; Takvim gerisini hesaplar.",
     transactions: "İşlemler",
     actualLead: "Gerçekleşen:",
     actualIncome: "gelir,",

@@ -507,7 +507,7 @@ export const en: Dict = {
   },
   views: {
     items: "Items",
-    noItems: "No items yet. Start with your salary and rent; the Almanac does the rest.",
+    noItems: "No items yet. Start with your salary and rent; the Calendar does the rest.",
     transactions: "Transactions",
     actualLead: "Actual:",
     actualIncome: "income,",
