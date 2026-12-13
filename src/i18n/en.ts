@@ -155,21 +155,46 @@ export const en: Dict = {
   onboarding: {
     welcome: "Welcome to Scrye.",
     intro:
-      "A ledger that shows where your money is heading. First choose the folder your data will live in. Everything stays there as readable files; no account, no password, no internet.",
+      "Everything stays in this folder as readable files. No account, no password, no internet.",
     useDefault: "Use the Documents/Scrye folder",
     pickOther: "Choose another folder",
     suggested: "Suggested location:",
     suggestedNote:
-      ". It is created if missing. Better not to put it in your Obsidian vault: AI tools can read the vault.",
-    setupTitle: "Let's get to know you.",
+      ". Created if missing. Keep it out of your Obsidian vault: AI tools can read the vault.",
     folder: "Folder:",
     nick: "What should we call you?",
-    balance: "All the money you have right now",
-    balanceHelp: "Bank, cash, all together. You can split it into accounts later.",
+    balance: "How much do you have right now?",
+    balanceHelp:
+      "Bank and cash, all together. The Calendar looks ahead from this amount. Not sure? Leave it blank and add it later in Settings.",
     balanceError: "Enter the amount like 12500 or 12,500.50.",
-    start: "Start",
+    start: "Open the ledger",
     ready: "Scrye is ready.",
     mainAccount: "Main account",
+  },
+  firstRun: {
+    step: (n: number, total: number) => `Step ${n} of ${total}`,
+    folderQuestion: "Where should your data live?",
+    nickHelp: "Your ledger greets you by this name. Leave it blank if you like.",
+    nickPlaceholder: "Your name or nickname",
+    next: "Continue",
+    back: "Back",
+    ledgerHello: (nick?: string) =>
+      nick
+        ? `Welcome, ${nick}. Your ledger is still empty.`
+        : "Welcome. Your ledger is still empty.",
+    ledgerFirst: "Write your first expense up there.",
+    ledgerFirstHelp:
+      "Type the amount, pick a category, press Enter. Today's and this month's totals build up here.",
+    ledgerSecond: "Add your salary and rent in Recurring",
+    ledgerSecondHelp:
+      "Write down what repeats every month once; the Calendar uses it to work out what's left at month end.",
+    addIncome: "Add your salary in Recurring",
+    recurringIntro:
+      "Income and expenses that repeat every month live here. Start with your salary and rent; the Calendar does the rest.",
+    almanacHave: (amount: string) => `You have ${amount}. `,
+    almanacLink: "Add your salary and rent in Recurring",
+    almanacAfter:
+      " and the Calendar will show what's left at the end of each day, and the day you'd go negative.",
   },
   shell: {
     pages: {
@@ -399,19 +424,25 @@ export const en: Dict = {
   recurring: {
     title: "Recurring",
     sections: {
-      income: { title: "Income", empty: "Add regular income like salary, rent income or grants." },
-      bill: { title: "Bills", empty: "Electricity, water, gas, internet, phone bills." },
+      income: {
+        title: "Income",
+        empty: "Salary, grants, rent income. See in the Calendar when each one arrives.",
+      },
+      bill: {
+        title: "Bills",
+        empty: "Electricity, water, gas, internet, phone. Due dates land on the Calendar.",
+      },
       regular: {
         title: "Fixed expenses",
-        empty: "Payments that go out the same every month: rent, fees, tuition.",
+        empty: "Rent, fees, tuition. Payments that go out on the same day every month.",
       },
       subscription: {
         title: "Subscriptions",
-        empty: "Music, films, games, cloud storage… See what you pay for, all in one place.",
+        empty: "Music, streaming, games, cloud storage. See what they add up to in a year.",
       },
       installment: {
         title: "Instalments and loans",
-        empty: "See how many instalments are left and when they end.",
+        empty: "Loans, instalment purchases, debts. See how many are left and when they end.",
       },
       once: { title: "One-off", empty: "" },
     },
@@ -513,7 +544,7 @@ export const en: Dict = {
   },
   views: {
     items: "Items",
-    noItems: "No items yet. Start with your salary and rent; the Almanac does the rest.",
+    noItems: "No items yet. Start with your salary and rent; the Calendar does the rest.",
     transactions: "Transactions",
     actualLead: "Actual:",
     actualIncome: "income,",

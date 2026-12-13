@@ -236,6 +236,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
               onPay={pay}
               onEditPay={(event) => setTx({ mode: "pay", event })}
               scenarioEnabled={features.scenario}
+              onGoItems={() => setPage("items")}
             />
           ) : (
             <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>
@@ -257,6 +258,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
             onEditTx={(t) => setTx({ mode: "edit", tx: t })}
             view={ledgerView}
             onTab={(tab: LedgerTab) => setLedgerView((v) => ({ ...v, tab }))}
+            onGoItems={() => setPage("items")}
           />
         )}
         {page === "settings" && <SettingsView state={state} data={data} />}

@@ -33,6 +33,8 @@ import { monthPhrase } from "./dashboard";
 import { Horizon } from "./Horizon";
 import { ScenarioBar, scenarioSentence } from "./Scenario";
 import { Upcoming } from "./Upcoming";
+import { forecastIsEmpty } from "./firstRun";
+import { AlmanacEmpty } from "./EmptyStates";
 
 interface Props {
   data: ScryeData;
@@ -45,6 +47,8 @@ interface Props {
   onEditPay: (event: ForecastEvent) => void;
   /** Ayarlar > Özellikler'den açılır; kapalıyken "Ya bunu alırsam?" görünmez. */
   scenarioEnabled: boolean;
+  /** Tahmin boşken "Düzenli'ye ekle" yönlendirmesi için sayfa geçişi. */
+  onGoItems?: () => void;
 }
 
 interface CellEvent {
@@ -83,6 +87,7 @@ export function Almanac({
   onPay,
   onEditPay,
   scenarioEnabled,
+  onGoItems,
 }: Props) {
   const t = useT();
   const lang = useLang();
@@ -111,6 +116,8 @@ export function Almanac({
   const neg = forecast.firstNegativeDay;
   const monthNeg = forecast.days.find((d) => d.date.startsWith(month) && d.closing < 0);
   const monthClose = forecast.months.find((m) => m.month === month);
+  // Kalem yokken tahmin düz bir çizgidir: cümle, ufuk ve kartlar yerine tek yönlendirme.
+  const empty = forecastIsEmpty(forecast);
   // Takvim kayma yönü: önceki aya göre (prop değişince durumu ayarlama kalıbı).
   const [shownMonth, setShownMonth] = useState(month);
   const [slideFrom, setSlideFrom] = useState<string | null>(null);
@@ -120,7 +127,12 @@ export function Almanac({
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_300px] gap-8 px-8 pt-7 pb-10 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10">
+    <div
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_300px] gap-8 px-8 pt-7 pb-10 max-[1000px]:grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-10",
+        empty && "grid-cols-1 xl:grid-cols-1",
+      )}
+    >
       <div>
         <div className="flex items-baseline gap-4">
           <h1
@@ -154,57 +166,63 @@ export function Almanac({
           )}
         </div>
 
-        <p
-          className="font-display mt-3.5 mb-5 max-w-[60ch] text-[21px] leading-snug font-medium italic"
-          data-testid="prophecy"
-        >
-          {t.almanac.have}{" "}
-          {amountsHidden() ? (
-            <span>{HIDDEN_AMOUNT}</span>
-          ) : (
-            <NumberFlow
-              value={balance / 100}
-              locales={localeOf(lang)}
-              format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-              prefix={lang === "en" ? "₺" : undefined}
-              suffix={lang === "en" ? undefined : " ₺"}
-              className={cn(balance < 0 && "text-muhur-acik")}
-            />
-          )}
-          {lang === "en" ? "" : " "}
-          {t.almanac.haveEnd}{" "}
-          {monthNeg ? (
-            <>
-              {t.almanac.negBefore(monthPhrase(month, today))}
-              <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span>
-              {t.almanac.negAfter}
-            </>
-          ) : month >= thisMonth && monthClose ? (
-            <>{t.almanac.noNeg(monthPhrase(month, today))}</>
-          ) : null}
-          {monthClose && month >= thisMonth && (
-            <>
-              {t.almanac.closing(monthName(Number(month.slice(5, 7))))}
-              <span className={cn(monthClose.closing < 0 && "text-muhur-acik not-italic")}>
-                {money(monthClose.closing)}
-              </span>
-              .
-            </>
-          )}
-        </p>
+        {empty ? (
+          <AlmanacEmpty balance={balance} onGoItems={onGoItems} />
+        ) : (
+          <>
+            <p
+              className="font-display mt-3.5 mb-5 max-w-[60ch] text-[21px] leading-snug font-medium italic"
+              data-testid="prophecy"
+            >
+              {t.almanac.have}{" "}
+              {amountsHidden() ? (
+                <span>{HIDDEN_AMOUNT}</span>
+              ) : (
+                <NumberFlow
+                  value={balance / 100}
+                  locales={localeOf(lang)}
+                  format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
+                  prefix={lang === "en" ? "₺" : undefined}
+                  suffix={lang === "en" ? undefined : " ₺"}
+                  className={cn(balance < 0 && "text-muhur-acik")}
+                />
+              )}
+              {lang === "en" ? "" : " "}
+              {t.almanac.haveEnd}{" "}
+              {monthNeg ? (
+                <>
+                  {t.almanac.negBefore(monthPhrase(month, today))}
+                  <span className="text-muhur-acik not-italic">{dayMonth(monthNeg.date)}</span>
+                  {t.almanac.negAfter}
+                </>
+              ) : month >= thisMonth && monthClose ? (
+                <>{t.almanac.noNeg(monthPhrase(month, today))}</>
+              ) : null}
+              {monthClose && month >= thisMonth && (
+                <>
+                  {t.almanac.closing(monthName(Number(month.slice(5, 7))))}
+                  <span className={cn(monthClose.closing < 0 && "text-muhur-acik not-italic")}>
+                    {money(monthClose.closing)}
+                  </span>
+                  .
+                </>
+              )}
+            </p>
 
-        <Horizon
-          forecast={forecast}
-          month={month}
-          setMonth={setMonth}
-          compare={alt}
-          compareText={alt ? (n) => scenarioSentence(forecast, alt, n) : undefined}
-          scenario={
-            scenarioEnabled ? (
-              <ScenarioBar data={data} today={today} onChange={setScenario} />
-            ) : undefined
-          }
-        />
+            <Horizon
+              forecast={forecast}
+              month={month}
+              setMonth={setMonth}
+              compare={alt}
+              compareText={alt ? (n) => scenarioSentence(forecast, alt, n) : undefined}
+              scenario={
+                scenarioEnabled ? (
+                  <ScenarioBar data={data} today={today} onChange={setScenario} />
+                ) : undefined
+              }
+            />
+          </>
+        )}
 
         <div
           key={month}
@@ -293,7 +311,7 @@ export function Almanac({
                     {t.almanac.moreItems(events.length - 3)}
                   </span>
                 )}
-                {inMonth && day && (
+                {inMonth && day && !empty && (
                   <span
                     className={cn(
                       "mt-auto text-right text-sm",
@@ -308,10 +326,10 @@ export function Almanac({
           })}
         </div>
 
-        <DashCards data={data} forecast={forecast} month={month} today={today} />
+        {!empty && <DashCards data={data} forecast={forecast} month={month} today={today} />}
       </div>
 
-      <Upcoming data={data} forecast={forecast} onPay={onPay} onEditPay={onEditPay} />
+      {!empty && <Upcoming data={data} forecast={forecast} onPay={onPay} onEditPay={onEditPay} />}
     </div>
   );
 }

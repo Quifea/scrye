@@ -166,22 +166,43 @@ export const tr = {
   },
   onboarding: {
     welcome: "Scrye'ye hoş geldin.",
-    intro:
-      "Paranın geleceğini gösteren defterin. Önce verilerinin duracağı klasörü seç. Her şey o klasörde, okunabilir dosyalar olarak kalır; hesap, şifre ya da internet yok.",
+    intro: "Her şey bu klasörde, okunabilir dosyalar olarak durur. Hesap, şifre, internet yok.",
     useDefault: "Belgeler/Scrye klasörünü kullan",
     pickOther: "Başka klasör seç",
     suggested: "Önerilen yer:",
     suggestedNote:
-      ". Klasör yoksa oluşturulur. Obsidian kasana koymaman iyi olur: kasa yapay zekâ araçlarınca okunabiliyor.",
-    setupTitle: "Seni tanıyalım.",
+      ". Yoksa oluşturulur. Obsidian kasana koyma: kasayı yapay zekâ araçları okuyabiliyor.",
     folder: "Klasör:",
     nick: "Sana nasıl hitap edelim?",
-    balance: "Şu an elindeki toplam para",
-    balanceHelp: "Banka, nakit, hepsi bir arada. Hesapları sonra ayırabilirsin.",
+    balance: "Şu an elinde ne kadar var?",
+    balanceHelp:
+      "Banka ve nakit, hepsi bir arada. Takvim bu tutardan ileriye bakar. Bilmiyorsan boş bırak; sonra Ayarlar'dan yazarsın.",
     balanceError: "Tutarı 12500 ya da 12.500,50 gibi yaz.",
-    start: "Başla",
+    start: "Defteri aç",
     ready: "Scrye hazır.",
     mainAccount: "Ana hesap",
+  },
+  firstRun: {
+    step: (n: number, total: number) => `Adım ${n} / ${total}`,
+    folderQuestion: "Verilerin nerede dursun?",
+    nickHelp: "Defterin seni bu adla karşılar. İstersen boş bırak.",
+    nickPlaceholder: "Adın ya da takma adın",
+    next: "Devam",
+    back: "Geri",
+    ledgerHello: (nick?: string) =>
+      nick ? `Hoş geldin, ${nick}. Defterin henüz boş.` : "Hoş geldin. Defterin henüz boş.",
+    ledgerFirst: "İlk harcamanı yukarıya yaz.",
+    ledgerFirstHelp:
+      "Tutarı gir, türünü seç, Enter'a bas. Bugünün ve bu ayın toplamı burada birikir.",
+    ledgerSecond: "Maaşını ve kiranı Düzenli'ye ekle",
+    ledgerSecondHelp:
+      "Her ay tekrarlananları bir kez yazarsın; Takvim ay sonunda ne kalacağını onlardan hesaplar.",
+    addIncome: "Maaşını Düzenli'ye ekle",
+    recurringIntro:
+      "Her ay tekrarlanan gelir ve giderlerin burada durur. Maaşınla ve kiranla başla; gerisini Takvim hesaplar.",
+    almanacHave: (amount: string) => `Elinde ${amount} var. `,
+    almanacLink: "Maaşını ve kiranı Düzenli'ye ekle",
+    almanacAfter: ", Takvim her günün sonunda ne kalacağını ve eksiye düşeceğin günü göstersin.",
   },
   shell: {
     pages: {
@@ -319,7 +340,7 @@ export const tr = {
     markAll: "Hepsini işaretle",
     mark: "İşaretle",
     empty:
-      "Yaklaşan planlı kalem yok. Kira, maaş ya da abonelik gibi tekrarlananları Kalemler'den ekleyebilirsin.",
+      "Yaklaşan planlı kalem yok. Kira, maaş ya da abonelik gibi tekrarlananları Düzenli'den ekleyebilirsin.",
     futureTx: "İleri tarihli kayıtlı işlem",
     recorded: "kayıtlı",
     markAs: (name: string, date: string, income: boolean) =>
@@ -414,20 +435,23 @@ export const tr = {
     sections: {
       income: {
         title: "Gelirler",
-        empty: "Maaş, kira geliri, burs gibi düzenli gelirlerini ekle.",
+        empty: "Maaş, burs, kira geliri. Ne zaman ne geleceğini Takvim'de görürsün.",
       },
-      bill: { title: "Faturalar", empty: "Elektrik, su, doğalgaz, internet, telefon faturası." },
+      bill: {
+        title: "Faturalar",
+        empty: "Elektrik, su, doğalgaz, internet, telefon. Son ödeme günleri Takvim'e düşer.",
+      },
       regular: {
         title: "Sabit giderler",
-        empty: "Kira, aidat, okul taksidi gibi her ay aynı giden ödemeler.",
+        empty: "Kira, aidat, okul taksidi. Her ay aynı gün giden ödemeler.",
       },
       subscription: {
         title: "Abonelikler",
-        empty: "Müzik, film, oyun, bulut depolama… Nereye ne ödediğini burada gör.",
+        empty: "Müzik, dizi, oyun, bulut depolama. Yılda kaça geldiğini burada görürsün.",
       },
       installment: {
         title: "Taksitler ve krediler",
-        empty: "Kaç taksit kaldığını, ne zaman biteceğini burada gör.",
+        empty: "Kredi, taksitli alım, borç. Kaç taksit kaldığını ve ne zaman biteceğini görürsün.",
       },
       once: { title: "Tek seferlik", empty: "" },
     },
@@ -528,7 +552,7 @@ export const tr = {
   },
   views: {
     items: "Kalemler",
-    noItems: "Henüz kalem yok. Maaşını ve kiranı ekleyerek başla; Almanak gerisini hesaplar.",
+    noItems: "Henüz kalem yok. Maaşını ve kiranı ekleyerek başla; Takvim gerisini hesaplar.",
     transactions: "İşlemler",
     actualLead: "Gerçekleşen:",
     actualIncome: "gelir,",

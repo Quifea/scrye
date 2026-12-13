@@ -18,6 +18,7 @@ import {
 } from "./ledger";
 import { dayMonth, describeRule, fullDate, money, moneyShort } from "./model";
 import { useT } from "@/i18n/react";
+import { recurringIsEmpty } from "./firstRun";
 
 interface Props {
   data: ScryeData;
@@ -49,6 +50,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
     totals.subscription.monthly +
     totals.installment.monthly;
   const purchaseMonthly = activePurchases.reduce((s, p) => s + p.per, 0);
+  const nothing = recurringIsEmpty(rows.length, purchases.length);
 
   return (
     <div className="max-w-5xl px-8 pt-7 pb-12" data-testid="recurring">
@@ -70,22 +72,31 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
           </Button>
         </div>
       </div>
-      <p
-        className="font-display mb-8 max-w-[70ch] text-[21px] leading-snug"
-        data-testid="recurring-summary"
-      >
-        {rc.summary(moneyShort(expenseMonthly + purchaseMonthly))}
-        {totals.income.monthly > 0 && rc.summaryIncome(moneyShort(totals.income.monthly))}.
-        {totals.subscription.count > 0 && (
-          <span className="text-soluk">
-            {rc.summarySubs(
-              moneyShort(totals.subscription.monthly),
-              totals.subscription.count,
-              moneyShort(totals.subscription.yearly),
-            )}
-          </span>
-        )}
-      </p>
+      {nothing ? (
+        <p
+          className="font-display mb-8 max-w-[62ch] text-[21px] leading-snug"
+          data-testid="recurring-empty"
+        >
+          {tt.firstRun.recurringIntro}
+        </p>
+      ) : (
+        <p
+          className="font-display mb-8 max-w-[70ch] text-[21px] leading-snug"
+          data-testid="recurring-summary"
+        >
+          {rc.summary(moneyShort(expenseMonthly + purchaseMonthly))}
+          {totals.income.monthly > 0 && rc.summaryIncome(moneyShort(totals.income.monthly))}.
+          {totals.subscription.count > 0 && (
+            <span className="text-soluk">
+              {rc.summarySubs(
+                moneyShort(totals.subscription.monthly),
+                totals.subscription.count,
+                moneyShort(totals.subscription.yearly),
+              )}
+            </span>
+          )}
+        </p>
+      )}
 
       {SECTIONS.map((s) => {
         const list = rows.filter((r) => r.group === s.group);
@@ -96,11 +107,13 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
         const isInstallment = s.group === "installment";
         if (s.group === "once" && list.length === 0) return null;
         const hasPurchases = isInstallment && purchases.length > 0;
+        // Boş grupta "+ ekle" başlıkta değil, ne işe yaradığını anlatan satırın yanında.
+        const showEmpty = live.length === 0 && !hasPurchases && !!empty;
         return (
           <section key={s.group} className="mb-10" data-testid={`group-${s.group}`}>
             <div className="mb-1 flex items-baseline gap-3 border-b pb-1">
               <h2 className="font-display text-pirinc text-[26px] font-medium italic">{title}</h2>
-              {s.add && (
+              {s.add && !showEmpty && (
                 <button
                   type="button"
                   onClick={() => {
@@ -133,8 +146,24 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                 </span>
               )}
             </div>
-            {live.length === 0 && !hasPurchases && empty && (
-              <p className="text-soluk py-3">{empty}</p>
+            {showEmpty && (
+              <p className="text-soluk flex flex-wrap items-baseline gap-x-3 py-3">
+                {empty}
+                {s.add && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const [kind, group] = s.add!();
+                      onNew(kind, group);
+                    }}
+                    className="text-pirinc cursor-pointer hover:underline focus-visible:outline-2"
+                    aria-label={rc.addTo(title)}
+                    data-testid={`empty-add-${s.group}`}
+                  >
+                    {rc.add}
+                  </button>
+                )}
+              </p>
             )}
             <ul className="m-0 list-none p-0">
               {live.map((r) => (
