@@ -41,6 +41,20 @@ hata satır numarasıyla görünür; düzeltince geri gelir.
 **Kapatma:** pencereyi X ile kapatın; uygulama tepsiye gizlenmez, tamamen kapanır.
 Terminalde çalışıyorsa `Ctrl+C` da kapatır.
 
+## Kurulum ve dağıtım
+
+`v*` etiketi gönderildiğinde (ya da Actions'tan elle) `.github/workflows/release.yml` paketleri
+üretip **taslak** bir GitHub Release'e yükler: Windows (NSIS `-setup.exe` ve `.msi`), Linux
+(`.AppImage` ve `.deb`), macOS (evrensel `.dmg`, deneysel). Taslak elle yayımlanır.
+
+Yerelde paket: `npm run tauri build` → `src-tauri/target/release/bundle/` (Windows'ta `nsis/`
+ve `msi/`).
+
+**Paketler imzasızdır.** Windows SmartScreen "Tanınmayan uygulama" uyarısı verir (**Ek bilgi →
+Yine de çalıştır**). macOS Gatekeeper ilk açılışı engeller (Finder'da sağ tık → **Aç**, ya da
+`xattr -dr com.apple.quarantine /Applications/Scrye.app`). Linux'ta AppImage'a çalıştırma izni
+verin (`chmod +x`). Dosyanın sizin Release'inizden geldiğinden emin olun.
+
 ## Test ve kontrol
 
 ```sh
