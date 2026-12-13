@@ -9,6 +9,7 @@ import {
   groupTotals,
   monthEntries,
   monthLedger,
+  monthMovements,
   monthlyEquivalent,
   recurringList,
   yearGrid,
@@ -726,5 +727,42 @@ describe("monthEntries", () => {
     expect(monthEntries(data, "2026-12", "income", "Elektronik").map((e) => e.amount)).toEqual([
       3_000,
     ]);
+  });
+});
+
+describe("monthMovements", () => {
+  const tx = (
+    id: string,
+    date: string,
+    kind: "income" | "expense",
+    amount: Kurus,
+  ): Transaction => ({
+    id,
+    date,
+    kind,
+    amount,
+  });
+  const data = makeData({
+    transactions: [
+      tx("b", "2026-12-03", "expense", 2_000),
+      tx("a", "2026-12-03", "expense", 1_000),
+      tx("c", "2026-12-10", "income", 50_000),
+      tx("d", "2026-11-30", "expense", 9_999),
+      tx("e", "2027-01-01", "expense", 9_999),
+    ],
+  });
+
+  it("yalnız seçili ay; en yeni gün önce, gün içinde kimlik sırası; toplamlar", () => {
+    const m = monthMovements(data, "2026-12");
+    expect(m.days.map((d) => [d.date, d.txs.map((t) => t.id)])).toEqual([
+      ["2026-12-10", ["c"]],
+      ["2026-12-03", ["a", "b"]],
+    ]);
+    expect(m.income).toBe(50_000);
+    expect(m.expense).toBe(3_000);
+  });
+
+  it("boş ay", () => {
+    expect(monthMovements(data, "2026-10")).toEqual({ income: 0, expense: 0, days: [] });
   });
 });

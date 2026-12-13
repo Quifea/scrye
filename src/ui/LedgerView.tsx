@@ -1,6 +1,7 @@
 /**
  * Defter: günlük harcamayı pencere açmadan yazma, bugün/hafta/ay toplamı, aylık kategori
- * tablosu (gerçekleşen, bekleyen, bütçe) ve 12 aylık yıl tablosu. Hesaplar `ledger.ts`'de.
+ * tablosu (gerçekleşen, bekleyen, bütçe) ya da ayın hareketleri, ve 12 aylık yıl tablosu.
+ * Hesaplar `ledger.ts`'de.
  */
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -45,6 +46,7 @@ import {
   parseAmount,
   shiftMonth,
 } from "./model";
+import { MonthMovements } from "./Movements";
 import type { Run } from "./useScrye";
 
 interface Store {
@@ -63,12 +65,38 @@ interface Props {
 
 type Mode = "month" | "year";
 
-export function LedgerView({ data, today, store, run, onEditTx }: Props) {
+/** Ay kipinde tablonun yerine geçen görünüm: kategori tablosu ya da ayın hareket listesi. */
+export type LedgerTab = "categories" | "movements";
+
+/**
+ * Görünüm Shell'de tutulur (sayfa değişince de korunur). `ask` Ctrl K ile her istenişte artar;
+ * Defter o an yıl kipindeyse ay kipine döner.
+ */
+export interface LedgerTabState {
+  tab: LedgerTab;
+  ask: number;
+}
+
+export function LedgerView({
+  data,
+  today,
+  store,
+  run,
+  onEditTx,
+  view,
+  onTab,
+}: Props & { view: LedgerTabState; onTab: (tab: LedgerTab) => void }) {
   const t = useT();
   const l = t.ledger;
   const [mode, setMode] = useState<Mode>("month");
   const [month, setMonth] = useState(today.slice(0, 7));
   const year = Number(month.slice(0, 4));
+  const tab = view.tab;
+  const [seenAsk, setSeenAsk] = useState(view.ask);
+  if (view.ask !== seenAsk) {
+    setSeenAsk(view.ask);
+    setMode("month");
+  }
 
   return (
     <div className="max-w-6xl px-8 pt-7 pb-12" data-testid="ledger">
@@ -112,15 +140,35 @@ export function LedgerView({ data, today, store, run, onEditTx }: Props) {
       <Today data={data} today={today} store={store} run={run} onEditTx={onEditTx} />
 
       {mode === "month" ? (
-        <MonthTable
-          data={data}
-          ledger={monthLedger(data, month, today)}
-          month={month}
-          today={today}
-          store={store}
-          run={run}
-          onEditTx={onEditTx}
-        />
+        <>
+          <ToggleGroup
+            value={[tab]}
+            onValueChange={(v: string[]) => v[0] && onTab(v[0] as LedgerTab)}
+            aria-label={t.ledgerTabs.view}
+            className="mb-2"
+            data-testid="ledger-tab"
+          >
+            <ToggleGroupItem value="categories" className="text-soluk">
+              {t.ledgerTabs.categories}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="movements" className="text-soluk" data-testid="tab-movements">
+              {t.ledgerTabs.movements}
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {tab === "movements" ? (
+            <MonthMovements data={data} month={month} onEditTx={onEditTx} />
+          ) : (
+            <MonthTable
+              data={data}
+              ledger={monthLedger(data, month, today)}
+              month={month}
+              today={today}
+              store={store}
+              run={run}
+              onEditTx={onEditTx}
+            />
+          )}
+        </>
       ) : (
         <YearTable
           grid={yearGrid(data, year, today)}

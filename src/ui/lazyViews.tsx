@@ -3,7 +3,7 @@
  * durur ve ilk kez gösterildiklerinde yüklenir. Shell bunları asıllarıyla aynı adlarla alır;
  * sayfa çiziminde değişiklik gerekmez.
  *
- * - Takvim (Almanak), Düzenli, İşlemler/Ayarlar: ilk tıklamada yüklenir.
+ * - Takvim (Almanak), Düzenli, Ayarlar: ilk tıklamada yüklenir.
  * - Transfer (yedek, içe/dışa aktarma): fflate ve şifreleme yalnız burada gerekir.
  * - Komut menüsü (cmdk + bağımlılıkları) ve kalem penceresi: ilk açılışta yüklenir.
  *
@@ -52,10 +52,6 @@ function deferred<P extends object>(
 
 export const AccountsView = deferred(
   () => loadViews().then((m) => m.AccountsView),
-  <PageFallback />,
-);
-export const TransactionsView = deferred(
-  () => loadViews().then((m) => m.TransactionsView),
   <PageFallback />,
 );
 export const Almanac = deferred(() => loadAlmanac().then((m) => m.Almanac), <PageFallback />);

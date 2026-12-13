@@ -505,6 +505,12 @@ export const en: Dict = {
     budgetLabel: "Monthly spending budget",
     budgetPlaceholder: "Groceries, food, transport per month… ₺",
   },
+  ledgerTabs: {
+    view: "Month view",
+    categories: "Categories",
+    movements: "Movements",
+    movementsKeywords: "transactions entries",
+  },
   views: {
     items: "Items",
     noItems: "No items yet. Start with your salary and rent; the Almanac does the rest.",

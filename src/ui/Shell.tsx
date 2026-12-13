@@ -35,26 +35,19 @@ import { setLang } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
 import type { ItemDraft } from "./ItemDialog";
 import { useFeatures } from "./features";
-import { LedgerView } from "./LedgerView";
+import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
 import { Mark } from "./Mark";
 import { buildForecast, currentBalance, money, setAmountsHidden } from "./model";
 import { paymentFor, TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
-import {
-  AccountsView,
-  Almanac,
-  ItemDialog,
-  RecurringView,
-  TransactionsView,
-  TransferSection,
-} from "./lazyViews";
+import { AccountsView, Almanac, ItemDialog, RecurringView, TransferSection } from "./lazyViews";
 
-type Page = "ledger" | "almanac" | "items" | "transactions" | "settings";
+type Page = "ledger" | "almanac" | "items" | "settings";
 
 const PRIVACY_KEY = "scrye.gizlilik";
 
-/** Üst çubuktaki sekmeler; Ayarlar dişli düğmesiyle, İşlemler Ctrl K ile açılır. */
+/** Üst çubuktaki sekmeler; Ayarlar dişli düğmesiyle açılır. */
 const TABS: Page[] = ["ledger", "almanac", "items"];
 
 export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
@@ -62,6 +55,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const t = useT();
   const lang = useLang();
   const [page, setPage] = useState<Page>("ledger");
+  const [ledgerView, setLedgerView] = useState<LedgerTabState>({ tab: "categories", ask: 0 });
   const features = useFeatures(data);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [tx, setTx] = useState<TxDraft | null>(null);
@@ -261,14 +255,8 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
             store={store}
             run={run}
             onEditTx={(t) => setTx({ mode: "edit", tx: t })}
-          />
-        )}
-        {page === "transactions" && (
-          <TransactionsView
-            data={data}
-            today={today}
-            onNew={newExpense}
-            onEdit={(t) => setTx({ mode: "edit", tx: t })}
+            view={ledgerView}
+            onTab={(tab: LedgerTab) => setLedgerView((v) => ({ ...v, tab }))}
           />
         )}
         {page === "settings" && (
@@ -374,8 +362,15 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
               <CommandItem onSelect={() => go("items")}>
                 <ListChecks /> {t.command.goItems}
               </CommandItem>
-              <CommandItem onSelect={() => go("transactions")}>
-                <Receipt /> {t.shell.pages.transactions}
+              <CommandItem
+                value={`${t.ledgerTabs.movements} ${t.ledgerTabs.movementsKeywords}`}
+                onSelect={() => {
+                  setLedgerView((v) => ({ tab: "movements", ask: v.ask + 1 }));
+                  go("ledger");
+                }}
+                data-testid="command-movements"
+              >
+                <Receipt /> {t.ledgerTabs.movements}
               </CommandItem>
               <CommandItem onSelect={() => go("settings")}>
                 <Wallet /> {t.command.goAccounts}
