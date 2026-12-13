@@ -1,9 +1,8 @@
 name: Web demosu (GitHub Pages)
 
 # Masaüstü derlemesi burada yapılmaz; yalnız `npm run build:demo` (bellek adaptörü, sahte veri).
+# Repo private iken Pages kapalı; yalnız elle. Public olunca `push: branches: [main]` geri eklenir.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
