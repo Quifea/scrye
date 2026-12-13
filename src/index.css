@@ -241,7 +241,7 @@
   }
   .hz-halo {
     paint-order: stroke;
-    stroke: var(--murekkep);
+    stroke: var(--sayfa); /* ufuk kartın üstünde */
     stroke-width: 5px;
     stroke-linejoin: round;
   }

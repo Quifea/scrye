@@ -1,16 +1,19 @@
 /**
- * Sağ panel: işaretlenmemiş geçmiş kalemler ve önümüzdeki günler, defter düzeninde.
- * Günü gelmiş kalemde kutucuk tek tıkla "ödendi/geldi" işaretler; satırın üstü çizilir, söner
- * ve kapanır, kayıt bu kısa hareketten sonra yazılır. Günü gelmemiş kalemde kutucuk erken ödeme
+ * Sağ kart: işaretlenmemiş geçmiş kalemler ve önümüzdeki günler; her satırda kalem simgesi, ad,
+ * tarih etiketi, tutar ve yuvarlak kutucuk. Günü gelmiş kalemde kutucuk tek tıkla
+ * "ödendi/geldi" işaretler; satırın üstü çizilir, söner ve kapanır, kayıt bu kısa hareketten
+ * sonra yazılır. Günü gelmemiş kalemde kutucuk erken ödeme
  * penceresini açar. Ada tıklamak tutarı düzeltme penceresini açar.
  */
 import { useEffect, useRef, useState } from "react";
+import { Check, ChevronRight } from "lucide-react";
 import { nominalDates, type Forecast, type ForecastEvent, type IsoDate } from "@/core";
 import type { ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
+import { iconKindOf, ItemIcon } from "./ItemIcon";
 import { dayMonth, dayMonthShort, dayMonthWeekday, money, quickPayable } from "./model";
 
 const LIMIT = 9;
@@ -67,23 +70,29 @@ export function Upcoming({
     );
   };
 
+  const count = upcoming.slice(0, LIMIT).length;
+
   return (
-    <aside
-      className="border-l pl-6 max-[1000px]:border-l-0 max-[1000px]:pl-0 xl:pl-8"
-      aria-label={u.title}
-    >
-      <h2 className="font-display mt-1 mb-3 text-[26px] font-medium">{u.title}</h2>
+    <aside className="bg-card min-w-0 rounded-xl border p-5 shadow-(--golge)" aria-label={u.title}>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h2 className="text-base font-bold tracking-[-0.01em]">{u.title}</h2>
+        {count > 0 && (
+          <span className="bg-yuzey-2 text-soluk rounded-full px-2.5 py-0.5 text-xs font-semibold">
+            {t.takvim2.upcomingCount(count)}
+          </span>
+        )}
+      </div>
 
       {overdue.length > 0 && (
         <div
-          className="bg-sayfa border-muhur mb-5 rounded-r-md border-l-[3px] px-3.5 py-3 text-[15px]"
+          className="bg-muhur/10 border-muhur/30 mb-3 rounded-lg border px-3.5 py-3 text-[13.5px] leading-snug"
           data-testid="overdue"
         >
           <p>{overdueSentence(overdue)}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             <Button
-              variant="outline"
               size="sm"
+              className="rounded-full px-3 font-semibold"
               onClick={() => onPay(overdue)}
               data-testid="pay-overdue"
             >
@@ -93,8 +102,9 @@ export function Upcoming({
               overdue.slice(0, 3).map((e) => (
                 <Button
                   key={e.itemId + e.nominal}
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
+                  className="bg-card rounded-full px-3"
                   onClick={() => onEditPay(e)}
                 >
                   {dayMonth(e.nominal)}
@@ -104,87 +114,160 @@ export function Upcoming({
         </div>
       )}
 
-      {groups.size === 0 && <p className="text-soluk">{u.empty}</p>}
+      {groups.size === 0 && <p className="text-soluk text-sm">{u.empty}</p>}
 
-      <ul className="m-0 list-none p-0" data-testid="upcoming">
-        {[...groups].map(([date, events]) => (
-          <li key={date}>
-            <div className="text-pirinc font-display mt-4 mb-1 text-base font-medium italic">
-              {dayMonthWeekday(date)}
-            </div>
-            <ul className="m-0 list-none p-0">
-              {events.map((e) => {
-                const warn = neg !== null && date === neg;
-                if (e.card) return <StatementRow key={e.itemId} event={e} warn={warn} />;
-                if (e.itemId.startsWith("islem:")) {
-                  // İleri tarihli, zaten kayıtlı işlem: işaretlenecek bir şey yok.
-                  return (
-                    <li
-                      key={e.itemId}
-                      className={cn(
-                        "flex items-baseline gap-2 py-1",
-                        e.amount > 0 && "text-yosun",
-                        warn && "text-muhur-acik",
-                      )}
-                      title={u.futureTx}
-                    >
-                      <span className="w-[15px] shrink-0" aria-hidden="true" />
-                      <NotedLine name={e.name} note={u.recorded} amount={e.amount} />
-                    </li>
-                  );
-                }
-                const gone = leaving.has(e.itemId + e.nominal);
-                const due = quickPayable(e, forecast.today);
-                return (
-                  <li
-                    key={e.itemId + e.nominal}
-                    className={cn(
-                      "row-pay flex items-baseline gap-2 py-1",
-                      gone && "row-leaving",
-                      e.amount > 0 && "text-yosun",
-                      warn && "text-muhur-acik",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      className="accent-pirinc size-[15px] shrink-0 self-center"
-                      aria-label={
-                        due
-                          ? u.markAs(e.name, dayMonth(e.date), e.amount > 0)
-                          : t.earlyPay.markEarly(e.name, dayMonth(e.date), e.amount > 0)
-                      }
-                      onChange={() => tick(e)}
-                      checked={gone}
-                      data-testid="pay-checkbox"
-                      data-early={due ? undefined : "true"}
-                    />
+      <ul className="m-0 -mx-2 list-none p-0" data-testid="upcoming">
+        {[...groups].flatMap(([date, events]) =>
+          events.map((e) => {
+            const warn = neg !== null && date === neg;
+            if (e.card) {
+              return (
+                <StatementRow
+                  key={e.itemId + e.date}
+                  event={e}
+                  data={data}
+                  today={forecast.today}
+                  warn={warn}
+                />
+              );
+            }
+            const tag = <DateTag date={date} today={forecast.today} warn={warn} />;
+            if (e.itemId.startsWith("islem:")) {
+              // İleri tarihli, zaten kayıtlı işlem: işaretlenecek bir şey yok.
+              return (
+                <li key={e.itemId} className={ROW} title={u.futureTx}>
+                  <ItemIcon kind={e.amount > 0 ? "income" : "tx"} />
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-semibold">{e.name}</span>
+                    <SubLine tag={tag} text={u.recorded} />
+                  </span>
+                  <Amount value={e.amount} warn={warn} />
+                  <span className="size-5" aria-hidden="true" />
+                </li>
+              );
+            }
+            const gone = leaving.has(e.itemId + e.nominal);
+            const due = quickPayable(e, forecast.today);
+            const item = data.items.find((i) => i.id === e.itemId);
+            const sub = item?.category || weekdayOf(date);
+            return (
+              <li
+                key={e.itemId + e.nominal}
+                className={cn(ROW, "row-pay", gone ? "row-leaving" : "max-h-16 py-2")}
+              >
+                <ItemIcon kind={iconKindOf(data, e)} />
+                <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0">
                     <button
                       type="button"
-                      className="min-w-0 cursor-pointer truncate rounded-sm text-left hover:underline focus-visible:underline"
+                      className={cn(
+                        "min-w-0 cursor-pointer truncate rounded-sm text-left font-semibold hover:underline focus-visible:underline",
+                        gone && "line-through",
+                      )}
                       onClick={() => onEditPay(e)}
                       title={`${e.name}${installmentNote(e, data)} · ${u.editHint}`}
                     >
                       {e.name}
                       {installmentNote(e, data)}
                     </button>
-                    <span className="leader" aria-hidden="true" />
-                    <Amount value={e.amount} />
-                  </li>
-                );
-              })}
-            </ul>
-          </li>
-        ))}
+                  </span>
+                  <SubLine tag={tag} text={sub} />
+                </span>
+                <Amount value={e.amount} warn={warn} />
+                <span className="relative grid size-5 place-items-center">
+                  <input
+                    type="checkbox"
+                    className={cn(
+                      "peer border-soluk-2 hover:border-pirinc checked:border-pirinc checked:bg-pirinc size-5 cursor-pointer appearance-none rounded-full border-2 transition-colors",
+                      !due && "border-dashed",
+                    )}
+                    aria-label={
+                      due
+                        ? u.markAs(e.name, dayMonth(e.date), e.amount > 0)
+                        : t.earlyPay.markEarly(e.name, dayMonth(e.date), e.amount > 0)
+                    }
+                    title={
+                      due
+                        ? u.markAs(e.name, dayMonth(e.date), e.amount > 0)
+                        : t.earlyPay.markEarly(e.name, dayMonth(e.date), e.amount > 0)
+                    }
+                    onChange={() => tick(e)}
+                    checked={gone}
+                    data-testid="pay-checkbox"
+                    data-early={due ? undefined : "true"}
+                  />
+                  <Check
+                    className="text-vurgu-yazi pointer-events-none absolute size-3 opacity-0 peer-checked:opacity-100"
+                    strokeWidth={3}
+                    aria-hidden="true"
+                  />
+                </span>
+              </li>
+            );
+          }),
+        )}
       </ul>
     </aside>
   );
+}
+
+/** Satır ızgarası: simge · ad ve alt satır · tutar · kutucuk. */
+const ROW =
+  "hover:bg-yuzey-2 grid grid-cols-[36px_minmax(0,1fr)_auto_20px] items-center gap-x-3 rounded-lg px-2 py-2 transition-colors";
+
+/** Adın yanındaki küçük tarih etiketi ("18 Ara"); planlı, yaklaşan rengi. */
+function DateTag({ date, today, warn }: { date: IsoDate; today: IsoDate; warn: boolean }) {
+  const t = useT();
+  return (
+    <span
+      className={cn(
+        "shrink-0 font-bold whitespace-nowrap",
+        warn ? "text-muhur-acik" : date === today ? "text-pirinc" : "text-uyari",
+      )}
+      title={dayMonthWeekday(date)}
+    >
+      {date === today ? t.almanac.today : dayMonthShort(date)}
+    </span>
+  );
+}
+
+/** Alt satır: tarih etiketi · kategori ya da not. */
+function SubLine({ tag, text }: { tag: React.ReactNode; text: string }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-1.5 text-xs">
+      {tag}
+      {text && (
+        <>
+          <span className="text-soluk-2" aria-hidden="true">
+            ·
+          </span>
+          <span className="text-soluk truncate">{text}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+function weekdayOf(date: IsoDate): string {
+  const w = dayMonthWeekday(date).split(", ");
+  return w[w.length - 1] ?? "";
 }
 
 /**
  * Kart ekstresi: işaretlenmez (son ödeme gününde ödendiği varsayılır); tıklayınca içindeki
  * harcama ve taksitler açılır.
  */
-function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) {
+function StatementRow({
+  event,
+  data,
+  today,
+  warn,
+}: {
+  event: ForecastEvent;
+  data: ScryeData;
+  today: IsoDate;
+  warn: boolean;
+}) {
   const t = useT();
   const card = event.card!;
   // Aynı kalemin tekrarları (haftalık spor gibi) tek satırda: "Spor salonu ×7".
@@ -208,30 +291,35 @@ function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) 
     rows.push({ key: id, text: g.count > 1 ? `${g.name} ×${g.count}` : g.name, amount: g.amount });
   }
   return (
-    <li className={cn("py-1", warn && "text-muhur-acik")} data-testid="statement-row">
+    <li className="rounded-lg" data-testid="statement-row">
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-baseline gap-2 rounded-sm [&::-webkit-details-marker]:hidden">
-          <span
-            className="text-pirinc w-[15px] shrink-0 text-center text-xs transition-transform group-open:rotate-90 motion-reduce:transition-none"
-            aria-hidden="true"
-          >
-            ▸
+        <summary
+          className={cn(ROW, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}
+          title={t.takvim2.showLines}
+        >
+          <ItemIcon kind={iconKindOf(data, event)} />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-semibold group-hover:underline">{event.name}</span>
+            <SubLine
+              tag={<DateTag date={event.date} today={today} warn={warn} />}
+              text={t.upcoming.statement(dayMonthShort(card.closing))}
+            />
           </span>
-          <NotedLine
-            name={event.name}
-            note={t.upcoming.statement(dayMonthShort(card.closing))}
-            amount={event.amount}
-            nameClassName="group-hover:underline"
+          <Amount value={event.amount} warn={warn} />
+          <ChevronRight
+            className="text-soluk size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+            aria-hidden="true"
           />
         </summary>
-        <ul className="text-soluk m-0 mt-0.5 mb-1 list-none py-0 pr-0 pl-[23px] text-sm">
+        <ul className="bg-yuzey-2 text-soluk mx-2 mt-1 mb-1.5 list-none rounded-lg px-3 py-2 text-[13px]">
           {rows.map((r) => (
-            <li key={r.key} className="flex items-baseline gap-2">
-              <span className="min-w-0 truncate" title={r.text}>
+            <li key={r.key} className="flex items-baseline gap-3 py-0.5">
+              <span className="min-w-0 flex-1 truncate" title={r.text}>
                 {r.text}
               </span>
-              <span className="leader" aria-hidden="true" />
-              <Amount value={-r.amount} />
+              <span className="shrink-0 whitespace-nowrap">
+                {money(-r.amount, { signed: true })}
+              </span>
             </li>
           ))}
         </ul>
@@ -241,50 +329,15 @@ function StatementRow({ event, warn }: { event: ForecastEvent; warn: boolean }) 
 }
 
 /** Tutar: hiç kırılmaz, hep satırın sağında kalır. */
-function Amount({ value }: { value: number }) {
-  return <span className="shrink-0 whitespace-nowrap">{money(value, { signed: true })}</span>;
-}
-
-/**
- * Ad, yanında küçük not ("kesim 10 Ara", "kayıtlı") ve tutar. Sığdıkça hepsi tek satırda; sığmazsa
- * not ikinci satıra iner, ad yine sığmazsa kısalır (tam hali `title`da). Tutar her durumda ilk
- * satırın sağında kalır.
- *
- * Noktalı çizgi burada esnek bir öğe değil, ilk satır boyunca uzanan bir çizgidir; ad, not ve
- * tutar zemin rengiyle onu örter. Böylece not alta indiğinde de çizgi addan tutara kesintisiz
- * gider (esnek kutu alta inen içeriğin genişliğine daralmaz, arada boşluk kalırdı).
- */
-function NotedLine({
-  name,
-  note,
-  amount,
-  nameClassName,
-}: {
-  name: string;
-  note: string;
-  amount: number;
-  nameClassName?: string;
-}) {
+function Amount({ value, warn }: { value: number; warn?: boolean }) {
   return (
-    <span className="relative flex min-w-0 flex-1 items-baseline gap-2">
-      <span
-        className="border-cizgi pointer-events-none absolute top-[13px] right-0 left-0 border-b border-dotted"
-        aria-hidden="true"
-      />
-      <span className="flex min-w-0 flex-1 flex-wrap items-baseline">
-        <span
-          className={cn("bg-background relative max-w-full truncate pr-2", nameClassName)}
-          title={name}
-        >
-          {name}
-        </span>
-        <span className="text-soluk bg-background relative pr-2 text-sm whitespace-nowrap">
-          {note}
-        </span>
-      </span>
-      <span className="bg-background relative shrink-0 pl-2 whitespace-nowrap">
-        {money(amount, { signed: true })}
-      </span>
+    <span
+      className={cn(
+        "shrink-0 text-right font-bold whitespace-nowrap",
+        warn ? "text-muhur-acik" : value > 0 && "text-yosun",
+      )}
+    >
+      {money(value, { signed: true })}
     </span>
   );
 }

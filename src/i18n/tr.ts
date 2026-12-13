@@ -781,6 +781,38 @@ export const tr = {
       lacivert: "Gece mavisi, mor vurgu",
     },
   },
+  /** Faz 10: Takvim ve Düzenli'nin yeni düzeni. */
+  takvim2: {
+    firstNegShort: "ilk eksi",
+    upcomingCount: (n: number) => `${n} kalem`,
+    balance: "Bakiye",
+    monthEnd: "Ay sonu tahmini",
+    pay: (income: boolean): string => (income ? "Geldi" : "Ödendi"),
+    payAria: (name: string, income: boolean) =>
+      `${name}: ${income ? "geldi" : "ödendi"} olarak işaretle`,
+    payEarly: (name: string, income: boolean) =>
+      `${name}: erken ${income ? "geldi" : "ödendi"} olarak işaretle (tarih pencerede seçilir)`,
+    editTx: (name: string) => `${name}: işlemi düzenle`,
+    showLines: "Ekstre dökümünü aç",
+    cols: {
+      item: "Kalem",
+      rhythm: "Tekrar",
+      next: "Sıradaki",
+      account: "Hesap",
+      amount: "Tutar",
+    },
+    kpiExpense: "Aylık düzenli gider",
+    kpiIncome: "Aylık düzenli gelir",
+    kpiSubs: "Abonelikler",
+    kpiExpenseNote: (yearly: string) => `önümüzdeki 12 ayda ${yearly}`,
+    kpiIncomeNone: "düzenli gelir yok",
+    kpiNet: (amount: string) => `giderlerden sonra ayda ${amount} kalır`,
+    kpiSubsNote: (count: number, yearly: string) => `${count} abonelik · yılda ${yearly}`,
+    kpiSubsNone: "abonelik yok",
+    perMonth: (amount: string) => `ayda ${amount}`,
+    next12: (amount: string) => `12 ayda ${amount}`,
+    noAccount: "Hesap yok",
+  },
 };
 
 export type Dict = typeof tr;

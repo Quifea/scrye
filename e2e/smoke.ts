@@ -164,6 +164,8 @@ async function main() {
   await page.getByRole("button", { name: "30 gün" }).click();
   await until("30 günlük çizgi", async () => (await lineD()) !== d90);
   const hit = page.getByTestId("horizon-hit");
+  // Ufuk kartı takvimin altında; fare koordinatları görünür alanda olsun.
+  await hit.scrollIntoViewIfNeeded();
   const box = await hit.boundingBox();
   if (!box) throw new Error("Ufuk çizgisi görünmüyor");
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);

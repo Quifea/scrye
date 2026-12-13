@@ -76,7 +76,7 @@ export function ScenarioBar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-pirinc cursor-pointer text-sm hover:underline"
+        className="text-pirinc hover:border-pirinc cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors"
         data-testid="scenario-open"
       >
         {sc.open}
@@ -85,16 +85,16 @@ export function ScenarioBar({
   }
   return (
     <div
-      className="bg-sayfa mt-2 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm"
+      className="bg-yuzey-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2.5 text-sm"
       data-testid="scenario"
     >
-      <span className="font-display text-base italic">{sc.lead}</span>
+      <span className="font-semibold">{sc.lead}</span>
       <Input
         aria-label={sc.what}
         value={form.name}
         onChange={(e) => update({ name: e.target.value })}
         placeholder={sc.whatPlaceholder}
-        className="h-8 w-32"
+        className="bg-card h-8 w-32"
       />
       <Input
         aria-label={sc.total}
@@ -102,7 +102,7 @@ export function ScenarioBar({
         value={form.amount}
         onChange={(e) => update({ amount: e.target.value })}
         placeholder={sc.totalPlaceholder}
-        className="h-8 w-28"
+        className="bg-card h-8 w-28"
         autoFocus
         data-testid="scenario-amount"
       />
@@ -112,7 +112,7 @@ export function ScenarioBar({
       >
         <SelectTrigger
           aria-label={sc.installments}
-          className="h-8 w-36"
+          className="bg-card h-8 w-36"
           data-testid="scenario-installments"
         >
           <SelectValue>
@@ -131,7 +131,7 @@ export function ScenarioBar({
         value={form.accountId}
         onValueChange={(v) => update({ accountId: String(v ?? NO_CARD) })}
       >
-        <SelectTrigger aria-label={sc.how} className="h-8 w-40">
+        <SelectTrigger aria-label={sc.how} className="bg-card h-8 w-40">
           <SelectValue>
             {(v: string) =>
               v === NO_CARD ? sc.notCard : (cards.find((c) => c.id === v)?.name ?? v)
@@ -147,7 +147,7 @@ export function ScenarioBar({
           <SelectItem value={NO_CARD}>{sc.notCardLong}</SelectItem>
         </SelectContent>
       </Select>
-      <Button variant="ghost" size="sm" className="ml-auto" onClick={close}>
+      <Button variant="ghost" size="sm" className="ml-auto rounded-full" onClick={close}>
         {t.common.close}
       </Button>
     </div>

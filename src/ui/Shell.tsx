@@ -266,6 +266,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
               scenarioEnabled={features.scenario}
               onGoItems={() => setPage("items")}
               onAddOnDay={(date) => setTx({ mode: "new", kind: "expense", date })}
+              onEditTx={(t) => setTx({ mode: "edit", tx: t })}
             />
           ) : (
             <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>

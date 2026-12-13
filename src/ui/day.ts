@@ -19,7 +19,7 @@ import { expand, type Forecast, type ForecastEvent, type IsoDate, type Kurus } f
 import type { ScryeData, Transaction } from "@/storage";
 import { t as dictOf } from "@/i18n";
 import { monthMovements } from "./ledger";
-import { cardCycleOf } from "./model";
+import { cardCycleOf, quickPayable } from "./model";
 
 export type DayTense = "past" | "today" | "future";
 
@@ -141,7 +141,9 @@ export function dayDetail(
       } else if (cardName !== undefined) {
         planned.push({ ...base, state: "card", counted: false, cardName });
       } else if (date < today) {
-        planned.push({ ...base, state: "overdue", counted: false });
+        // Tahmin gecikmişi bugüne yazar; olay "ödendi" akışı için kendi gününde de bağlanır.
+        const event = forecast.overdue.find((e) => e.itemId === item.id && e.nominal === o.nominal);
+        planned.push({ ...base, state: "overdue", counted: false, event });
       } else if (!day) {
         // Tahmin penceresinin ötesi: kuraldan.
         planned.push({ ...base, state: "pending", counted: true });
@@ -156,4 +158,17 @@ export function dayDetail(
   for (const p of planned) if (p.counted) net += p.amount;
 
   return { date, tense, movements, planned, variable, net, closing: day?.closing ?? null };
+}
+
+/**
+ * Gün panelindeki satırın "Ödendi/Geldi" eylemi. pay: günü gelmiş tekrar, tek tıkla işaretlenir
+ * (Önümüzdeki günler kutucuğuyla aynı akış). early: günü gelmemiş tekrar; tek tıkla yazılmaz,
+ * erken ödeme penceresi açılır. null: ödenmiş, kartla ödenen, ekstre ya da tahmin penceresi
+ * dışında (bağlı olay yok).
+ */
+export function plannedAction(p: DayPlanned, today: IsoDate): "pay" | "early" | null {
+  const e = p.event;
+  if (!e || e.card || e.itemId.startsWith("islem:")) return null;
+  if (p.state !== "pending" && p.state !== "overdue") return null;
+  return quickPayable(e, today) ? "pay" : "early";
 }

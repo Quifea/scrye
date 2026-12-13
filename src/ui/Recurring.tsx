@@ -1,7 +1,8 @@
 /**
- * Düzenli: tekrarlı kalemler gruplarıyla (gelir, fatura ve sabit gider, abonelik, taksit,
- * tek seferlik) ve karttaki taksitli alımlar. Her grubun aylık ve yıllık yükü.
- * Hesaplar `ledger.ts`'de; bu dosya yalnız gösterir.
+ * Düzenli: tekrarlı kalemler gruplarıyla (gelir, fatura, sabit gider, abonelik, taksit, tek
+ * seferlik) ve karttaki taksitli alımlar. Üstte üç özet kartı (aylık gider, aylık gelir,
+ * abonelikler); her grup bir tablo kartı: kalem, tekrar, sıradaki tarih, hesap, tutar; başlıkta
+ * grubun aylık ve 12 aylık yükü. Hesaplar `ledger.ts`'de; bu dosya yalnız gösterir.
  */
 import { Plus } from "lucide-react";
 import type { IsoDate, ItemKind } from "@/core";
@@ -20,7 +21,8 @@ import { dayMonth, describeRule, fullDate, money, moneyShort } from "./model";
 import { useT } from "@/i18n/react";
 import { recurringIsEmpty } from "./firstRun";
 import { useFeatures } from "./features";
-import { PAGE_PAD, PageHead } from "./PageHead";
+import { ItemIcon } from "./ItemIcon";
+import { PAGE_PAD } from "./PageHead";
 
 interface Props {
   data: ScryeData;
@@ -39,64 +41,102 @@ const SECTIONS: { group: Group; add?: () => [ItemKind, ItemGroup?] }[] = [
   { group: "once" },
 ];
 
+const EXPENSE_GROUPS = ["bill", "regular", "subscription", "installment"] as const;
+
+/**
+ * Tablo ızgarası: kalem | tekrar | sıradaki | hesap | tutar. Dar kartta (kapsayıcı sorgusu)
+ * yalnız kalem ve tutar kalır; tekrar ve sıradaki tarih kalemin alt satırına iner.
+ */
+const COLS =
+  "grid grid-cols-[minmax(0,2.1fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_9.5rem] items-center gap-x-4 @max-[46rem]:grid-cols-[minmax(0,1fr)_8.5rem]";
+const WIDE = "@max-[46rem]:hidden";
+
 export function RecurringView({ data, today, onNew, onEdit }: Props) {
   const tt = useT();
   const rc = tt.recurring;
+  const k = tt.takvim2;
   const rows = recurringList(data, today);
   const totals = groupTotals(rows);
   // Kartla taksitli alımlar yalnız kart özelliği açıkken (Ayarlar > Özellikler).
   const cards = useFeatures(data).cards;
   const purchases = cards ? cardInstallments(data, today) : [];
   const activePurchases = purchases.filter((p) => p.paid < p.count);
-  const expenseMonthly =
-    totals.bill.monthly +
-    totals.regular.monthly +
-    totals.subscription.monthly +
-    totals.installment.monthly;
   const purchaseMonthly = activePurchases.reduce((s, p) => s + p.per, 0);
+  const purchaseYearly = activePurchases.reduce(
+    (sum, p) => sum + Math.min(p.remainingAmount, p.per * 12),
+    0,
+  );
+  const monthlyCost = EXPENSE_GROUPS.reduce((s, g) => s + totals[g].monthly, 0) + purchaseMonthly;
+  const yearlyCost = EXPENSE_GROUPS.reduce((s, g) => s + totals[g].yearly, 0) + purchaseYearly;
   const nothing = recurringIsEmpty(rows.length, purchases.length);
+  const subs = totals.subscription;
+  const income = totals.income.monthly;
 
   return (
-    <div className={cn("max-w-6xl", PAGE_PAD)} data-testid="recurring">
-      <PageHead title={rc.title} className="mb-3">
-        <Button
-          variant="outline"
-          onClick={() => onNew("expense", "subscription")}
-          data-testid="new-subscription"
-        >
-          <Plus /> {rc.newSubscription}
-        </Button>
-        <Button variant="outline" onClick={() => onNew("expense", "installment")}>
-          <Plus /> {rc.newInstallment}
-        </Button>
-        <Button onClick={() => onNew("expense")} data-testid="new-item">
-          <Plus /> {rc.newRegular}
-        </Button>
-      </PageHead>
+    <div className={PAGE_PAD} data-testid="recurring">
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <h1 className="text-[30px] leading-tight font-bold tracking-[-0.02em]">{rc.title}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            className="bg-card h-9 rounded-full px-4 font-semibold"
+            onClick={() => onNew("expense", "subscription")}
+            data-testid="new-subscription"
+          >
+            <Plus /> {rc.newSubscription}
+          </Button>
+          <Button
+            variant="outline"
+            className="bg-card h-9 rounded-full px-4 font-semibold"
+            onClick={() => onNew("expense", "installment")}
+          >
+            <Plus /> {rc.newInstallment}
+          </Button>
+          <Button
+            className="h-9 rounded-full px-4 font-semibold"
+            onClick={() => onNew("expense")}
+            data-testid="new-item"
+          >
+            <Plus /> {rc.newRegular}
+          </Button>
+        </div>
+      </div>
+
       {nothing ? (
         <p
-          className="font-display mb-8 max-w-[62ch] text-[21px] leading-snug"
+          className="text-soluk mb-6 max-w-[62ch] text-[15px] leading-relaxed"
           data-testid="recurring-empty"
         >
           {tt.firstRun.recurringIntro}
         </p>
       ) : (
-        <p
-          className="font-display mb-8 max-w-[70ch] text-[21px] leading-snug"
+        <div
+          className="mb-4 grid grid-cols-[1.25fr_1fr_1fr] gap-4 max-[900px]:grid-cols-1"
           data-testid="recurring-summary"
         >
-          {rc.summary(moneyShort(expenseMonthly + purchaseMonthly))}
-          {totals.income.monthly > 0 && rc.summaryIncome(moneyShort(totals.income.monthly))}.
-          {totals.subscription.count > 0 && (
-            <span className="text-soluk">
-              {rc.summarySubs(
-                moneyShort(totals.subscription.monthly),
-                totals.subscription.count,
-                moneyShort(totals.subscription.yearly),
-              )}
-            </span>
-          )}
-        </p>
+          <Kpi
+            hero
+            label={k.kpiExpense}
+            value={moneyShort(monthlyCost)}
+            sub={k.kpiExpenseNote(moneyShort(yearlyCost))}
+          />
+          <Kpi
+            label={k.kpiIncome}
+            value={income > 0 ? moneyShort(income) : "—"}
+            valueClass={income > 0 ? "text-yosun" : "text-soluk"}
+            sub={
+              income > 0 ? k.kpiNet(moneyShort(Math.max(0, income - monthlyCost))) : k.kpiIncomeNone
+            }
+          />
+          <Kpi
+            label={k.kpiSubs}
+            value={subs.count > 0 ? moneyShort(subs.monthly) : "—"}
+            valueClass={subs.count > 0 ? undefined : "text-soluk"}
+            sub={
+              subs.count > 0 ? k.kpiSubsNote(subs.count, moneyShort(subs.yearly)) : k.kpiSubsNone
+            }
+          />
+        </div>
       )}
 
       {SECTIONS.map((s) => {
@@ -110,54 +150,59 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
         const hasPurchases = isInstallment && purchases.length > 0;
         // Boş grupta "+ ekle" başlıkta değil, ne işe yaradığını anlatan satırın yanında.
         const showEmpty = live.length === 0 && !hasPurchases && !!empty;
+        const add = s.add
+          ? () => {
+              const [kind, group] = s.add!();
+              onNew(kind, group);
+            }
+          : undefined;
+        const count = t.count + (isInstallment ? activePurchases.length : 0);
         return (
-          <section key={s.group} className="mb-10" data-testid={`group-${s.group}`}>
-            <div className="mb-1 flex items-baseline gap-3 border-b pb-1">
-              <h2 className="font-display text-pirinc text-[26px] font-medium italic">{title}</h2>
-              {s.add && !showEmpty && (
+          <section
+            key={s.group}
+            className="bg-card @container mb-4 rounded-xl border p-5 shadow-(--golge)"
+            data-testid={`group-${s.group}`}
+            aria-label={title}
+          >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="text-base font-bold tracking-[-0.01em]">{title}</h2>
+              {count > 0 && (
+                <span className="bg-yuzey-2 text-soluk rounded-full px-2 py-0.5 text-xs font-semibold">
+                  {count}
+                </span>
+              )}
+              {add && !showEmpty && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const [kind, group] = s.add!();
-                    onNew(kind, group);
-                  }}
-                  className="text-soluk hover:text-foreground cursor-pointer rounded-sm text-sm"
+                  onClick={add}
+                  className="text-soluk hover:text-foreground hover:border-pirinc cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors"
                   aria-label={rc.addTo(title)}
                 >
                   {rc.add}
                 </button>
               )}
               <span className="flex-1" />
-              {s.group !== "once" && t.count + (isInstallment ? activePurchases.length : 0) > 0 && (
-                <span className="text-soluk text-sm">
-                  {rc.perMonth}{" "}
-                  <span className="text-foreground">
-                    {moneyShort(t.monthly + (isInstallment ? purchaseMonthly : 0))}
+              {s.group !== "once" && count > 0 && (
+                <span className="text-soluk text-[13px]">
+                  <b className="text-foreground font-semibold">
+                    {k.perMonth(moneyShort(t.monthly + (isInstallment ? purchaseMonthly : 0)))}
+                  </b>
+                  <span className="text-soluk-2 mx-1.5" aria-hidden="true">
+                    ·
                   </span>
-                  {rc.next12}{" "}
-                  {moneyShort(
-                    t.yearly +
-                      (isInstallment
-                        ? activePurchases.reduce(
-                            (sum, p) => sum + Math.min(p.remainingAmount, p.per * 12),
-                            0,
-                          )
-                        : 0),
-                  )}
+                  {k.next12(moneyShort(t.yearly + (isInstallment ? purchaseYearly : 0)))}
                 </span>
               )}
             </div>
+
             {showEmpty && (
-              <p className="text-soluk flex flex-wrap items-baseline gap-x-3 py-3">
+              <p className="text-soluk mt-2 flex flex-wrap items-baseline gap-x-3 text-sm">
                 {empty}
-                {s.add && (
+                {add && (
                   <button
                     type="button"
-                    onClick={() => {
-                      const [kind, group] = s.add!();
-                      onNew(kind, group);
-                    }}
-                    className="text-pirinc cursor-pointer hover:underline focus-visible:outline-2"
+                    onClick={add}
+                    className="text-pirinc cursor-pointer font-semibold hover:underline focus-visible:outline-2"
                     aria-label={rc.addTo(title)}
                     data-testid={`empty-add-${s.group}`}
                   >
@@ -166,14 +211,25 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                 )}
               </p>
             )}
-            <ul className="m-0 list-none p-0">
-              {live.map((r) => (
-                <ItemLine key={r.item.id} row={r} onEdit={onEdit} broken={isBroken(data, r.item)} />
-              ))}
-            </ul>
+
+            {(live.length > 0 || hasPurchases) && <TableHead />}
+            {live.length > 0 && (
+              <ul className="m-0 list-none p-0">
+                {live.map((r) => (
+                  <ItemLine
+                    key={r.item.id}
+                    row={r}
+                    onEdit={onEdit}
+                    broken={isBroken(data, r.item)}
+                  />
+                ))}
+              </ul>
+            )}
             {hasPurchases && (
               <>
-                <h3 className="text-soluk mt-4 mb-1 text-sm">{rc.cardPurchases}</h3>
+                <h3 className="text-soluk-2 mt-4 mb-1 px-2 text-[11.5px] font-bold tracking-[0.06em] uppercase">
+                  {rc.cardPurchases}
+                </h3>
                 <ul className="m-0 list-none p-0" data-testid="card-installments">
                   {purchases.map((p) => (
                     <PurchaseLine key={p.tx.id} p={p} />
@@ -183,10 +239,10 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
             )}
             {ended.length > 0 && (
               <details className="mt-2">
-                <summary className="text-soluk cursor-pointer text-sm">
+                <summary className="text-soluk hover:text-foreground w-fit cursor-pointer rounded-sm px-2 text-[13px] font-semibold">
                   {rc.endedItems(ended.length)}
                 </summary>
-                <ul className="m-0 list-none p-0 opacity-70">
+                <ul className="m-0 mt-1 list-none p-0 opacity-70">
                   {ended.map((r) => (
                     <ItemLine
                       key={r.item.id}
@@ -205,20 +261,60 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   );
 }
 
-/**
- * Kalem satırı ızgarası: ad | sıradaki tarih | tutar; altında kural | ilerleme | aylık-yıllık yük.
- * Sağ sütun sabit genişlikte, iki satırın tutarları aynı sağ kenarda biter.
- */
-const ROW = "grid grid-cols-[minmax(0,1fr)_auto_8.5rem] items-baseline gap-x-5 gap-y-0.5 py-3";
-
-/** Ad ve yanında küçük, noktayla ayrılmış ek bilgi (kategori · hesap). */
-function NameLine({ name, meta }: { name: string; meta: (string | undefined)[] }) {
-  const extra = meta.filter(Boolean).join(" · ");
+/** Özet kartı; `hero` temanın vurgu geçişli zemini (Gece'de sayı vurgu renginde). */
+function Kpi({
+  label,
+  value,
+  sub,
+  hero,
+  valueClass,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  hero?: boolean;
+  valueClass?: string;
+}) {
   return (
-    <span className="min-w-0 text-[17px]">
-      {name}
-      {extra && <span className="text-soluk ml-2 text-sm">{extra}</span>}
-    </span>
+    <div
+      className={cn(
+        "rounded-xl border px-5 py-4 shadow-(--golge)",
+        hero ? "border-transparent bg-(image:--hero) text-(--hero-yazi)" : "bg-card",
+      )}
+    >
+      <div className={cn("text-[13px] font-semibold", hero ? "opacity-80" : "text-soluk")}>
+        {label}
+      </div>
+      <div
+        className={cn(
+          "mt-2 text-[27px] leading-tight font-bold tracking-[-0.02em]",
+          hero && "in-data-[theme=gece]:text-pirinc",
+          valueClass,
+        )}
+      >
+        {value}
+      </div>
+      <div className={cn("mt-1 text-[12.5px]", hero ? "opacity-80" : "text-soluk")}>{sub}</div>
+    </div>
+  );
+}
+
+function TableHead() {
+  const c = useT().takvim2.cols;
+  return (
+    <div
+      className={cn(
+        COLS,
+        "text-soluk-2 mt-3 border-b px-2 pb-2 text-[11.5px] font-bold tracking-[0.06em] uppercase",
+      )}
+      aria-hidden="true"
+    >
+      <span>{c.item}</span>
+      <span className={WIDE}>{c.rhythm}</span>
+      <span className={WIDE}>{c.next}</span>
+      <span className={WIDE}>{c.account}</span>
+      <span className="text-right">{c.amount}</span>
+    </div>
   );
 }
 
@@ -226,28 +322,74 @@ function isBroken(data: ScryeData, item: RuleItem): boolean {
   return data.brokenFiles.some((f) => f.endsWith(`/${item.id}.md`));
 }
 
-/** Taksit ilerlemesi: her taksit için bir çentik; ödenenler dolu. */
+/** Taksit ilerlemesi: her taksit için bir nokta; ödenenler dolu. */
 function Pips({ paid, count }: { paid: number; count: number }) {
   const t = useT();
   if (count > 36) {
     return (
-      <span className="text-soluk text-sm">
+      <span className="text-soluk text-xs">
         {paid}/{count}
       </span>
     );
   }
   return (
     <span
-      className="flex items-center gap-[3px]"
+      className="flex flex-wrap items-center gap-[3px]"
       role="img"
       aria-label={t.recurring.pips(count, paid)}
     >
       {Array.from({ length: count }, (_, i) => (
         <span
           key={i}
-          className={cn("h-3 w-1.5 rounded-[1px]", i < paid ? "bg-[var(--pirinc)]" : "bg-cizgi")}
+          className={cn("size-2 rounded-full", i < paid ? "bg-pirinc" : "bg-yuzey-2 border")}
         />
       ))}
+    </span>
+  );
+}
+
+/** Hesap hapı: kalemin ödendiği hesap. */
+function AccountChip({ name }: { name?: string }) {
+  const k = useT().takvim2;
+  if (!name) return <span className="text-soluk-2 text-xs">{k.noAccount}</span>;
+  return (
+    <span
+      className="text-soluk max-w-full truncate rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+      title={name}
+    >
+      {name}
+    </span>
+  );
+}
+
+/** Kalem hücresi: simge, ad, altında kategori; dar kartta tekrar ve sıradaki tarih de. */
+function NameCell({
+  icon,
+  name,
+  sub,
+  narrow,
+}: {
+  icon: Group;
+  name: string;
+  sub?: string;
+  narrow?: string;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <ItemIcon kind={icon} />
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-[14.5px] font-semibold" title={name}>
+          {name}
+        </span>
+        {sub && (
+          <span className="text-soluk truncate text-xs" title={sub}>
+            {sub}
+          </span>
+        )}
+        {narrow && (
+          <span className="text-soluk hidden truncate text-xs @max-[46rem]:block">{narrow}</span>
+        )}
+      </span>
     </span>
   );
 }
@@ -266,47 +408,67 @@ function ItemLine({
   const { item } = row;
   const income = item.kind === "income";
   const count = item.rule.count;
+  const rule = describeRule(item.rule);
+  const next =
+    row.status === "ended"
+      ? t.common.ended
+      : row.next
+        ? `${row.status === "upcoming" ? rc.starts(dayMonth(row.next)) : dayMonth(row.next)}${
+            row.nextAmount !== undefined && row.nextAmount !== item.amount
+              ? ` (${moneyShort(row.nextAmount)})`
+              : ""
+          }`
+        : "";
+  const load = row.remaining
+    ? rc.remaining(row.remaining.count, moneyShort(row.remaining.amount))
+    : row.monthly && item.rule.freq !== "monthly"
+      ? rc.monthlyApprox(moneyShort(row.monthly))
+      : row.yearly
+        ? rc.yearly(moneyShort(row.yearly))
+        : "";
   return (
-    <li className="border-b">
+    <li className="border-cizgi/60 border-b last:border-b-0">
       <button
         type="button"
         onClick={() => onEdit(item)}
         disabled={broken}
         className={cn(
-          ROW,
-          "hover:bg-sayfa -mx-2 w-[calc(100%+1rem)] cursor-pointer rounded-sm px-2 text-left disabled:cursor-not-allowed",
+          COLS,
+          "hover:bg-yuzey-2 my-0.5 w-full cursor-pointer rounded-lg px-2 py-2.5 text-left transition-colors disabled:cursor-not-allowed",
         )}
         data-testid="recurring-row"
       >
-        <NameLine name={item.name} meta={[item.category, row.accountName]} />
-        <span className="text-soluk text-right text-sm">
-          {row.status === "ended"
-            ? t.common.ended
-            : row.next
-              ? `${(row.status === "upcoming" ? rc.starts : t.common.next)(dayMonth(row.next))}${
-                  row.nextAmount !== undefined && row.nextAmount !== item.amount
-                    ? ` (${moneyShort(row.nextAmount)})`
-                    : ""
-                }`
-              : ""}
-        </span>
-        <span className={cn("text-right", income && "text-yosun")}>
-          {money(income ? item.amount : -item.amount, { signed: true })}
-        </span>
-        <span className="text-soluk text-sm">{describeRule(item.rule)}</span>
-        <span className="text-soluk flex justify-end text-sm">
+        <NameCell
+          icon={row.group}
+          name={item.name}
+          sub={item.category}
+          narrow={[rule, next].filter(Boolean).join(" · ")}
+        />
+        <span className={cn("flex min-w-0 flex-col gap-1", WIDE)}>
+          <span className="truncate text-[13px]" title={rule}>
+            {rule}
+          </span>
           {count && row.paidCount !== undefined ? (
             <Pips paid={row.paidCount} count={count} />
           ) : null}
         </span>
-        <span className="text-soluk text-right text-sm">
-          {row.remaining
-            ? rc.remaining(row.remaining.count, moneyShort(row.remaining.amount))
-            : row.monthly && item.rule.freq !== "monthly"
-              ? rc.monthlyApprox(moneyShort(row.monthly))
-              : row.yearly
-                ? rc.yearly(moneyShort(row.yearly))
-                : ""}
+        <span
+          className={cn(
+            "text-[13px]",
+            row.status === "upcoming" ? "text-uyari font-semibold" : "text-soluk",
+            WIDE,
+          )}
+        >
+          {next}
+        </span>
+        <span className={cn("flex min-w-0", WIDE)}>
+          <AccountChip name={row.accountName} />
+        </span>
+        <span className="flex flex-col items-end">
+          <span className={cn("text-[14.5px] font-bold whitespace-nowrap", income && "text-yosun")}>
+            {money(income ? item.amount : -item.amount, { signed: true })}
+          </span>
+          {load && <span className="text-soluk text-xs whitespace-nowrap">{load}</span>}
         </span>
       </button>
     </li>
@@ -317,21 +479,36 @@ function PurchaseLine({ p }: { p: InstallmentPurchase }) {
   const t = useT();
   const rc = t.recurring;
   const done = p.paid >= p.count;
+  const next = done ? t.common.ended : p.nextDue ? rc.nextStatement(dayMonth(p.nextDue)) : "";
   return (
-    <li className={cn(ROW, "border-b", done && "opacity-60")} data-testid="purchase-row">
-      <NameLine name={p.name} meta={[p.accountName]} />
-      <span className="text-soluk text-right text-sm">
-        {done ? t.common.ended : p.nextDue ? rc.nextStatement(dayMonth(p.nextDue)) : ""}
-      </span>
-      <span className="text-right">{money(-p.per)}</span>
-      <span className="text-soluk text-sm">
-        {rc.purchase(fullDate(p.tx.date), moneyShort(p.total), p.count, dayMonth(p.lastDue))}
-      </span>
-      <span className="flex justify-end">
+    <li
+      className={cn(
+        COLS,
+        "border-cizgi/60 border-b px-2 py-2.5 last:border-b-0",
+        done && "opacity-60",
+      )}
+      data-testid="purchase-row"
+    >
+      <NameCell
+        icon="installment"
+        name={p.name}
+        sub={rc.purchase(fullDate(p.tx.date), moneyShort(p.total), p.count, dayMonth(p.lastDue))}
+        narrow={next}
+      />
+      <span className={cn("flex min-w-0 flex-col gap-1", WIDE)}>
         <Pips paid={p.paid} count={p.count} />
       </span>
-      <span className="text-soluk text-right text-sm">
-        {done ? "" : rc.remaining(p.count - p.paid, moneyShort(p.remainingAmount))}
+      <span className={cn("text-soluk text-[13px]", WIDE)}>{next}</span>
+      <span className={cn("flex min-w-0", WIDE)}>
+        <AccountChip name={p.accountName} />
+      </span>
+      <span className="flex flex-col items-end">
+        <span className="text-[14.5px] font-bold whitespace-nowrap">{money(-p.per)}</span>
+        {!done && (
+          <span className="text-soluk text-xs whitespace-nowrap">
+            {rc.remaining(p.count - p.paid, moneyShort(p.remainingAmount))}
+          </span>
+        )}
       </span>
     </li>
   );
