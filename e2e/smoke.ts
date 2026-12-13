@@ -122,6 +122,11 @@ async function main() {
         .join(", ")}`,
     );
   await page.waitForLoadState("domcontentloaded");
+  lastPage = page;
+  page.on("pageerror", (e) => pageErrors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") pageErrors.push(m.text());
+  });
   // Adımlar Türkçe metinle yazıldı: arayüz dili sistem diline bağlı olmasın. Senaryo (adım 7)
   // varsayılan kapalı bir özellik; duman testi onu da dener.
   const prefs = await page.evaluate(() => [
@@ -305,7 +310,8 @@ async function main() {
   await until("tutarlar açık", async () => !(await prophecy()).includes("••••"));
 
   await page.getByTestId("nav-settings").click();
-  await page.getByTestId("transfer").waitFor({ timeout: STEP_TIMEOUT });
+  // Ayarlar ve yedek bölümü ayrı parçalarda; geliştirme sunucusu ilk açılışta onları derler.
+  await page.getByTestId("transfer").waitFor({ timeout: 60_000 });
   const zipPath = join(transferDir, "disa-aktar.zip");
   await page.getByTestId("backup-save").click();
   await until("zip yedeği", async () => readFileSync(zipPath).subarray(0, 2).toString() === "PK");
@@ -416,6 +422,10 @@ function stopApp() {
   }
 }
 
+/** Başarısızlıkta teşhis: son sayfanın görüntüsü ve sayfa hataları. */
+let lastPage: Page | undefined;
+const pageErrors: string[] = [];
+
 main()
   .then(() => {
     console.log(`\nDuman testi geçti (${results.length} adım). Ekran görüntüleri: ${OUT}`);
@@ -423,7 +433,12 @@ main()
   })
   .catch((err) => {
     console.error(`\nDuman testi BAŞARISIZ: ${err instanceof Error ? err.message : err}`);
+    for (const e of pageErrors.slice(-10)) console.error(`  sayfa hatası: ${e}`);
     process.exitCode = 1;
+    return lastPage
+      ?.screenshot({ path: join(OUT, "hata.png"), fullPage: true })
+      .then(() => console.error(`  ekran görüntüsü: ${join(OUT, "hata.png")}`))
+      .catch(() => {});
   })
   .finally(() => {
     stopApp();
