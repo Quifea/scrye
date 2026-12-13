@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrye · Faz 10 · Tema yönleri</title>
+<!-- Yalnız önizleme için Google Fonts; uygulamada fontlar pakete gömülür (Fontsource). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Üç yön: yalnız değişkenler değişir, düzen aynı ---------- */
+  /* A · Gece: siyaha yakın zemin, tek limon vurgu (Finance / M-01 / Monify örnekleri) */
+  :root, [data-t="a"] {
+    --bg: #0c0d0f; --surface: #15161a; --surface-2: #1c1e23; --line: #25272d;
+    --text: #f2f3f5; --muted: #8a8f99; --faint: #5d626c;
+    --accent: #c8f25a; --accent-ink: #111407; --accent-soft: rgb(200 242 90 / .12);
+    --pos: #5fe0a2; --neg: #ff7b6b; --warn: #f5c04a;
+    --c1: #c8f25a; --c2: #38d1bf; --c3: #5b8cff; --c4: #a27dff; --c5: #ff9e5c; --c6: #ff6fa6; --c7: #4a4e57;
+    --font: "Manrope", system-ui, sans-serif;
+    --r: 18px; --r-sm: 11px; --shadow: none; --hero: linear-gradient(135deg, #1b2a12, #15161a 60%);
+    color-scheme: dark;
+  }
+  /* B · Gün: açık zemin, beyaz kartlar, koyu çam yeşili vurgu (Cazura / Finexa örnekleri) */
+  [data-t="b"] {
+    --bg: #f3f4f1; --surface: #ffffff; --surface-2: #f6f7f4; --line: #e4e6e0;
+    --text: #18201c; --muted: #66706a; --faint: #9aa39d;
+    --accent: #1f6b5c; --accent-ink: #ffffff; --accent-soft: rgb(31 107 92 / .09);
+    --pos: #1d8a5a; --neg: #cf4a3f; --warn: #b7791f;
+    --c1: #1f6b5c; --c2: #5fa894; --c3: #a6d3c4; --c4: #d9a441; --c5: #c8704f; --c6: #7d8fc2; --c7: #c4cac5;
+    --font: "Inter", system-ui, sans-serif;
+    --r: 14px; --r-sm: 9px; --shadow: 0 1px 2px rgb(20 30 25 / .05), 0 4px 14px rgb(20 30 25 / .04);
+    --hero: linear-gradient(135deg, #1f6b5c, #2c7f6d);
+    color-scheme: light;
+  }
+  /* C · Lacivert: gece mavisi zemin, mor vurgu, yumuşak geçişler (LedgerX / M-01 örnekleri) */
+  [data-t="c"] {
+    --bg: #0e1024; --surface: #161933; --surface-2: #1d2142; --line: #282d52;
+    --text: #eef0ff; --muted: #9096bf; --faint: #5f6590;
+    --accent: #8b6cff; --accent-ink: #ffffff; --accent-soft: rgb(139 108 255 / .16);
+    --pos: #4fd6a3; --neg: #ff6f8e; --warn: #f5b94a;
+    --c1: #8b6cff; --c2: #5b8cff; --c3: #3cc9e0; --c4: #4fd6a3; --c5: #f5b94a; --c6: #ff6f8e; --c7: #4b5080;
+    --font: "Plus Jakarta Sans", system-ui, sans-serif;
+    --r: 20px; --r-sm: 12px; --shadow: 0 10px 30px rgb(5 6 20 / .35);
+    --hero: linear-gradient(135deg, #6a4ff0, #8b6cff 45%, #5b8cff);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); font-variant-numeric: tabular-nums; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+  /* Üst çubuk */
+  header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 18px 32px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 19px; letter-spacing: -.01em; }
+  .logo { width: 32px; height: 32px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 800; font-size: 16px; }
+  nav.tabs { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--shadow); }
+  nav.tabs button { border: 0; background: none; padding: 8px 20px; border-radius: 999px; font-weight: 600; font-size: 14px; color: var(--muted); }
+  nav.tabs button.on { background: var(--accent); color: var(--accent-ink); }
+  .right { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
+  .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; color: var(--muted); }
+  .who { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; font-size: 14px; }
+  .who i { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-style: normal; font-weight: 700; }
+
+  main { padding: 6px 32px 32px; max-width: 1320px; margin: 0 auto; }
+
+  /* Sayfa başlığı: ay + gezinme tek kümede, eylemler sağda */
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; margin: 10px 0 20px; }
+  .page-head h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 14px; }
+  .page-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+  .month-nav { display: inline-flex; gap: 2px; }
+  .month-nav button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 16px; line-height: 1; }
+  .actions { display: flex; gap: 10px; align-items: center; }
+  .seg { display: inline-flex; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+  .seg button { border: 0; background: none; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn-primary { border: 0; background: var(--accent); color: var(--accent-ink); padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 14px; display: inline-flex; gap: 8px; align-items: center; }
+
+  /* KPI kartları */
+  .kpis { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px 20px; }
+  .kpi .lbl { color: var(--muted); font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .kpi .val { font-size: 27px; font-weight: 700; letter-spacing: -.02em; margin-top: 10px; }
+  .kpi .sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .kpi.hero { background: var(--hero); border-color: transparent; }
+  [data-t="b"] .kpi.hero, [data-t="c"] .kpi.hero { color: #fff; }
+  [data-t="b"] .kpi.hero .lbl, [data-t="b"] .kpi.hero .sub, [data-t="c"] .kpi.hero .lbl, [data-t="c"] .kpi.hero .sub { color: rgb(255 255 255 / .78); }
+  [data-t="a"] .kpi.hero .val { color: var(--accent); }
+  .pill { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .pill.pos { background: color-mix(in srgb, var(--pos) 16%, transparent); color: var(--pos); }
+  .pill.neg { background: color-mix(in srgb, var(--neg) 16%, transparent); color: var(--neg); }
+  .kpi.hero .pill { background: rgb(255 255 255 / .16); color: inherit; }
+  .bar { height: 6px; border-radius: 99px; background: var(--surface-2); margin-top: 12px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--neg); border-radius: 99px; }
+  .kpi.hero .bar { background: rgb(255 255 255 / .18); }
+  .kpi.hero .bar i { background: currentColor; }
+  [data-t="a"] .kpi.hero .bar i { background: var(--accent); }
+
+  /* Ana ızgara */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .col { display: grid; gap: 16px; }
+  .card h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .link { color: var(--accent); font-weight: 600; font-size: 13px; background: none; border: 0; }
+  [data-t="a"] .link { color: var(--text); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+  /* Hareketler: güne göre gruplanmış, sade satır */
+  .filters { display: flex; gap: 6px; margin-bottom: 6px; }
+  .chip { border: 1px solid var(--line); background: none; padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .chip.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  [data-t="a"] .chip.on { color: var(--accent); }
+  .day { font-size: 12px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; padding: 14px 0 6px; display: flex; justify-content: space-between; }
+  .day span:last-child { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 38px 1fr auto auto; gap: 12px; align-items: center; padding: 9px 8px; margin: 0 -8px; border-radius: var(--r-sm); }
+  .row:hover { background: var(--surface-2); }
+  .ico { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 17px; }
+  .row .t { font-weight: 600; font-size: 14.5px; }
+  .row .s { font-size: 12.5px; color: var(--muted); }
+  .pay { font-size: 11.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); padding: 2px 9px; border-radius: 999px; }
+  .amt { font-weight: 700; font-size: 15px; min-width: 104px; text-align: right; }
+  .amt.pos { color: var(--pos); }
+  .row.plan .t, .row.plan .amt { color: var(--muted); }
+  .row.plan .ico { opacity: .55; }
+  .tag-plan { font-size: 11px; font-weight: 700; color: var(--warn); margin-left: 6px; }
+
+  /* Hızlı giriş */
+  .qe .amount { display: flex; align-items: baseline; gap: 6px; padding: 12px 14px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); margin: 4px 0 12px; }
+  .qe .amount b { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+  .qe .amount span { color: var(--faint); font-size: 22px; font-weight: 600; }
+  .qe .amount em { margin-left: auto; font-style: normal; font-size: 12px; color: var(--muted); }
+  .qe label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 10px 0 6px; }
+  .seg.full { display: flex; width: 100%; }
+  .seg.full button { flex: 1; padding: 8px 0; }
+  .seg.kind button.on.exp { background: color-mix(in srgb, var(--neg) 14%, transparent); color: var(--neg); box-shadow: none; }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; }
+  .qe-foot { display: flex; gap: 8px; margin-top: 14px; }
+  .qe-foot .btn-primary { flex: 1; justify-content: center; }
+  .ghost { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 10px 14px; font-weight: 600; font-size: 13.5px; color: var(--muted); }
+
+  /* Ay özeti */
+  .donut-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; }
+  .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .legend li { display: grid; grid-template-columns: 10px 1fr auto 38px; gap: 8px; align-items: center; font-size: 13px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; }
+  .legend .p { color: var(--faint); text-align: right; font-size: 12px; }
+  .legend b { font-weight: 600; }
+  .sum-foot { display: grid; grid-template-columns: 1fr 1fr 1fr; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; }
+  .sum-foot div { font-size: 12px; color: var(--muted); }
+  .sum-foot b { display: block; font-size: 15px; color: var(--text); margin-top: 2px; }
+
+  .tag { display: table; margin: 0 auto 24px; font: 600 12px var(--font); color: var(--muted); background: var(--surface); border: 1px solid var(--line); padding: 6px 12px; border-radius: 999px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">S</span>Scrye</div>
+  <nav class="tabs" aria-label="Bölümler">
+    <button class="on">Defter</button><button>Takvim</button><button>Düzenli</button>
+  </nav>
+  <div class="right">
+    <button class="icon-btn" aria-label="Ara">⌕</button>
+    <button class="icon-btn" aria-label="Ayarlar">⚙</button>
+    <span class="who"><i>L</i>Lilith</span>
+  </div>
+</header>
+
+<main>
+  <div class="page-head">
+    <div>
+      <h1>Aralık 2026 <span class="month-nav"><button aria-label="Önceki ay">‹</button><button aria-label="Sonraki ay">›</button></span></h1>
+      <p>13 Aralık Pazar · ay bitimine 18 gün</p>
+    </div>
+    <div class="actions">
+      <div class="seg"><button class="on">Ay</button><button>Yıl</button></div>
+      <button class="btn-primary">＋ Yeni kayıt</button>
+    </div>
+  </div>
+
+  <section class="kpis">
+    <div class="card kpi hero">
+      <div class="lbl">Şu anki bakiye <span class="pill">3 hesap</span></div>
+      <div class="val num" id="bal"></div>
+      <div class="sub">Ay sonu tahmini <b class="num" id="eom"></b></div>
+    </div>
+    <div class="card kpi">
+      <div class="lbl">Gelir <span class="pill pos">+ bu ay</span></div>
+      <div class="val num" id="inc"></div>
+      <div class="sub">Planlanan: 0 ₺ kaldı</div>
+    </div>
+    <div class="card kpi">
+      <div class="lbl">Gider <span class="pill neg">− bu ay</span></div>
+      <div class="val num" id="exp"></div>
+      <div class="sub">+ <span class="num" id="planned"></span> planlı ödeme</div>
+    </div>
+    <div class="card kpi">
+      <div class="lbl">Harcanan / gelir</div>
+      <div class="val num" id="ratio"></div>
+      <div class="bar"><i id="ratiobar"></i></div>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head">
+        <h2>Hareketler</h2>
+        <div class="filters"><button class="chip on">Tümü</button><button class="chip">Gelir</button><button class="chip">Gider</button><button class="chip">Planlı</button></div>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <div class="col">
+      <section class="card qe">
+        <div class="card-head"><h2>Hızlı giriş</h2><div class="seg kind"><button class="on exp">Gider</button><button>Gelir</button></div></div>
+        <div class="amount"><b>250</b><span>,00 ₺</span><em>Bugün ▾</em></div>
+        <label>Nasıl ödedin?</label>
+        <div class="seg full"><button>Nakit</button><button class="on">Kart</button><button>Kredi</button></div>
+        <label>Kategori</label>
+        <div class="cats"><button class="chip on">Market</button><button class="chip">Yemek</button><button class="chip">Ulaşım</button><button class="chip">Fatura</button><button class="chip">＋</button></div>
+        <div class="qe-foot"><button class="ghost">Not ekle</button><button class="btn-primary">Kaydet</button></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Ay özeti</h2><div class="seg"><button class="on">Gider</button><button>Gelir</button></div></div>
+        <div class="donut-wrap">
+          <svg id="donut" viewBox="0 0 150 150" width="150" height="150" role="img"></svg>
+          <ul class="legend" id="legend"></ul>
+        </div>
+        <div class="sum-foot">
+          <div>Gelir<b class="num" id="f-inc"></b></div>
+          <div>Gider<b class="num" id="f-exp"></b></div>
+          <div>Net<b class="num" id="f-net"></b></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+<div class="tag" id="tag"></div>
+
+<script>
+  const t = new URLSearchParams(location.search).get("t") || "a";
+  document.documentElement.dataset.t = t;
+  document.getElementById("tag").textContent =
+    { a: "A · Gece (koyu, limon vurgu)", b: "B · Gün (açık, çam yeşili)", c: "C · Lacivert (koyu mavi, mor vurgu)" }[t];
+
+  const tl = (n, sign) => {
+    const s = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(n));
+    return (sign && n > 0 ? "+" : n < 0 ? "−" : "") + s + " ₺";
+  };
+  const cats = [
+    ["Kira", 12000, "c1"], ["Market", 4850, "c2"], ["Faturalar", 2140, "c3"],
+    ["Yemek", 1960, "c4"], ["Ulaşım", 1320, "c5"], ["Abonelik", 489, "c6"], ["Diğer", 640, "c7"],
+  ];
+  const income = 30000, expense = cats.reduce((a, c) => a + c[1], 0), planned = 3415;
+  const balance = 48210.4;
+  document.getElementById("bal").textContent = tl(balance);
+  document.getElementById("eom").textContent = tl(balance - planned);
+  document.getElementById("inc").textContent = tl(income, true);
+  document.getElementById("exp").textContent = tl(-expense);
+  document.getElementById("planned").textContent = tl(planned);
+  const ratio = Math.round((expense / income) * 100);
+  document.getElementById("ratio").textContent = "%" + ratio;
+  document.getElementById("ratiobar").style.width = ratio + "%";
+  document.getElementById("f-inc").textContent = tl(income, true);
+  document.getElementById("f-exp").textContent = tl(-expense);
+  document.getElementById("f-net").textContent = tl(income - expense, true);
+
+  // Halka grafik
+  const svg = document.getElementById("donut");
+  const R = 58, C = 2 * Math.PI * R, gap = 2.2;
+  let off = 0, html = `<circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="16"/>`;
+  for (const [, v, c] of cats) {
+    const len = (v / expense) * C;
+    html += `<circle cx="75" cy="75" r="${R}" fill="none" stroke="var(--${c})" stroke-width="16"
+      stroke-dasharray="${Math.max(len - gap, 0.5)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 75 75)" stroke-linecap="butt"/>`;
+    off += len;
+  }
+  html += `<text x="75" y="70" text-anchor="middle" font-size="11" fill="var(--muted)" font-weight="600">Toplam gider</text>
+    <text x="75" y="90" text-anchor="middle" font-size="16" fill="var(--text)" font-weight="700">${tl(-expense).replace(",00", "")}</text>`;
+  svg.innerHTML = html;
+  svg.setAttribute("aria-label", "Aralık giderleri: " + cats.map((c) => c[0] + " " + tl(c[1])).join(", "));
+  document.getElementById("legend").innerHTML = cats
+    .map(([n, v, c]) => `<li><i style="background:var(--${c})"></i><span>${n}</span><b class="num">${tl(v).replace(" ₺", "")}</b><span class="p">%${Math.round((v / expense) * 100)}</span></li>`)
+    .join("");
+
+  // Hareketler
+  const icon = { Market: ["🛒", "c2"], Yemek: ["🍜", "c4"], Ulaşım: ["🚌", "c5"], Faturalar: ["💡", "c3"], Abonelik: ["🎬", "c6"], Kira: ["🏠", "c1"], Maaş: ["💼", "c1"], Diğer: ["•", "c7"] };
+  const days = [
+    ["Önümüzdeki günler", "planlı", [
+      ["Elektrik faturası", "Faturalar", "Kart", -890, 1, "18 Ara"],
+      ["İnternet", "Faturalar", "Kart", -525, 1, "20 Ara"],
+      ["Kredi kartı ekstresi", "Diğer", "Kredi", -2000, 1, "24 Ara"],
+    ]],
+    ["Bugün · 13 Aralık", "", [
+      ["Migros", "Market", "Kart", -412.5],
+      ["Simit + çay", "Yemek", "Nakit", -45],
+    ]],
+    ["Dün · 12 Aralık", "", [
+      ["Netflix", "Abonelik", "Kredi", -189.99],
+      ["Akbil yükleme", "Ulaşım", "Kart", -300],
+      ["Akşam yemeği", "Yemek", "Kredi", -640],
+    ]],
+    ["1 Aralık", "", [
+      ["Maaş", "Maaş", "Kart", 30000],
+      ["Kira", "Kira", "Kart", -12000],
+    ]],
+  ];
+  const soft = (c) => `background:color-mix(in srgb, var(--${c}) 18%, transparent)`;
+  document.getElementById("list").innerHTML = days.map(([d, note, rows]) => {
+    const net = rows.reduce((a, r) => a + r[3], 0);
+    return `<div class="day"><span>${d}</span><span class="num">${tl(net, true)}</span></div>` + rows.map(([n, cat, pay, v, plan, when]) => {
+      const [em, c] = icon[cat];
+      return `<div class="row${plan ? " plan" : ""}"><span class="ico" style="${soft(c)}">${em}</span>
+        <div><div class="t">${n}${plan ? `<span class="tag-plan">${when}</span>` : ""}</div><div class="s">${cat}</div></div>
+        <span class="pay">${pay}</span><span class="amt num${v > 0 ? " pos" : ""}">${tl(v, true)}</span></div>`;
+    }).join("");
+  }).join("");
+</script>
+</body>
+</html>
