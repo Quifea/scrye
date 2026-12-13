@@ -336,6 +336,46 @@ describe("ScryeStore · yedek ve toplu ekleme", () => {
     expect(data.transactions.find((t) => t.id === "t-kira-1205")!.amount).toBe(1_500_000);
   });
 
+  it("writeFiles: dış silme izleyiciden geçmeden birleştirme çakışma sanılmaz", async () => {
+    const adapter = sampleAdapter();
+    const store = new ScryeStore(adapter);
+    const legacy = new ScryeStore(adapter);
+    await store.load();
+    await legacy.load();
+    const backup = await store.snapshot();
+    // maas.md dışarıda silindi; izleyici (300 ms debounce) henüz store'u yenilemedi.
+    adapter.externalWrite("kurallar/maas.md", null);
+    const current = await store.snapshot();
+    expect(current).not.toHaveProperty(["kurallar/maas.md"]);
+    const files = { "kurallar/maas.md": backup["kurallar/maas.md"]! };
+    // Kök neden: bellekteki eski hâlle karşılaştırınca gerçek değişiklik yokken çakışma çıkıyordu.
+    await expect(legacy.writeFiles(files)).rejects.toThrow(ConflictError);
+    await store.writeFiles(files, current);
+    expect(adapter.snapshot()["kurallar/maas.md"]).toBe(backup["kurallar/maas.md"]);
+    expect(store.current.items.map((i) => i.id)).toContain("maas");
+  });
+
+  it("writeFiles: görüntüden sonra diskte gerçekten değişen dosya yine çakışmadır", async () => {
+    const adapter = sampleAdapter();
+    const store = new ScryeStore(adapter);
+    await store.load();
+    const current = await store.snapshot();
+    const outside = current["kurallar/kira.md"]!.replace("Kira", "Ev kirası");
+    adapter.externalWrite("kurallar/kira.md", outside);
+    const rule = (name: string) =>
+      `---\nad: ${name}\ntur: gider\ntutar: "10"\ntekrar: tek\nbaslangic: 2026-12-20\n---\n`;
+    adapter.externalWrite("kurallar/yeni.md", rule("Dış"));
+    const mine = current["kurallar/kira.md"]!.replace("Kira", "Kira 2");
+    await expect(store.writeFiles({ "kurallar/kira.md": mine }, current)).rejects.toThrow(
+      ConflictError,
+    );
+    expect(adapter.snapshot()["kurallar/kira.md"]).toBe(outside);
+    await expect(store.writeFiles({ "kurallar/yeni.md": rule("Benim") }, current)).rejects.toThrow(
+      ConflictError,
+    );
+    expect(adapter.snapshot()["kurallar/yeni.md"]).toBe(rule("Dış"));
+  });
+
   it("writeFiles dosyaları yazar ve yeniden yükler", async () => {
     const store = new ScryeStore(sampleAdapter());
     await store.load();

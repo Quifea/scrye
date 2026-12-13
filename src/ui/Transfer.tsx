@@ -348,7 +348,8 @@ function RestoreDialog({
     if (!contents || !current) return;
     const result = mergeFiles(current, contents.files, data.config.lang);
     const ok = await run(async () => {
-      if (Object.keys(result.files).length) await store.writeFiles(result.files);
+      // Çakışma, birleştirmenin dayandığı disk görüntüsüne göre denetlenir (bkz. writeFiles).
+      if (Object.keys(result.files).length) await store.writeFiles(result.files, current);
     });
     if (!ok) return;
     const rows = result.report.merged.reduce((s, m) => s + m.addedRows, 0);
