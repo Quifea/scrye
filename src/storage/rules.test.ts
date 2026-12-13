@@ -92,9 +92,25 @@ describe("decodeRule", () => {
     expect(item?.rule.end).toBeUndefined();
   });
 
+  it("elle yazılan Türkçe tutar okunur (kalem ve istisna), kanonik yazılır", () => {
+    for (const amount of ['"15.000,00"', "15.000,00", "15000,00", "15.000", "15000.00"]) {
+      const text = KIRA.replace('tutar: "15000.00"', `tutar: ${amount}`).replace(
+        '"16500.00"',
+        "16.500,5",
+      );
+      const { item, issues } = decodeRule(text, "kurallar/kira.md", "tr");
+      expect(issues.items).toEqual([]);
+      expect(item!.amount).toBe(1_500_000);
+      expect(item!.rule.exceptions).toEqual([{ date: "2027-01-05", amount: 1_650_050 }]);
+      const next = encodeRule(item!, "tr", text);
+      expect(next).toContain('tutar: "15000.00"');
+      expect(next).toContain('tutar: "16500.50" # zam');
+    }
+  });
+
   it("hatalar dosya ve satırıyla gelir; float tutar kabul edilmez", () => {
     const text =
-      "---\nad: Kira\ntur: gider\ntutar: 15.000,00\ntekrar: aylik\nbaslangic: 2026-13-01\n---\n";
+      "---\nad: Kira\ntur: gider\ntutar: 15,000.00\ntekrar: aylik\nbaslangic: 2026-13-01\n---\n";
     const errs = errors(text, "kurallar/kira.md");
     expect(errs.map((e) => [e.file, e.line])).toEqual([
       ["kurallar/kira.md", 4],

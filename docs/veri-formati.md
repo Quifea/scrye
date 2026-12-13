@@ -19,8 +19,12 @@ Scrye/
 - **Dosya adları:** küçük harf, rakam, `-` ve `_`; Türkçe harf ve boşluk yok (`kira.md`, `telefon-taksit.md`).
   Linux'ta büyük/küçük harf farklıdır.
 - **Tutar:** metin olarak, nokta ondalık ayırıcı, en çok iki ondalık: `"15000.00"`, `"450"`, `"842.35"`.
-  Binlik ayırıcı ve virgül yok. YAML'da tırnak önerilir ama zorunlu değil; uygulama değeri asla
-  ondalıklı sayıya (float) çevirmez, kuruş olarak tam sayıyla tutar.
+  Uygulama hep bu biçimde yazar. Elle düzenlerken Türkçe yazım da okunur: `"15.000,00"`,
+  `"15000,00"`, `"15.000"`. Virgül varsa ondalıktır, noktalar binliktir. Virgül yoksa ve noktadan
+  sonra tam üç hane geliyorsa nokta binliktir (`1.500` = bin beş yüz); `1.50` ve `1.5` ondalıktır.
+  Karışık yazım (`1,500.00`, `1.5000`) hatadır. CSV'de virgüllü tutarı tırnak içine alın.
+  YAML'da tırnak önerilir ama zorunlu değil; uygulama değeri asla ondalıklı sayıya (float)
+  çevirmez, kuruş olarak tam sayıyla tutar.
 - **Tarih:** `YYYY-AA-GG` (`2026-01-05`).
 - **Değerler:** büyük/küçük harf ve Türkçe harf farkı gözetilmez: `Aylık`, `aylik`, `AYLIK` aynıdır.
 - **Bilinmeyen alanlar** silinmez: uygulama onları kullanmaz, kaydederken olduğu gibi korur ve bir

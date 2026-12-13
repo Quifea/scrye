@@ -24,7 +24,7 @@ export function assertKurus(value: number, label = "tutar"): asserts value is Ku
 
 /**
  * Dosyadaki metni kuruşa çevirir: "12500.00" → 1250000, "-3.5" → -350, "7" → 700.
- * Binlik ayırıcı, virgül, boşluk ve üçüncü ondalık kabul edilmez.
+ * Binlik ayırıcı, virgül, boşluk ve üçüncü ondalık kabul edilmez (Türkçe yazım: parseMoneyLenient).
  */
 export function parseMoney(text: string): Kurus {
   const match = MONEY_TEXT.exec(text.trim());
@@ -38,6 +38,38 @@ export function parseMoney(text: string): Kurus {
     throw new MoneyError(`Tutar çok büyük: "${text}"`);
   }
   return sign && value !== 0 ? -value : value;
+}
+
+/** Türkçe yazım: binlik nokta isteğe bağlı, ondalık virgül zorunlu ("15.000,00", "15000,5"). */
+const TR_COMMA_TEXT = /^(-)?(\d{1,3}(?:\.\d{3})+|\d+),(\d{1,2})$/;
+/** Yalnız binlik noktalı tam sayı: "15.000", "1.234.567". */
+const TR_GROUPED_TEXT = /^(-)?(\d{1,3}(?:\.\d{3})+)$/;
+
+/**
+ * Elle düzenlenen dosyadaki tutarı kuruşa çevirir. Kanonik biçimin ("15000.00") yanında Türkçe
+ * yazımı da kabul eder: "15.000,00", "15000,00", "15.000".
+ *
+ * Belirsizlik kuralı (nokta binlik mi ondalık mı):
+ * - Virgül varsa virgül ondalıktır, noktalar binlik ayırıcıdır ve 3'lü gruplar halinde olmalıdır.
+ * - Virgül yoksa ve her noktadan sonra tam 3 hane geliyorsa ("1.500", "1.234.567") noktalar
+ *   binliktir: "1.500" = 1500 TL. Kanonik biçim en çok 2 ondalık kabul ettiği için bu yazım
+ *   eskiden zaten geçersizdi; yani hiçbir geçerli dosyanın anlamı değişmez.
+ * - Aksi halde kanonik biçim geçerlidir: "1.50" ve "1.5" ondalıktır.
+ * Karışık ya da düzensiz yazım ("1,500.00", "1.5000", "15.00,00", "1,234") reddedilir.
+ */
+export function parseMoneyLenient(text: string): Kurus {
+  const t = text.trim();
+  const comma = TR_COMMA_TEXT.exec(t);
+  if (comma) {
+    const [, sign = "", whole = "", frac = ""] = comma;
+    return parseMoney(`${sign}${whole.replace(/\./g, "")}.${frac}`);
+  }
+  const grouped = TR_GROUPED_TEXT.exec(t);
+  if (grouped) {
+    const [, sign = "", whole = ""] = grouped;
+    return parseMoney(`${sign}${whole.replace(/\./g, "")}`);
+  }
+  return parseMoney(t);
 }
 
 /** Kuruşu dosya metnine çevirir: 1250000 → "12500.00". */

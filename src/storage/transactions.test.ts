@@ -41,6 +41,17 @@ describe("decodeTransactions", () => {
     ]);
   });
 
+  it("tırnaklı Türkçe tutar okunur, kanonik yazılır", () => {
+    const { transactions, issues } = decodeTransactions(
+      `${HEAD}t1,2026-12-01,gider,"15.000,00",,,,,\nt2,2026-12-02,gider,"42,5",,,,,\nt3,2026-12-03,gider,1.500,,,,,\n`,
+      FILE,
+      "tr",
+    );
+    expect(issues.items).toEqual([]);
+    expect(transactions.map((t) => t.amount)).toEqual([1_500_000, 4250, 150_000]);
+    expect(encodeTransactions(transactions, "tr")).toContain(",gider,15000.00,");
+  });
+
   it("satır hataları satır numarasıyla; iyi satırlar yine okunur", () => {
     const { transactions, issues } = decodeTransactions(
       HEAD +

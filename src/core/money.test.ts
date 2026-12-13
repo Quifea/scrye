@@ -4,6 +4,7 @@ import {
   formatMoney,
   formatMoneyText,
   parseMoney,
+  parseMoneyLenient,
   splitInstallments,
   sumMoney,
 } from "./money";
@@ -39,6 +40,52 @@ describe("parseMoney", () => {
 
   it("güvenli tam sayı sınırını aşan tutarı reddeder", () => {
     expect(() => parseMoney("999999999999999999.00")).toThrow(MoneyError);
+  });
+});
+
+describe("parseMoneyLenient", () => {
+  it.each([
+    ["15000.00", 1_500_000],
+    ["15000", 1_500_000],
+    ["1.50", 150],
+    ["1.5", 150],
+    ["15.000,00", 1_500_000],
+    ["15000,00", 1_500_000],
+    ["15000,5", 1_500_050],
+    ["15.000", 1_500_000],
+    ["1.500", 150_000],
+    ["1.234.567,89", 123_456_789],
+    ["1.234.567", 123_456_700],
+    ["-12.345,67", -1_234_567],
+    ["-1.500", -150_000],
+    [" 0,01 ", 1],
+  ])("%s → %d kuruş", (text, expected) => {
+    expect(parseMoneyLenient(text)).toBe(expected);
+  });
+
+  it.each([
+    "",
+    "abc",
+    "1,500.00",
+    "1,234",
+    "1.5000",
+    "15.00,00",
+    "1.2345,00",
+    "1234.567",
+    "1.500.",
+    ",5",
+    "1,",
+    "1,234,567",
+    "+5",
+    "1 500,00",
+  ])("%s geçersiz", (text) => {
+    expect(() => parseMoneyLenient(text)).toThrow(MoneyError);
+  });
+
+  it("kanonik biçimin anlamını değiştirmez", () => {
+    for (const value of [0, 1, 99, 150, 150_000, 123456789, -1, -98765]) {
+      expect(parseMoneyLenient(formatMoneyText(value))).toBe(value);
+    }
   });
 });
 

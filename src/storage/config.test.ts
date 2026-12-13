@@ -56,7 +56,7 @@ describe("config", () => {
 
   it("bütçe hataları satırıyla; tekrar eden kategori uyarı", () => {
     const bad = decodeConfig(
-      'surum: 1\nbutceler:\n  Market: 4.000,00\n  Ev: "0"\n  Yol: [1]\n  Kira: 1.5.0\n',
+      'surum: 1\nbutceler:\n  Market: 4,000.00\n  Ev: "0"\n  Yol: [1]\n  Kira: 1.5.0\n',
     );
     expect(bad.issues.items.filter((i) => i.severity === "error").map((i) => i.line)).toEqual([
       3, 4, 5, 6,
@@ -70,6 +70,18 @@ describe("config", () => {
     const dup = decodeConfig('surum: 1\nbutceler:\n  Market: "1"\n  market: "2"\n');
     expect(dup.config.budgets).toEqual({ Market: 100 });
     expect(dup.issues.items).toMatchObject([{ severity: "warning", line: 4 }]);
+  });
+
+  it("elle yazılan Türkçe tutarları okur, kanonik yazar", () => {
+    const { config, issues } = decodeConfig(
+      'surum: 1\ndegisken_butce: "6.000,50"\nbutceler:\n  Market: 4.000\n  Ev: 1500,5\n  Yol: "15000.00"\n',
+    );
+    expect(issues.items).toEqual([]);
+    expect(config.variableBudget).toBe(600_050);
+    expect(config.budgets).toEqual({ Market: 400_000, Ev: 150_050, Yol: 1_500_000 });
+    const text = encodeConfig(config);
+    expect(text).toContain('degisken_butce: "6000.50"');
+    expect(text).toContain('Market: "4000.00"');
   });
 
   it("bütçe eşlemini yerinde günceller: yorum ve sıra korunur", () => {
@@ -96,7 +108,7 @@ describe("config", () => {
     const newer = decodeConfig("surum: 99\n");
     expect(newer.tooNew).toBe(true);
     expect(newer.issues.items[0]!.message).toMatch(/salt okunur/);
-    const bad = decodeConfig("surum: bir\ndil: de\npara_birimi: tl\ndegisken_butce: 5,5\n");
+    const bad = decodeConfig("surum: bir\ndil: de\npara_birimi: tl\ndegisken_butce: 5,555\n");
     expect(bad.issues.items.map((i) => i.line).sort()).toEqual([1, 2, 3, 4]);
     expect(decodeConfig("a: [").issues.hasErrors).toBe(true);
   });
@@ -141,6 +153,17 @@ describe("accounts", () => {
       { id: "kart", name: "Kart", type: "card", statementDay: 10, dueDay: 20 },
     ]);
     expect(issues.items).toEqual([expect.objectContaining({ severity: "warning", line: 12 })]);
+  });
+
+  it("açılış bakiyesinde Türkçe tutar (eksi dahil)", () => {
+    const { accounts, issues } = decodeAccounts(
+      'hesaplar:\n  - id: a\n    ad: A\n    tur: banka\n    acilis_bakiyesi: "-12.345,67"\n  - id: b\n    ad: B\n    tur: nakit\n    acilis_bakiyesi: 1.500\n',
+      "hesaplar.yaml",
+      "tr",
+    );
+    expect(issues.items).toEqual([]);
+    expect(accounts.map((a) => a.openingBalance)).toEqual([-1_234_567, 150_000]);
+    expect(encodeAccounts(accounts, "tr")).toContain('"-12345.67"');
   });
 
   it("hatalı hesabı atlar, diğerlerini kullanır", () => {
