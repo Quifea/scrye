@@ -1,0 +1,78 @@
+# Dağıtım: v* etiketi ya da elle tetiklemede üç platform için paket üretir
+# ve taslak (draft) GitHub Release'e yükler. Paketler imzasızdır.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Paket (${{ matrix.name }})
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            platform: windows-latest
+            args: "--bundles nsis,msi"
+            experimental: false
+          - name: linux
+            platform: ubuntu-22.04
+            args: "--bundles appimage,deb"
+            experimental: false
+          # macOS doğrulanmadı: tek, evrensel (Intel + Apple Silicon) paket.
+          # Başarısız olursa diğer platformların yayınını engellemez.
+          - name: macos
+            platform: macos-latest
+            args: "--target universal-apple-darwin --bundles app,dmg"
+            experimental: true
+    runs-on: ${{ matrix.platform }}
+    continue-on-error: ${{ matrix.experimental }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.name }}
+
+      - name: Linux bağımlılıkları
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Etiket push'unda etiketin kendisi; elle tetiklemede uygulama sürümü.
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: "Scrye v__VERSION__"
+          releaseBody: 'Paketler imzasızdır; kurulum notları için README''deki "Kurulum" bölümüne bakın.'
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
