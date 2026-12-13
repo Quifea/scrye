@@ -101,6 +101,31 @@ describe("config", () => {
     expect(decodeConfig(next).config.budgets).toEqual({ Market: 500_000, Yol: 7500, Eğlence: 1 });
   });
 
+  it("butceler satırındaki yorum yerinde kalır: ilk yazım, hepsini kaldırma, yeniden ekleme", () => {
+    const prev =
+      'surum: 1\ndegisken_butce: "6000.00" # serbest\nbutceler: # kategori başına aylık sınır\n  Market: "6000.00"\ntema: koyu\n';
+    const { config } = decodeConfig(prev);
+    const first = encodeConfig(
+      { ...config, budgets: { Market: 600_000, "Yeme-içme": 40_000 } },
+      prev,
+    );
+    expect(first).toContain(
+      'butceler: # kategori başına aylık sınır\n  Market: "6000.00"\n  Yeme-içme: "400.00"\ntema: koyu\n',
+    );
+    const cleared = encodeConfig({ ...config, budgets: {} }, first);
+    expect(cleared).toContain("butceler: # kategori başına aylık sınır\ntema: koyu\n");
+    const decoded = decodeConfig(cleared);
+    expect(decoded.issues.hasErrors).toBe(false);
+    expect(decoded.config).not.toHaveProperty("budgets");
+    expect(encodeConfig({ ...config, budgets: undefined }, cleared)).toBe(cleared);
+    const again = encodeConfig({ ...config, budgets: { Market: 500_000 } }, cleared);
+    expect(again).toContain(
+      'butceler: # kategori başına aylık sınır\n  Market: "5000.00"\ntema: koyu\n',
+    );
+    expect(again).toContain('degisken_butce: "6000.00" # serbest');
+    expect(decodeConfig(again).config.budgets).toEqual({ Market: 500_000 });
+  });
+
   it("eksik sürüm uyarıdır, yeni sürüm salt okunur, hatalı değerler satırıyla", () => {
     const missing = decodeConfig("dil: en\n");
     expect(missing.config.lang).toBe("en");

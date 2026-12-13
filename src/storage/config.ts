@@ -26,6 +26,7 @@ import {
   YAMLMap,
   type Node,
   type ParsedYaml,
+  type YamlValue,
 } from "./yamlfields";
 
 export interface DecodedConfig {
@@ -167,6 +168,12 @@ function budgetsNode(
   const old = f.node("budgets");
   const node =
     old && isMap(old) ? (old as YAMLMap<Node, Node | null>) : new YAMLMap<Node, Node | null>();
+  const comment = takeBudgetsComment(map);
+  if (comment !== undefined) {
+    // Anahtarın satır sonu yorumu: `butceler: # ...` olarak yerinde kalır.
+    const pair = budgetsPair(map)!;
+    (pair.key as Scalar).comment = comment;
+  }
   const wanted = new Map(Object.entries(budgets));
   node.items = node.items.filter((pair) => {
     const name = isScalar(pair.key) ? String(pair.key.value).trim() : "";
@@ -186,6 +193,38 @@ function budgetsNode(
     node.add({ key: new Scalar(name), value: scalar });
   }
   return node;
+}
+
+function budgetsPair(map: YAMLMap<Node, Node | null>) {
+  const words = CONFIG_FIELDS.budgets;
+  return map.items.find((pair) => {
+    if (!isScalar(pair.key)) return false;
+    const word = normalizeWord(String(pair.key.value));
+    return word === words.tr || word === words.en;
+  });
+}
+
+/**
+ * `butceler: # yorum` satırındaki yorumu bulup eski yerinden söker. YAML kütüphanesi bu yorumu
+ * anahtara değil, alttaki eşlemin `commentBefore`'una bağlar ve yazarken alt satıra
+ * (`  # yorum`) taşır; sınırlar boşken yorum boş değerin satır sonu yorumudur. Yalnız tek
+ * satırlık yorum anahtar satırına taşınır; çok satırlı blok yorum yerinde bırakılır.
+ */
+function takeBudgetsComment(map: YAMLMap<Node, Node | null>): string | undefined {
+  const pair = budgetsPair(map);
+  if (!pair || !isScalar(pair.key)) return undefined;
+  const key = pair.key as Scalar;
+  const value = pair.value;
+  let comment = key.comment ?? undefined;
+  key.comment = undefined;
+  if (value && isMap(value) && value.commentBefore && !value.commentBefore.includes("\n")) {
+    comment ??= value.commentBefore;
+    value.commentBefore = undefined;
+  } else if (value && isScalar(value) && String(value.value).trim() === "" && value.comment) {
+    comment ??= value.comment;
+    value.comment = undefined;
+  }
+  return comment || undefined;
 }
 
 /** Ayarı yazar. `previous` verilirse yorumlar ve bilinmeyen alanlar korunur. */
@@ -212,13 +251,18 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
       : undefined,
   );
   writeField(map, F.categories, lang, config.categories ? { list: config.categories } : undefined);
-  writeField(
-    map,
-    F.budgets,
-    lang,
-    config.budgets && Object.keys(config.budgets).length
-      ? { node: budgetsNode(map, yaml, config.budgets) }
-      : undefined,
-  );
+  if (config.budgets && Object.keys(config.budgets).length) {
+    writeField(map, F.budgets, lang, { node: budgetsNode(map, yaml, config.budgets) });
+  } else {
+    // Hiç sınır kalmayınca yorumlu anahtar boş değerle kalır (`butceler: # ...`); yorumsuzsa silinir.
+    const comment = takeBudgetsComment(map);
+    let empty: YamlValue = undefined;
+    if (comment !== undefined) {
+      const scalar = new Scalar("");
+      scalar.comment = comment;
+      empty = { node: scalar };
+    }
+    writeField(map, F.budgets, lang, empty);
+  }
   return stringifyYaml(yaml.doc);
 }
