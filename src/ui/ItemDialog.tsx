@@ -50,7 +50,8 @@ import {
   uniqueId,
   weekdayName,
 } from "./model";
-import { Field } from "./TxDialogs";
+import { DATE_FIELD, Field, KIND_ON } from "./TxDialogs";
+import { DatePicker } from "./DatePicker";
 import type { Dict } from "@/i18n";
 import { useT } from "@/i18n/react";
 
@@ -92,7 +93,7 @@ export function ItemDialog(props: Props) {
   const { draft, onClose } = props;
   return (
     <Dialog open={draft !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[92vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
         {draft && (
           <ItemForm key={draft.mode === "edit" ? draft.item.id : "new"} {...props} draft={draft} />
         )}
@@ -195,7 +196,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
   return (
     <form onSubmit={submit} className="grid gap-5" data-testid="item-form">
       <DialogHeader>
-        <DialogTitle className="font-display text-2xl font-medium">
+        <DialogTitle>
           {item ? item.name : it.newTitles[kind === "income" ? "income" : group]}
         </DialogTitle>
         <DialogDescription>{it.description}</DialogDescription>
@@ -218,8 +219,12 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
           variant="outline"
           aria-label={t.common.kind}
         >
-          <ToggleGroupItem value="expense">{t.common.expense}</ToggleGroupItem>
-          <ToggleGroupItem value="income">{t.common.income}</ToggleGroupItem>
+          <ToggleGroupItem value="expense" className={KIND_ON.expense}>
+            {t.common.expense}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="income" className={KIND_ON.income}>
+            {t.common.income}
+          </ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -291,7 +296,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         </Field>
       </div>
 
-      <section className="border-t pt-4" aria-label={it.repeat}>
+      <section className="bg-foreground/3 rounded-xl border p-4" aria-label={it.repeat}>
         <ToggleGroup
           value={[freq]}
           onValueChange={(v: string[]) => v[0] && setFreq(v[0] as Frequency)}
@@ -362,13 +367,16 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             </div>
           )}
 
-          <div className="grid grid-cols-[auto_auto_1fr] items-end gap-3">
+          <div className="flex flex-wrap items-end gap-3">
+            {/* Başlangıç geçmişte de ileride de olabilir; bitiş başlangıçtan önce olamaz. */}
             <Field label={freq === "once" ? t.common.date : it.start} id="item-start">
-              <Input
+              <DatePicker
                 id="item-start"
-                type="date"
+                label={freq === "once" ? t.common.date : it.start}
                 value={start}
-                onChange={(e) => setStart(e.target.value)}
+                onChange={setStart}
+                today={today}
+                className={cn(DATE_FIELD, "min-w-44")}
               />
             </Field>
             {(freq === "weekly" || freq === "monthly") && (
@@ -398,12 +406,13 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
                     </SelectContent>
                   </Select>
                   {endMode === "date" && (
-                    <Input
-                      type="date"
-                      aria-label={it.endDate}
+                    <DatePicker
+                      label={it.endDate}
                       value={end}
-                      onChange={(e) => setEnd(e.target.value)}
-                      className="w-40"
+                      onChange={setEnd}
+                      min={isValidIsoDate(start) ? start : undefined}
+                      today={today}
+                      className={cn(DATE_FIELD, "w-44")}
                     />
                   )}
                   {endMode === "count" && (
@@ -439,7 +448,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       </section>
 
       <section
-        className="bg-sayfa rounded-md px-4 py-3"
+        className="border-pirinc/30 bg-pirinc/6 rounded-xl border px-4 py-3.5"
         aria-live="polite"
         data-testid="item-preview"
       >
@@ -447,22 +456,28 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
           <p className="text-muhur-acik text-sm">{ruleError(rule, ruleErrors, t)}</p>
         ) : (
           <>
-            <p className="font-display text-pirinc text-base italic">{describeRule(rule)}</p>
+            <p className="text-pirinc text-[15px] font-bold">{describeRule(rule)}</p>
             {preview.length === 0 ? (
               <p className="text-soluk text-sm">{it.noMore}</p>
             ) : (
-              <ol className="mt-1 grid gap-0.5 text-sm">
+              <ol className="m-0 mt-2 grid list-none gap-1 p-0 text-sm">
                 {preview.map((o) => (
-                  <li key={o.nominal} className="flex gap-2">
+                  <li key={o.nominal} className="flex items-baseline gap-2">
                     <span>{fullDate(o.date)}</span>
                     {o.date !== o.nominal && (
-                      <span className="text-soluk">
+                      <span className="text-soluk text-xs">
                         {it.shiftedFrom(weekday(o.nominal) >= 6 ? weekday(o.nominal) : null)}
                       </span>
                     )}
-                    <span className="leader" aria-hidden="true" />
                     {value !== null && (
-                      <span>{money(kind === "income" ? value : -value, { signed: true })}</span>
+                      <span
+                        className={cn(
+                          "ml-auto font-semibold tabular-nums",
+                          kind === "income" && "text-yosun",
+                        )}
+                      >
+                        {money(kind === "income" ? value : -value, { signed: true })}
+                      </span>
                     )}
                   </li>
                 ))}
@@ -488,12 +503,12 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         </p>
       )}
 
-      <DialogFooter className="gap-2">
+      <DialogFooter>
         {item && (
           <Button
             type="button"
             variant="ghost"
-            className="text-muhur-acik mr-auto"
+            className="text-muhur-acik hover:bg-muhur/10 hover:text-muhur-acik sm:mr-auto"
             onClick={async () => {
               if (!confirmDelete) return setConfirmDelete(true);
               if (await onDelete(item)) onClose();
@@ -530,11 +545,11 @@ function DayChip({
       aria-pressed={on}
       onClick={onClick}
       className={cn(
-        "h-8 rounded-sm border text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-        wide ? "col-span-2 px-3" : "w-9",
+        "h-9 cursor-pointer rounded-full border text-sm font-medium tabular-nums transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none",
+        wide ? "col-span-2 px-3.5" : "w-9",
         on
-          ? "bg-pirinc text-background border-pirinc font-medium"
-          : "hover:bg-accent text-foreground",
+          ? "bg-pirinc text-vurgu-yazi border-pirinc font-bold"
+          : "bg-card text-foreground hover:border-soluk-2",
       )}
     >
       {children}

@@ -3,7 +3,7 @@
  */
 import { toast } from "sonner";
 import { useState, type FocusEvent, type FormEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Plus, Tag, Trash2, X } from "lucide-react";
 import { nextOccurrences, type IsoDate, type ItemKind } from "@/core";
 import type { Account, AccountType, RuleItem, ScryeConfig, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,7 @@ export function ItemsView({
         if (list.length === 0) return null;
         return (
           <section key={kind} className="mb-8">
-            <h2 className="font-display text-pirinc mb-1 text-xl font-medium italic">{title}</h2>
+            <h2 className="text-pirinc mb-1 text-base font-bold">{title}</h2>
             <ul className="m-0 list-none p-0" data-testid={`items-${kind}`}>
               {list.map((item) => {
                 const next = safeNext(item, today);
@@ -122,6 +122,12 @@ function safeNext(item: RuleItem, today: IsoDate): IsoDate | null {
 }
 
 // ---------- Ayarlar bölümleri (başlıkları Settings.tsx çizer) ----------
+
+const ACCOUNT_ICONS: Record<AccountType, typeof Landmark> = {
+  cash: Banknote,
+  bank: Landmark,
+  card: CreditCard,
+};
 
 export function AccountsSection({
   data,
@@ -180,51 +186,96 @@ export function AccountsSection({
       setDueDay("");
     }
   };
+  const a2 = t.ayarlar2;
+  const cols = "grid grid-cols-[minmax(0,1fr)_7.5rem_10rem_2.25rem] items-center gap-4";
   return (
     <div>
-      <ul className="m-0 mb-5 list-none p-0" data-testid="accounts">
-        {data.accounts.map((a) => (
-          <li key={a.id} className="flex items-baseline gap-3 border-b px-2 py-2.5">
-            <span className="text-[17px]">{a.name}</span>
-            <span className="text-soluk text-sm">{v.accountTypes[a.type]}</span>
-            {a.type === "card" && (
-              <CardDays
-                account={a}
-                save={(next) =>
-                  save(
-                    data.accounts.map((x) => (x.id === a.id ? next : x)),
-                    v.daysSaved(a.name),
-                  )
-                }
-              />
-            )}
-            <span className="leader" aria-hidden="true" />
-            <span className="text-soluk text-sm">
-              {a.openingBalance !== undefined
-                ? v.opening(money(a.openingBalance), a.openingDate ? dayMonth(a.openingDate) : null)
-                : ""}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={v.deleteAccount(a.name)}
-              disabled={
-                data.items.some((i) => i.accountId === a.id) ||
-                data.transactions.some((t) => t.accountId === a.id)
-              }
-              title={v.cantDelete}
-              onClick={() =>
-                save(
-                  data.accounts.filter((x) => x.id !== a.id),
-                  t.common.deleted(a.name),
-                )
-              }
-            >
-              <Trash2 />
-            </Button>
-          </li>
-        ))}
-      </ul>
+      <div className="overflow-hidden rounded-lg border">
+        <div
+          aria-hidden
+          className={cn(
+            cols,
+            "bg-foreground/3 text-soluk-2 border-b px-4 py-2 text-[11px] font-bold tracking-[0.06em] uppercase",
+          )}
+        >
+          <span>{a2.colAccount}</span>
+          <span>{a2.colType}</span>
+          <span className="text-right">{a2.colOpening}</span>
+          <span />
+        </div>
+        <ul className="m-0 list-none divide-y p-0" data-testid="accounts">
+          {data.accounts.map((a) => {
+            const Icon = ACCOUNT_ICONS[a.type];
+            return (
+              <li key={a.id} className={cn(cols, "px-4 py-3")}>
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="bg-yuzey-2 text-soluk grid size-9 shrink-0 place-items-center rounded-xl">
+                    <Icon aria-hidden className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{a.name}</span>
+                    {a.type === "card" && (
+                      <CardDays
+                        account={a}
+                        save={(next) =>
+                          save(
+                            data.accounts.map((x) => (x.id === a.id ? next : x)),
+                            v.daysSaved(a.name),
+                          )
+                        }
+                      />
+                    )}
+                  </span>
+                </span>
+                <span>
+                  <span className="text-soluk inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold">
+                    {v.accountTypes[a.type]}
+                  </span>
+                </span>
+                <span className="text-right">
+                  {a.openingBalance !== undefined ? (
+                    <>
+                      <span
+                        className={cn(
+                          "block text-sm font-semibold tabular-nums",
+                          a.openingBalance < 0 && "text-muhur-acik",
+                        )}
+                      >
+                        {money(a.openingBalance)}
+                      </span>
+                      {a.openingDate && (
+                        <span className="text-soluk block text-xs">{dayMonth(a.openingDate)}</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-soluk-2 text-sm">{a2.noOpening}</span>
+                  )}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-soluk hover:text-muhur-acik"
+                  aria-label={v.deleteAccount(a.name)}
+                  disabled={
+                    data.items.some((i) => i.accountId === a.id) ||
+                    data.transactions.some((t) => t.accountId === a.id)
+                  }
+                  title={v.cantDelete}
+                  onClick={() =>
+                    save(
+                      data.accounts.filter((x) => x.id !== a.id),
+                      t.common.deleted(a.name),
+                    )
+                  }
+                >
+                  <Trash2 />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <h3 className="mt-6 mb-3 text-sm font-bold">{a2.addAccount}</h3>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
         <Field label={v.newAccount} id="acc-name">
           <Input
@@ -283,11 +334,13 @@ export function AccountsSection({
             className="w-36"
           />
         </Field>
-        <Button type="submit" variant="outline">
+        <Button type="submit" variant="outline" size="lg">
           <Plus /> {t.common.add}
         </Button>
       </form>
-      {cards && <p className="text-soluk mt-3 max-w-[62ch] text-sm">{v.cardHelp}</p>}
+      {cards && (
+        <p className="text-soluk mt-4 max-w-[68ch] text-xs leading-relaxed">{v.cardHelp}</p>
+      )}
     </div>
   );
 }
@@ -312,10 +365,10 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
     }
     if (edit.kind === "save") save(edit.account);
   };
-  const box = "h-7 w-12 px-1.5 text-center text-sm";
+  const box = "h-7 w-11 rounded-md px-1 text-center text-[13px] md:text-[13px]";
   return (
     <span
-      className="text-soluk flex items-center gap-1.5 text-sm"
+      className="text-soluk mt-1 flex items-center gap-1.5 text-xs"
       data-testid={`card-days-${account.id}`}
       onBlur={commit}
     >
@@ -360,44 +413,63 @@ export function CategoriesSection({
     if (!n || cats.some((c) => c.toLocaleLowerCase("tr") === n.toLocaleLowerCase("tr"))) return;
     if (await save({ ...data.config, categories: [...cats, n] }, v.categoryAdded(n))) setName("");
   };
+  const uses = new Map<string, number>();
+  for (const c of [
+    ...data.items.map((i) => i.category),
+    ...data.transactions.map((t) => t.category),
+  ]) {
+    if (c) uses.set(c, (uses.get(c) ?? 0) + 1);
+  }
   return (
     <div>
-      <ul className="m-0 mb-4 flex list-none flex-wrap gap-2 p-0" data-testid="categories">
-        {cats.map((c) => (
-          <li
-            key={c}
-            className="bg-sayfa flex items-center gap-1 rounded-sm border py-1 pr-1 pl-3 text-sm"
-          >
-            {c}
-            <button
-              type="button"
-              className="text-soluk hover:text-foreground disabled:opacity-30 grid size-5 cursor-pointer place-items-center rounded-sm disabled:cursor-not-allowed"
-              aria-label={v.removeCategory(c)}
-              title={used.has(c) ? v.categoryInUse : t.common.remove}
-              disabled={used.has(c)}
-              onClick={() =>
-                save(
-                  { ...data.config, categories: cats.filter((x) => x !== c) },
-                  t.common.removed(c),
-                )
-              }
-            >
-              ×
-            </button>
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={add} className="flex items-end gap-2">
+      {/* İki sütunlu tablo: hücre çizgileri kenarda taşar, kap keser (-mr-px -mb-px). */}
+      <div className="overflow-hidden rounded-lg border">
+        <ul
+          className="m-0 -mr-px -mb-px grid list-none grid-cols-2 p-0 max-[700px]:grid-cols-1"
+          data-testid="categories"
+        >
+          {cats.map((c) => (
+            <li key={c} className="flex items-center gap-3 border-r border-b py-2 pr-2 pl-3">
+              <span className="bg-yuzey-2 text-soluk grid size-7 shrink-0 place-items-center rounded-lg">
+                <Tag aria-hidden className="size-3.5" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c}</span>
+              <span className="text-soluk text-xs tabular-nums">
+                {t.ayarlar2.categoryUses(uses.get(c) ?? 0)}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="text-soluk hover:text-muhur-acik"
+                aria-label={v.removeCategory(c)}
+                title={used.has(c) ? v.categoryInUse : t.common.remove}
+                disabled={used.has(c)}
+                onClick={() =>
+                  save(
+                    { ...data.config, categories: cats.filter((x) => x !== c) },
+                    t.common.removed(c),
+                  )
+                }
+              >
+                <X />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <h3 className="mt-6 mb-3 text-sm font-bold">{t.ayarlar2.addCategory}</h3>
+      <form onSubmit={add} className="flex items-end gap-3">
         <Field label={v.newCategory} id="cat-name">
           <Input
             id="cat-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={v.categoryPlaceholder}
-            className="w-56"
+            className="w-64"
           />
         </Field>
-        <Button type="submit" variant="outline">
+        <Button type="submit" variant="outline" size="lg">
           <Plus /> {t.common.add}
         </Button>
       </form>
@@ -430,24 +502,28 @@ export function SettingsSection({
     );
   };
   return (
-    <form onSubmit={submit} className="grid max-w-sm gap-4">
-      <LanguagePicker />
+    <form onSubmit={submit} className="grid max-w-2xl grid-cols-2 gap-x-4 gap-y-5">
+      <div className="col-span-2">
+        <LanguagePicker />
+      </div>
       <Field label={v.nick} id="set-nick">
         <Input id="set-nick" value={nick} onChange={(e) => setNick(e.target.value)} />
       </Field>
-      <Field label={v.variableBudget} id="set-budget">
-        <Input
-          id="set-budget"
-          type={amountsHidden() ? "password" : "text"}
-          inputMode="decimal"
-          value={budget}
-          onChange={(e) => setBudget(e.target.value)}
-          placeholder={v.variablePlaceholder}
-        />
-      </Field>
-      <p className="text-soluk -mt-2 text-sm">{v.variableHelp}</p>
-      {error && <p className="text-muhur-acik text-sm">{error}</p>}
-      <Button type="submit" variant="outline" className="justify-self-start">
+      <div className="grid gap-1.5">
+        <Field label={v.variableBudget} id="set-budget">
+          <Input
+            id="set-budget"
+            type={amountsHidden() ? "password" : "text"}
+            inputMode="decimal"
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+            placeholder={v.variablePlaceholder}
+          />
+        </Field>
+        <p className="text-soluk text-xs leading-relaxed">{v.variableHelp}</p>
+      </div>
+      {error && <p className="text-muhur-acik col-span-2 text-sm">{error}</p>}
+      <Button type="submit" size="lg" className="col-span-2 justify-self-start">
         {t.common.save}
       </Button>
     </form>
@@ -463,7 +539,7 @@ function LanguagePicker() {
   const lang = useLang();
   return (
     <div className="grid gap-1.5">
-      <span className="text-sm leading-none font-medium select-none" id="set-lang">
+      <span className="text-soluk text-[13px] leading-none font-semibold select-none" id="set-lang">
         {t.views.language}
       </span>
       <ToggleGroup

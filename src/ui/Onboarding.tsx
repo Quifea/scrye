@@ -3,7 +3,7 @@
  * başlangıç bakiyesi. Hesap, maaş, kira gibi bilgiler sorulmaz; boş Defter onlara yönlendirir.
  */
 import { useState, type FormEvent, type ReactNode } from "react";
-import { FolderOpen, FolderPlus } from "lucide-react";
+import { ChevronLeft, FolderOpen, FolderPlus } from "lucide-react";
 import { parseMoney } from "@/core";
 import { normalizeAmount } from "./model";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export function ChooseFolder({ state }: { state: ScryeState }) {
       <div className="flex flex-wrap gap-3">
         <Button
           size="lg"
-          className="h-11 px-5 text-base"
+          className="h-12 px-6 text-[15px]"
           onClick={state.useDefaultDir}
           data-testid="use-default-dir"
         >
@@ -31,7 +31,7 @@ export function ChooseFolder({ state }: { state: ScryeState }) {
         <Button
           size="lg"
           variant="outline"
-          className="h-11 px-5 text-base"
+          className="h-12 px-6 text-[15px]"
           onClick={state.pickDir}
           data-testid="pick-dir"
         >
@@ -39,8 +39,9 @@ export function ChooseFolder({ state }: { state: ScryeState }) {
         </Button>
       </div>
       {state.defaultDirPath && (
-        <p className="text-soluk mt-5 max-w-[60ch] text-sm">
-          {o.suggested} <span className="text-foreground">{state.defaultDirPath}</span>
+        <p className="bg-foreground/3 text-soluk mt-6 rounded-lg border px-4 py-3 text-[13px] leading-relaxed">
+          {o.suggested}{" "}
+          <span className="text-foreground font-semibold">{state.defaultDirPath}</span>
           {o.suggestedNote}
         </p>
       )}
@@ -59,8 +60,9 @@ export function Setup({ state }: { state: ScryeState }) {
   const [balance, setBalance] = useState("");
   const [error, setError] = useState<string | null>(null);
   const folder = (
-    <p className="text-soluk mt-10 text-sm">
-      {o.folder} <span className="text-foreground">{state.dir?.path}</span>
+    <p className="text-soluk mt-8 flex items-center gap-2 border-t pt-5 text-[13px]">
+      <FolderOpen aria-hidden className="size-4 shrink-0" />
+      {o.folder} <span className="text-foreground font-semibold break-all">{state.dir?.path}</span>
     </p>
   );
 
@@ -97,7 +99,7 @@ export function Setup({ state }: { state: ScryeState }) {
             e.preventDefault();
             setStep("balance");
           }}
-          className="flex max-w-xl flex-wrap gap-3"
+          className="flex flex-wrap gap-3"
         >
           <Input
             id="nick"
@@ -107,10 +109,15 @@ export function Setup({ state }: { state: ScryeState }) {
             placeholder={f.nickPlaceholder}
             autoComplete="nickname"
             autoFocus
-            className="h-11 min-w-64 flex-1 text-lg md:text-lg"
+            className="h-12 min-w-60 flex-1 rounded-xl px-4 text-lg md:text-lg"
             data-testid="setup-nick"
           />
-          <Button type="submit" size="lg" className="h-11 px-6 text-base" data-testid="setup-next">
+          <Button
+            type="submit"
+            size="lg"
+            className="h-12 px-6 text-[15px]"
+            data-testid="setup-next"
+          >
             {f.next}
           </Button>
         </form>
@@ -120,9 +127,9 @@ export function Setup({ state }: { state: ScryeState }) {
 
   return (
     <Frame step="balance" title={o.balance} lead={o.balanceHelp}>
-      <form onSubmit={finish} className="grid max-w-xl gap-3">
+      <form onSubmit={finish} className="grid gap-3">
         <div className="flex flex-wrap gap-3">
-          <div className="relative w-64">
+          <div className="relative min-w-60 flex-1">
             <Input
               id="balance"
               aria-label={o.balance}
@@ -133,17 +140,17 @@ export function Setup({ state }: { state: ScryeState }) {
               aria-invalid={error ? true : undefined}
               autoComplete="off"
               autoFocus
-              className="font-display h-11 pr-9 text-right text-2xl md:text-2xl"
+              className="h-12 rounded-xl pr-10 text-right text-2xl font-bold tracking-tight md:text-2xl"
               data-testid="setup-balance"
             />
-            <span className="text-soluk pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-lg">
+            <span className="text-soluk pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg font-semibold">
               ₺
             </span>
           </div>
           <Button
             type="submit"
             size="lg"
-            className="h-11 px-6 text-base"
+            className="h-12 px-6 text-[15px]"
             data-testid="setup-submit"
           >
             {o.start}
@@ -153,10 +160,10 @@ export function Setup({ state }: { state: ScryeState }) {
         <button
           type="button"
           onClick={() => setStep("nick")}
-          className="text-soluk hover:text-foreground cursor-pointer justify-self-start text-sm focus-visible:outline-2"
+          className="text-soluk hover:text-foreground inline-flex cursor-pointer items-center gap-1 justify-self-start rounded-full text-sm font-semibold focus-visible:outline-2"
           data-testid="setup-back"
         >
-          ‹ {f.back}
+          <ChevronLeft aria-hidden className="size-4" /> {f.back}
         </button>
       </form>
       {folder}
@@ -181,27 +188,42 @@ function Frame({
   const t = useT();
   const at = SETUP_STEPS.indexOf(step);
   return (
-    <main className="min-h-screen px-10 py-10" data-testid={`onboarding-${step}`}>
+    <main
+      className="flex min-h-screen flex-col px-8 py-6 [background:radial-gradient(ellipse_70%_50%_at_50%_0%,color-mix(in_srgb,var(--pirinc)_9%,transparent),transparent_70%)]"
+      data-testid={`onboarding-${step}`}
+    >
       <Mark />
-      <div className="mt-[12vh] max-w-3xl">
-        <div className="mb-6 flex items-center gap-4">
-          <span
-            className="flex gap-1.5"
-            role="img"
-            aria-label={t.firstRun.step(at + 1, SETUP_STEPS.length)}
-          >
-            {SETUP_STEPS.map((s, i) => (
-              <span
-                key={s}
-                className={cn("h-1 w-8 rounded-full", i <= at ? "bg-[var(--pirinc)]" : "bg-cizgi")}
-              />
-            ))}
-          </span>
-          {eyebrow && <span className="font-display text-pirinc text-xl italic">{eyebrow}</span>}
+      <div className="mx-auto my-auto w-full max-w-xl py-10">
+        <div className="bg-card rounded-2xl border p-8 shadow-(--golge) max-[560px]:p-6">
+          <div className="mb-7 flex items-center justify-between gap-4">
+            <span
+              className="flex flex-1 gap-1.5"
+              role="img"
+              aria-label={t.firstRun.step(at + 1, SETUP_STEPS.length)}
+            >
+              {SETUP_STEPS.map((s, i) => (
+                <span
+                  key={s}
+                  className={cn(
+                    "h-1.5 flex-1 rounded-full transition-colors",
+                    i <= at ? "bg-pirinc" : "bg-yuzey-2",
+                  )}
+                />
+              ))}
+            </span>
+            <span aria-hidden className="text-soluk text-xs font-bold tabular-nums">
+              {t.ayarlar2.step(at + 1, SETUP_STEPS.length)}
+            </span>
+          </div>
+          {eyebrow && (
+            <span className="bg-pirinc/12 text-pirinc mb-4 inline-block rounded-full px-3 py-1 text-xs font-bold">
+              {eyebrow}
+            </span>
+          )}
+          <h1 className="text-[30px] leading-tight font-bold tracking-tight">{title}</h1>
+          <p className="text-soluk mt-2 mb-7 text-[15px] leading-relaxed">{lead}</p>
+          {children}
         </div>
-        <h1 className="font-display text-5xl leading-tight">{title}</h1>
-        <p className="text-soluk mt-3 mb-8 max-w-[52ch] text-lg">{lead}</p>
-        {children}
       </div>
     </main>
   );

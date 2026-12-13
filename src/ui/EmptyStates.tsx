@@ -11,17 +11,22 @@ import { money } from "./model";
 export function LedgerEmpty({ nick, onGoItems }: { nick?: string; onGoItems?: () => void }) {
   const f = useT().firstRun;
   const step = (n: number, title: React.ReactNode, help: string) => (
-    <li className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-2">
-      <span className="font-display text-pirinc text-[28px] leading-none italic">{n}</span>
-      <div>
-        <p className="font-display text-[22px] leading-snug">{title}</p>
-        <p className="text-soluk mt-1 max-w-[56ch]">{help}</p>
+    <li className="grid grid-cols-[2.25rem_1fr] items-start gap-x-3">
+      <span className="bg-pirinc/12 text-pirinc grid size-9 place-items-center rounded-full text-sm font-bold">
+        {n}
+      </span>
+      <div className="pt-1.5">
+        <p className="text-[17px] leading-snug font-semibold">{title}</p>
+        <p className="text-soluk mt-1 max-w-[56ch] text-sm leading-relaxed">{help}</p>
       </div>
     </li>
   );
   return (
-    <section className="mt-10 mb-6 max-w-3xl" data-testid="ledger-empty">
-      <p className="font-display text-soluk mb-6 text-[21px] italic">{f.ledgerHello(nick)}</p>
+    <section
+      className="bg-card mt-6 mb-6 max-w-3xl rounded-xl border p-6 shadow-(--golge)"
+      data-testid="ledger-empty"
+    >
+      <p className="mb-6 text-lg font-bold tracking-tight">{f.ledgerHello(nick)}</p>
       <ol className="m-0 grid list-none gap-6 p-0">
         {step(1, f.ledgerFirst, f.ledgerFirstHelp)}
         {step(
@@ -30,7 +35,7 @@ export function LedgerEmpty({ nick, onGoItems }: { nick?: string; onGoItems?: ()
             <button
               type="button"
               onClick={onGoItems}
-              className="text-pirinc inline-flex cursor-pointer items-baseline gap-2 text-left hover:underline focus-visible:outline-2"
+              className="text-pirinc inline-flex cursor-pointer items-baseline gap-2 rounded-sm text-left underline-offset-4 hover:underline focus-visible:outline-2"
               data-testid="ledger-empty-recurring"
             >
               {f.ledgerSecond}
@@ -51,7 +56,7 @@ export function AlmanacEmpty({ balance, onGoItems }: { balance: Kurus; onGoItems
   const f = useT().firstRun;
   return (
     <p
-      className="font-display mt-3.5 mb-6 max-w-[62ch] text-[21px] leading-snug italic"
+      className="mt-3.5 mb-6 max-w-[62ch] text-lg leading-snug font-medium"
       data-testid="almanac-empty"
     >
       {balance !== 0 && f.almanacHave(money(balance))}
@@ -59,7 +64,7 @@ export function AlmanacEmpty({ balance, onGoItems }: { balance: Kurus; onGoItems
         <button
           type="button"
           onClick={onGoItems}
-          className="text-pirinc cursor-pointer italic underline decoration-1 underline-offset-4 focus-visible:outline-2"
+          className="text-pirinc cursor-pointer rounded-sm font-semibold underline decoration-1 underline-offset-4 focus-visible:outline-2"
           data-testid="almanac-empty-recurring"
         >
           {f.almanacLink}

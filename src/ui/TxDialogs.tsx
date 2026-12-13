@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import {
   amountInput,
   amountsHidden,
@@ -35,6 +36,7 @@ import {
   paymentFor,
 } from "./model";
 import { useT } from "@/i18n/react";
+import { DatePicker } from "./DatePicker";
 
 const INSTALLMENT_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12, 18, 24];
 
@@ -157,7 +159,7 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
   return (
     <form onSubmit={submit} className="grid gap-4" data-testid="tx-form">
       <DialogHeader>
-        <DialogTitle className="font-display text-2xl font-medium">{title}</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
           {draft.mode === "pay"
             ? draft.event.date > today
@@ -182,9 +184,14 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
           onValueChange={(v: string[]) => v[0] && setKind(v[0] as ItemKind)}
           variant="outline"
           aria-label={t.common.kind}
+          className="w-full"
         >
-          <ToggleGroupItem value="expense">{t.common.spending}</ToggleGroupItem>
-          <ToggleGroupItem value="income">{t.common.income}</ToggleGroupItem>
+          <ToggleGroupItem value="expense" className={cn("flex-1", KIND_ON.expense)}>
+            {t.common.spending}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="income" className={cn("flex-1", KIND_ON.income)}>
+            {t.common.income}
+          </ToggleGroupItem>
         </ToggleGroup>
       )}
 
@@ -199,15 +206,19 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
             placeholder={t.common.amountPlaceholder}
             autoFocus
             aria-invalid={error ? true : undefined}
+            className="h-12 text-xl font-bold tracking-tight md:text-xl"
             data-testid="tx-amount"
           />
         </Field>
+        {/* İleri tarih serbest: planlı bir günü önceden yazmak da işlem kaydıdır. */}
         <Field label={t.common.date} id="tx-date">
-          <Input
+          <DatePicker
             id="tx-date"
-            type="date"
+            label={t.common.date}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={setDate}
+            today={today}
+            className={cn(DATE_FIELD, "h-12 min-w-44")}
             data-testid="tx-date"
           />
         </Field>
@@ -270,7 +281,10 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
         </Field>
       )}
       {card && schedule[0] && (
-        <p className="text-soluk -mt-1 text-sm" data-testid="tx-statement">
+        <p
+          className="bg-foreground/3 text-soluk -mt-1 rounded-lg px-3 py-2 text-[13px] leading-relaxed"
+          data-testid="tx-statement"
+        >
           {cycle!.statementDay
             ? schedule.length > 1
               ? t.tx.scheduleMany(
@@ -303,12 +317,12 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
         </p>
       )}
 
-      <DialogFooter className="gap-2">
+      <DialogFooter>
         {draft.mode === "edit" && (
           <Button
             type="button"
             variant="ghost"
-            className="text-muhur-acik mr-auto"
+            className="text-muhur-acik hover:bg-muhur/10 hover:text-muhur-acik sm:mr-auto"
             onClick={async () => (await onDelete(draft.tx)) && onClose()}
           >
             {t.common.delete}
@@ -325,9 +339,22 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
   );
 }
 
+/**
+ * Tarih seçicinin düğmesini metin kutularıyla aynı görünüme getirir (iç yüzey, ince çizgi).
+ * `DatePicker`'ın `className`'ine verilir; bileşenin kendisine dokunmaz.
+ */
+export const DATE_FIELD =
+  "h-10 w-full justify-start rounded-lg border-input bg-foreground/4 px-3 text-[15px] md:text-sm hover:bg-foreground/6 data-popup-open:border-ring data-popup-open:bg-transparent focus-visible:ring-ring/25";
+
+/** Gider/gelir bölmeli seçicisinde seçili bölmenin rengi: gider eksi, gelir artı tonunda. */
+export const KIND_ON = {
+  expense: "data-[pressed]:bg-muhur/14 data-[pressed]:text-muhur-acik data-[pressed]:shadow-none",
+  income: "data-[pressed]:bg-yosun/14 data-[pressed]:text-yosun data-[pressed]:shadow-none",
+} as const;
+
 export function Field({ label, id, children }: { label: string; id: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid content-start gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
     </div>

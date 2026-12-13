@@ -3,7 +3,8 @@
  * Excel CSV dışa aktarma; yedekten geri yükleme (önce önizleme); banka ekstresi CSV'si (sütun
  * eşleme, tekrar eden işlemi eleme). Saf iş `src/io/` içinde; burası yalnız akış ve görünüm.
  */
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { Archive, ArchiveRestore, FileJson, FileSpreadsheet, Landmark } from "lucide-react";
 import { toast } from "sonner";
 import {
   assignIds,
@@ -74,6 +75,7 @@ interface Props {
 export function TransferSection({ data, store, today, run, adoptDir }: Props) {
   const t = useT();
   const tf = t.transfer;
+  const a2 = t.ayarlar2;
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [encrypt, setEncrypt] = useState(false);
@@ -130,85 +132,99 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
   return (
     <section data-testid="transfer">
       {/* Başlığı Ayarlar sayfası çizer (içindekiler listesiyle aynı yerden). */}
-      <p className="text-soluk mb-4 max-w-[62ch] text-sm">{tf.intro}</p>
+      <p className="text-soluk -mt-2 mb-5 max-w-[64ch] text-sm">{tf.intro}</p>
 
-      <form onSubmit={backup} className="mb-5 flex flex-wrap items-end gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="accent-pirinc size-[15px]"
-            checked={encrypt}
-            onChange={(e) => setEncrypt(e.target.checked)}
-            data-testid="backup-encrypt"
-          />
-          {tf.encrypt}
-        </label>
-        {encrypt && (
-          <>
-            <Field label={tf.password} id="bk-pw">
-              <Input
-                id="bk-pw"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-44"
-                autoComplete="new-password"
+      <div className="grid grid-cols-2 gap-3 max-[700px]:grid-cols-1">
+        <Block title={a2.backupTitle} hint={a2.backupHint} className="col-span-full">
+          <form onSubmit={backup} className="flex flex-wrap items-end gap-3">
+            <label className="flex h-10 cursor-pointer items-center gap-2.5 text-sm font-medium">
+              <input
+                type="checkbox"
+                className="accent-pirinc size-4 cursor-pointer"
+                checked={encrypt}
+                onChange={(e) => setEncrypt(e.target.checked)}
+                data-testid="backup-encrypt"
               />
-            </Field>
-            <Field label={tf.password2} id="bk-pw2">
-              <Input
-                id="bk-pw2"
-                type="password"
-                value={password2}
-                onChange={(e) => setPassword2(e.target.value)}
-                className="w-44"
-                autoComplete="new-password"
-              />
-            </Field>
-          </>
-        )}
-        <Button type="submit" variant="outline" data-testid="backup-save">
-          {encrypt ? tf.encryptedBackup : tf.fullBackup}
-        </Button>
-      </form>
-      {encrypt && <p className="text-soluk -mt-3 mb-5 text-sm">{tf.pwWarning}</p>}
+              {tf.encrypt}
+            </label>
+            {encrypt && (
+              <>
+                <Field label={tf.password} id="bk-pw">
+                  <Input
+                    id="bk-pw"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-48"
+                    autoComplete="new-password"
+                  />
+                </Field>
+                <Field label={tf.password2} id="bk-pw2">
+                  <Input
+                    id="bk-pw2"
+                    type="password"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    className="w-48"
+                    autoComplete="new-password"
+                  />
+                </Field>
+              </>
+            )}
+            <Button type="submit" size="lg" className="ml-auto" data-testid="backup-save">
+              <Archive /> {encrypt ? tf.encryptedBackup : tf.fullBackup}
+            </Button>
+          </form>
+          {encrypt && <p className="text-uyari mt-3 text-xs leading-relaxed">{tf.pwWarning}</p>}
+        </Block>
 
-      <div className="mb-2 flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          onClick={() =>
-            run(async () =>
-              saved(
-                await saveFile(`scrye-${stamp(today)}.json`, "json", enc.encode(exportJson(data))),
-              ),
-            )
-          }
-        >
-          {tf.exportJson}
-        </Button>
-        <Button
-          variant="outline"
-          onClick={() =>
-            run(async () =>
-              saved(
-                await saveFile(
-                  `scrye-islemler-${stamp(today)}.csv`,
-                  "csv",
-                  enc.encode(exportCsvForExcel(data)),
-                ),
-              ),
-            )
-          }
-        >
-          {tf.exportCsv}
-        </Button>
-        <span className="w-4" />
-        <Button variant="outline" onClick={openBackup} data-testid="restore-open">
-          {tf.restore}
-        </Button>
-        <Button variant="outline" onClick={openBank} data-testid="bank-open">
-          {tf.bank}
-        </Button>
+        <Block title={a2.exportTitle} hint={a2.exportHint}>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() =>
+                run(async () =>
+                  saved(
+                    await saveFile(
+                      `scrye-${stamp(today)}.json`,
+                      "json",
+                      enc.encode(exportJson(data)),
+                    ),
+                  ),
+                )
+              }
+            >
+              <FileJson /> {tf.exportJson}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                run(async () =>
+                  saved(
+                    await saveFile(
+                      `scrye-islemler-${stamp(today)}.csv`,
+                      "csv",
+                      enc.encode(exportCsvForExcel(data)),
+                    ),
+                  ),
+                )
+              }
+            >
+              <FileSpreadsheet /> {tf.exportCsv}
+            </Button>
+          </div>
+        </Block>
+
+        <Block title={a2.importTitle} hint={a2.importHint}>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={openBackup} data-testid="restore-open">
+              <ArchiveRestore /> {tf.restore}
+            </Button>
+            <Button variant="outline" onClick={openBank} data-testid="bank-open">
+              <Landmark /> {tf.bank}
+            </Button>
+          </div>
+        </Block>
       </div>
 
       <UnlockDialog
@@ -229,6 +245,27 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
       />
       <BankDialog file={bank} data={data} store={store} run={run} onClose={() => setBank(null)} />
     </section>
+  );
+}
+
+/** Yedek ve aktarma içindeki küçük kutu: başlık, bir satır açıklama, düğmeler. */
+function Block({
+  title,
+  hint,
+  className,
+  children,
+}: {
+  title: string;
+  hint: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={cn("bg-foreground/2 rounded-lg border p-4", className)}>
+      <h3 className="text-sm font-bold">{title}</h3>
+      <p className="text-soluk mt-0.5 mb-3.5 text-xs leading-relaxed">{hint}</p>
+      {children}
+    </div>
   );
 }
 
@@ -280,9 +317,7 @@ function UnlockDialog({
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-medium">
-              {tf.lockedTitle}
-            </DialogTitle>
+            <DialogTitle>{tf.lockedTitle}</DialogTitle>
             <DialogDescription>{tf.lockedDesc(file?.name ?? "")}</DialogDescription>
           </DialogHeader>
           <Field label={tf.password} id="unlock-pw">
@@ -370,7 +405,7 @@ function RestoreDialog({
     <Dialog open={contents !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="restore-dialog">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-medium">{tf.restore}</DialogTitle>
+          <DialogTitle>{tf.restore}</DialogTitle>
           <DialogDescription>
             {contents?.manifest
               ? tf.backupInfo(
@@ -381,7 +416,10 @@ function RestoreDialog({
           </DialogDescription>
         </DialogHeader>
         {plan ? (
-          <ul className="m-0 list-none p-0 text-[15px]" data-testid="restore-plan">
+          <ul
+            className="m-0 list-none divide-y overflow-hidden rounded-lg border p-0 text-sm"
+            data-testid="restore-plan"
+          >
             <PlanRow label={tf.planAdded} list={plan.added} />
             <PlanRow label={tf.planSame} list={plan.identical} />
             <PlanRow label={tf.planConflict} list={plan.conflicts} />
@@ -397,18 +435,18 @@ function RestoreDialog({
             ))}
           </ul>
         )}
-        <p className="text-soluk text-sm">
-          <b className="text-foreground font-medium">{tf.mergeLabel}</b>
+        <p className="text-soluk text-sm leading-relaxed">
+          <b className="text-foreground font-semibold">{tf.mergeLabel}</b>
           {tf.mergeHelp}
           {canRestoreToNewFolder && (
             <>
               {" "}
-              <b className="text-foreground font-medium">{tf.newFolderLabel}</b>
+              <b className="text-foreground font-semibold">{tf.newFolderLabel}</b>
               {tf.newFolderHelp}
             </>
           )}
         </p>
-        <DialogFooter className="gap-2">
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             {t.common.cancel}
           </Button>
@@ -442,10 +480,16 @@ function RestoreDialog({
 function PlanRow({ label, list }: { label: string; list: string[] }) {
   const t = useT();
   return (
-    <li className="flex items-baseline gap-2 py-0.5" title={list.join("\n")}>
+    <li className="flex items-center justify-between gap-3 px-4 py-2.5" title={list.join("\n")}>
       <span>{label}</span>
-      <span className="leader" aria-hidden="true" />
-      <span className={cn(list.length === 0 && "text-soluk")}>{t.transfer.files(list.length)}</span>
+      <span
+        className={cn(
+          "rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums",
+          list.length === 0 ? "text-soluk-2" : "bg-yuzey-2 text-foreground",
+        )}
+      >
+        {t.transfer.files(list.length)}
+      </span>
     </li>
   );
 }
@@ -552,7 +596,7 @@ function BankDialog({
     <Dialog open={file !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl" data-testid="bank-dialog">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-medium">{tf.bankTitle}</DialogTitle>
+          <DialogTitle>{tf.bankTitle}</DialogTitle>
           <DialogDescription>{tf.bankDesc(file?.name ?? "")}</DialogDescription>
         </DialogHeader>
         {mapping && (
@@ -618,38 +662,42 @@ function BankDialog({
         )}
         {result && (
           <>
-            <p className="text-[15px]" data-testid="bank-summary">
+            <p className="bg-foreground/3 rounded-lg px-4 py-3 text-sm" data-testid="bank-summary">
               {tf.bankRead(result.drafts.length)}
               <b>{tf.bankFresh(result.fresh.length)}</b>
               {tf.bankDup(result.duplicates.length)}
               {result.errors.length > 0 && tf.bankErrors(result.errors.length)}.
             </p>
-            <ul className="m-0 max-h-56 list-none overflow-auto p-0 text-sm">
+            <ul className="m-0 max-h-56 list-none divide-y overflow-auto rounded-lg border p-0 text-sm">
               {preview.map((d) => (
                 <li
                   key={d.row}
                   className={cn(
-                    "flex items-baseline gap-2 py-0.5",
+                    "flex items-baseline gap-3 px-4 py-2",
                     !fresh.has(d) && "text-soluk line-through",
                   )}
                 >
-                  <span className="w-20 shrink-0">{dayMonth(d.date)}</span>
-                  <span className="truncate">{d.note ?? ""}</span>
-                  <span className="leader" aria-hidden="true" />
-                  <span className={cn(d.kind === "income" && "text-yosun")}>
+                  <span className="text-soluk w-20 shrink-0">{dayMonth(d.date)}</span>
+                  <span className="min-w-0 flex-1 truncate">{d.note ?? ""}</span>
+                  <span
+                    className={cn(
+                      "font-semibold tabular-nums",
+                      d.kind === "income" && "text-yosun",
+                    )}
+                  >
                     {money(d.kind === "income" ? d.amount : -d.amount, { signed: true })}
                   </span>
                 </li>
               ))}
               {result.errors.slice(0, 3).map((e) => (
-                <li key={`e${e.row}`} className="text-muhur-acik">
+                <li key={`e${e.row}`} className="text-muhur-acik px-4 py-2">
                   {t.common.rowN(e.row)}: {e.message}
                 </li>
               ))}
             </ul>
           </>
         )}
-        <DialogFooter className="gap-2">
+        <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             {t.common.cancel}
           </Button>
