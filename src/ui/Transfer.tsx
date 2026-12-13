@@ -129,7 +129,7 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
 
   return (
     <section data-testid="transfer">
-      <h2 className="font-display mb-1 text-[26px] font-medium">{tf.title}</h2>
+      {/* Başlığı Ayarlar sayfası çizer (içindekiler listesiyle aynı yerden). */}
       <p className="text-soluk mb-4 max-w-[62ch] text-sm">{tf.intro}</p>
 
       <form onSubmit={backup} className="mb-5 flex flex-wrap items-end gap-3">

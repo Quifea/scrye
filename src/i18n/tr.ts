@@ -636,6 +636,28 @@ export const tr = {
     bankErrors: (n: number) => `, ${n} satır okunamadı`,
     addN: (n: number) => `${n} işlemi ekle`,
   },
+  settingsPage: {
+    title: "Ayarlar",
+    contents: "İçindekiler",
+    sections: {
+      accounts: "Hesaplar",
+      categories: "Kategoriler",
+      general: "Genel",
+      features: "Özellikler",
+      transfer: "Yedek ve aktarma",
+      folder: "Veri klasörü",
+    },
+    featuresIntro:
+      "Az kullanılan bölümleri buradan aç. Tercih yalnız bu bilgisayarda tutulur; verine dokunmaz.",
+    cards: "Kredi kartı ve ekstre",
+    cardsDesc: "Kart hesapları, ekstre günleri ve kartla taksitli alımlar.",
+    cardsLocked: "Klasöründe kredi kartı hesabı olduğu için açık.",
+    scenario: "Ya bunu alırsam?",
+    scenarioDesc: "Takvim'de bir harcamanın bakiyeni nasıl etkileyeceğini dener.",
+    folderIntro: "Scrye verini bu klasördeki düz dosyalarda tutar.",
+    changeFolder: "Klasörü değiştir",
+    demoFolder: "Demo: veriler yalnız bellekte.",
+  },
 };
 
 export type Dict = typeof tr;

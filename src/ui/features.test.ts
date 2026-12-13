@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveFeatures } from "./features";
+import { accountTypeChoices, resolveFeatures } from "./features";
 
 const acc = (type: "cash" | "bank" | "card") => ({ type }) as never;
 
@@ -21,5 +21,15 @@ describe("resolveFeatures", () => {
   it("kayıtlı tercih uygulanır", () => {
     const f = resolveFeatures({ accounts: [] }, { cards: true, scenario: true });
     expect(f).toMatchObject({ cards: true, scenario: true, locked: {} });
+  });
+});
+
+describe("accountTypeChoices", () => {
+  it("kart özelliği kapalıyken kredi kartı türü listelenmez", () => {
+    expect(accountTypeChoices(false)).toEqual(["cash", "bank"]);
+  });
+
+  it("kart özelliği açıkken üç tür", () => {
+    expect(accountTypeChoices(true)).toEqual(["cash", "bank", "card"]);
   });
 });

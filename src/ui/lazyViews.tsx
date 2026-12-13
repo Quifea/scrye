@@ -26,6 +26,7 @@ import { IS_DEMO } from "../demo/mode";
 const loadViews = () => import("./Views");
 const loadAlmanac = () => import("./Almanac");
 const loadRecurring = () => import("./Recurring");
+const loadSettings = () => import("./Settings");
 const loadTransfer = () => import("./Transfer");
 const loadCommand = () => import("@/components/ui/command");
 const loadItemDialog = () => import("./ItemDialog");
@@ -50,16 +51,16 @@ function deferred<P extends object>(
   return Deferred;
 }
 
-export const AccountsView = deferred(
-  () => loadViews().then((m) => m.AccountsView),
-  <PageFallback />,
-);
 export const Almanac = deferred(() => loadAlmanac().then((m) => m.Almanac), <PageFallback />);
 export const RecurringView = deferred(
   () => loadRecurring().then((m) => m.RecurringView),
   <PageFallback />,
 );
-/** Ayarlar sayfasının altında; yüksekliği belirsiz olduğu için boş yer tutmaz. */
+export const SettingsView = deferred(
+  () => loadSettings().then((m) => m.SettingsView),
+  <PageFallback />,
+);
+/** Ayarlar sayfasının bir bölümü; yüksekliği belirsiz olduğu için boş yer tutmaz. */
 export const TransferSection = deferred(() => loadTransfer().then((m) => m.TransferSection), null);
 
 /**
@@ -103,6 +104,7 @@ if (IS_DEMO && typeof window !== "undefined") {
     for (const load of [
       loadAlmanac,
       loadRecurring,
+      loadSettings,
       loadViews,
       loadTransfer,
       loadCommand,

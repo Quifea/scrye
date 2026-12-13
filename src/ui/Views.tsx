@@ -1,5 +1,5 @@
 /**
- * Liste sayfaları: Kalemler, Hesaplar (hesaplar, kategoriler, ayarlar).
+ * Liste sayfaları: Kalemler; Ayarlar sayfasının bölümleri (hesaplar, kategoriler, genel).
  */
 import { toast } from "sonner";
 import { useState, type FocusEvent, type FormEvent } from "react";
@@ -32,7 +32,7 @@ import {
   slugify,
   uniqueId,
 } from "./model";
-import type { Run } from "./useScrye";
+import { accountTypeChoices } from "./features";
 import { Field } from "./TxDialogs";
 
 function PageHead({ title, children }: { title: string; children?: React.ReactNode }) {
@@ -126,52 +126,27 @@ function safeNext(item: RuleItem, today: IsoDate): IsoDate | null {
   }
 }
 
-// ---------- Hesaplar ve ayarlar ----------
+// ---------- Ayarlar bölümleri (başlıkları Settings.tsx çizer) ----------
 
-const ACCOUNT_TYPES: AccountType[] = ["cash", "bank", "card"];
-
-export function AccountsView({
+export function AccountsSection({
   data,
   today,
-  store,
-  run,
-}: {
-  data: ScryeData;
-  today: IsoDate;
-  store: {
-    saveAccounts: (a: Account[]) => Promise<void>;
-    saveConfig: (c: ScryeConfig) => Promise<void>;
-  };
-  run: Run;
-}) {
-  return (
-    <div className="grid max-w-5xl gap-12 px-8 pt-7 pb-10">
-      <AccountsSection
-        data={data}
-        today={today}
-        save={(list, done) => run(() => store.saveAccounts(list), done)}
-      />
-      <div className="grid gap-12 md:grid-cols-2">
-        <CategoriesSection data={data} save={(c, done) => run(() => store.saveConfig(c), done)} />
-        <SettingsSection data={data} save={(c, done) => run(() => store.saveConfig(c), done)} />
-      </div>
-    </div>
-  );
-}
-
-function AccountsSection({
-  data,
-  today,
+  cards,
   save,
 }: {
   data: ScryeData;
   today: IsoDate;
+  /** Kredi kartı özelliği açık mı: kapalıyken yeni hesapta kart türü ve kart yardımı yok. */
+  cards: boolean;
   save: (a: Account[], done: string) => Promise<boolean>;
 }) {
   const t = useT();
   const v = t.views;
   const [name, setName] = useState("");
-  const [type, setType] = useState<AccountType>("bank");
+  const [picked, setType] = useState<AccountType>("bank");
+  const choices = accountTypeChoices(cards);
+  // Kart özelliği kapatılınca seçili "Kredi kartı" kalmasın.
+  const type = choices.includes(picked) ? picked : "bank";
   const [opening, setOpening] = useState("");
   const [statementDay, setStatementDay] = useState("");
   const [dueDay, setDueDay] = useState("");
@@ -211,8 +186,7 @@ function AccountsSection({
     }
   };
   return (
-    <section>
-      <PageHead title={v.accounts} />
+    <div>
       <ul className="m-0 mb-5 list-none p-0" data-testid="accounts">
         {data.accounts.map((a) => (
           <li key={a.id} className="flex items-baseline gap-3 border-b px-2 py-2.5">
@@ -272,7 +246,7 @@ function AccountsSection({
               <SelectValue>{(x: AccountType) => v.accountTypes[x]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {ACCOUNT_TYPES.map((x) => (
+              {choices.map((x) => (
                 <SelectItem key={x} value={x}>
                   {v.accountTypes[x]}
                 </SelectItem>
@@ -318,8 +292,8 @@ function AccountsSection({
           <Plus /> {t.common.add}
         </Button>
       </form>
-      <p className="text-soluk mt-3 max-w-[62ch] text-sm">{v.cardHelp}</p>
-    </section>
+      {cards && <p className="text-soluk mt-3 max-w-[62ch] text-sm">{v.cardHelp}</p>}
+    </div>
   );
 }
 
@@ -370,7 +344,7 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
   );
 }
 
-function CategoriesSection({
+export function CategoriesSection({
   data,
   save,
 }: {
@@ -392,8 +366,7 @@ function CategoriesSection({
     if (await save({ ...data.config, categories: [...cats, n] }, v.categoryAdded(n))) setName("");
   };
   return (
-    <section>
-      <h2 className="font-display mb-3 text-[30px] font-medium">{v.categories}</h2>
+    <div>
       <ul className="m-0 mb-4 flex list-none flex-wrap gap-2 p-0" data-testid="categories">
         {cats.map((c) => (
           <li
@@ -433,11 +406,11 @@ function CategoriesSection({
           <Plus /> {t.common.add}
         </Button>
       </form>
-    </section>
+    </div>
   );
 }
 
-function SettingsSection({
+export function SettingsSection({
   data,
   save,
 }: {
@@ -462,30 +435,27 @@ function SettingsSection({
     );
   };
   return (
-    <section>
-      <h2 className="font-display mb-3 text-[30px] font-medium">{v.settings}</h2>
-      <form onSubmit={submit} className="grid max-w-sm gap-4">
-        <LanguagePicker />
-        <Field label={v.nick} id="set-nick">
-          <Input id="set-nick" value={nick} onChange={(e) => setNick(e.target.value)} />
-        </Field>
-        <Field label={v.variableBudget} id="set-budget">
-          <Input
-            id="set-budget"
-            type={amountsHidden() ? "password" : "text"}
-            inputMode="decimal"
-            value={budget}
-            onChange={(e) => setBudget(e.target.value)}
-            placeholder={v.variablePlaceholder}
-          />
-        </Field>
-        <p className="text-soluk -mt-2 text-sm">{v.variableHelp}</p>
-        {error && <p className="text-muhur-acik text-sm">{error}</p>}
-        <Button type="submit" variant="outline" className="justify-self-start">
-          {t.common.save}
-        </Button>
-      </form>
-    </section>
+    <form onSubmit={submit} className="grid max-w-sm gap-4">
+      <LanguagePicker />
+      <Field label={v.nick} id="set-nick">
+        <Input id="set-nick" value={nick} onChange={(e) => setNick(e.target.value)} />
+      </Field>
+      <Field label={v.variableBudget} id="set-budget">
+        <Input
+          id="set-budget"
+          type={amountsHidden() ? "password" : "text"}
+          inputMode="decimal"
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          placeholder={v.variablePlaceholder}
+        />
+      </Field>
+      <p className="text-soluk -mt-2 text-sm">{v.variableHelp}</p>
+      {error && <p className="text-muhur-acik text-sm">{error}</p>}
+      <Button type="submit" variant="outline" className="justify-self-start">
+        {t.common.save}
+      </Button>
+    </form>
   );
 }
 
