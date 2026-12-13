@@ -1,18 +1,11 @@
 /**
- * Liste sayfaları: Kalemler, İşlemler, Hesaplar (hesaplar, kategoriler, ayarlar).
+ * Liste sayfaları: Kalemler, Hesaplar (hesaplar, kategoriler, ayarlar).
  */
 import { toast } from "sonner";
 import { useState, type FocusEvent, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { nextOccurrences, sumMoney, type IsoDate, type ItemKind } from "@/core";
-import type {
-  Account,
-  AccountType,
-  RuleItem,
-  ScryeConfig,
-  ScryeData,
-  Transaction,
-} from "@/storage";
+import { nextOccurrences, type IsoDate, type ItemKind } from "@/core";
+import type { Account, AccountType, RuleItem, ScryeConfig, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -32,13 +25,10 @@ import {
   cardDaysEdit,
   categoriesOf,
   dayMonth,
-  dayMonthWeekday,
   describeRule,
   money,
-  monthTitle,
   parseAmount,
   parseMonthDay,
-  shiftMonth,
   slugify,
   uniqueId,
 } from "./model";
@@ -134,103 +124,6 @@ function safeNext(item: RuleItem, today: IsoDate): IsoDate | null {
   } catch {
     return null;
   }
-}
-
-// ---------- İşlemler ----------
-
-export function TransactionsView({
-  data,
-  today,
-  onNew,
-  onEdit,
-}: {
-  data: ScryeData;
-  today: IsoDate;
-  onNew: () => void;
-  onEdit: (tx: Transaction) => void;
-}) {
-  const tt = useT();
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const list = data.transactions
-    .filter((t) => t.date.startsWith(month))
-    .sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : b.date.localeCompare(a.date)));
-  const income = sumMoney(list.filter((t) => t.kind === "income").map((t) => t.amount));
-  const expense = sumMoney(list.filter((t) => t.kind === "expense").map((t) => t.amount));
-  const byDate = new Map<IsoDate, Transaction[]>();
-  for (const t of list) byDate.set(t.date, [...(byDate.get(t.date) ?? []), t]);
-
-  return (
-    <div className="max-w-4xl px-8 pt-7 pb-10">
-      <PageHead title={tt.views.transactions}>
-        <Button
-          variant="outline"
-          onClick={() => setMonth(shiftMonth(month, -1))}
-          aria-label={tt.common.prevMonth}
-        >
-          ‹
-        </Button>
-        <span className="font-display self-center px-2 text-xl">{monthTitle(month)}</span>
-        <Button
-          variant="outline"
-          onClick={() => setMonth(shiftMonth(month, 1))}
-          aria-label={tt.common.nextMonth}
-        >
-          ›
-        </Button>
-        <Button onClick={onNew} className="ml-3">
-          <Plus /> {tt.shell.addExpense}
-        </Button>
-      </PageHead>
-      <p className="text-soluk mb-4">
-        {tt.views.actualLead} <span className="text-yosun">{money(income, { signed: true })}</span>{" "}
-        {tt.views.actualIncome} <span className="text-foreground">{money(-expense)}</span>{" "}
-        {tt.views.actualExpense}
-      </p>
-      {list.length === 0 && <p className="text-soluk text-lg">{tt.views.noTx}</p>}
-      <ul className="m-0 list-none p-0" data-testid="transactions">
-        {[...byDate].map(([date, txs]) => (
-          <li key={date}>
-            <div className="text-pirinc font-display mt-5 mb-1 text-base font-medium italic">
-              {dayMonthWeekday(date)}
-            </div>
-            <ul className="m-0 list-none p-0">
-              {txs.map((t) => {
-                const item = t.itemId ? data.items.find((i) => i.id === t.itemId) : undefined;
-                return (
-                  <li key={t.id}>
-                    <button
-                      type="button"
-                      onClick={() => onEdit(t)}
-                      className="hover:bg-sayfa flex w-full cursor-pointer items-baseline gap-2 px-2 py-1.5 text-left"
-                    >
-                      <span>
-                        {item?.name ??
-                          (t.note ||
-                            t.category ||
-                            (t.kind === "income" ? tt.common.income : tt.common.spending))}
-                      </span>
-                      {item && t.planned && (
-                        <span className="text-soluk text-sm">
-                          {tt.views.plannedOn(dayMonth(t.planned))}
-                        </span>
-                      )}
-                      {!item && t.category && t.note && (
-                        <span className="text-soluk text-sm">{t.category}</span>
-                      )}
-                      <span className="leader" aria-hidden="true" />
-                      <span className={cn(t.kind === "income" && "text-yosun")}>
-                        {money(t.kind === "income" ? t.amount : -t.amount, { signed: true })}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 // ---------- Hesaplar ve ayarlar ----------

@@ -626,3 +626,28 @@ export function monthEntries(
   }
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
+
+/** Defter > Hareketler: ayın işlemleri, en yeni gün önce; gün içinde kimlik sırası. */
+export interface MonthMovements {
+  /** Gerçekleşen gelir ve gider toplamı (işlem tarihine göre, taksit bölünmeden). */
+  income: Kurus;
+  expense: Kurus;
+  days: { date: IsoDate; txs: Transaction[] }[];
+}
+
+export function monthMovements(data: ScryeData, ym: string): MonthMovements {
+  const list = data.transactions
+    .filter((t) => t.date.startsWith(ym))
+    .sort((a, b) => (a.date === b.date ? a.id.localeCompare(b.id) : b.date.localeCompare(a.date)));
+  const days: MonthMovements["days"] = [];
+  for (const t of list) {
+    const last = days.at(-1);
+    if (last?.date === t.date) last.txs.push(t);
+    else days.push({ date: t.date, txs: [t] });
+  }
+  return {
+    income: sumMoney(list.filter((t) => t.kind === "income").map((t) => t.amount)),
+    expense: sumMoney(list.filter((t) => t.kind === "expense").map((t) => t.amount)),
+    days,
+  };
+}

@@ -520,6 +520,12 @@ export const tr = {
     budgetLabel: "Aylık harcama bütçesi",
     budgetPlaceholder: "Market, yemek, ulaşım için ayda… ₺",
   },
+  ledgerTabs: {
+    view: "Ay görünümü",
+    categories: "Kategoriler",
+    movements: "Hareketler",
+    movementsKeywords: "işlemler kayıtlar",
+  },
   views: {
     items: "Kalemler",
     noItems: "Henüz kalem yok. Maaşını ve kiranı ekleyerek başla; Almanak gerisini hesaplar.",
