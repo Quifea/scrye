@@ -231,8 +231,8 @@ async function main() {
   await until("6 kalem", async () => (await count(page, itemRows)) === 6);
   ok("Ctrl K → yeni kalem: duman-aboneligi.md yazıldı (99.90, ayın 15'i), listede 6 kalem");
 
-  // 6. Bozuk dosya: satırıyla gösterilir, uygulama çökmez, dosyaya dokunulmaz.
-  const broken = kira.replace('tutar: "15000.00"', "tutar: 15.000,00");
+  // 6. Bozuk dosya (karışık ayraç; Türkçe 15.000,00 artık geçerli): satırıyla gösterilir, uygulama çökmez, dosyaya dokunulmaz.
+  const broken = kira.replace('tutar: "15000.00"', "tutar: 15,000.00");
   writeFileSync(kiraPath, broken);
   await page.getByText("kurallar/kira.md, 4. satır").waitFor({ timeout: STEP_TIMEOUT });
   await until("5 kalem", async () => (await count(page, itemRows)) === 5);
