@@ -1,6 +1,7 @@
 /**
  * Arayüzün saf yardımcıları: bakiye, tahmin girdisi, takvim ızgarası, kimlik üretimi,
- * Türkçe tarih ve tutar metinleri. React bilmez; testleri model.test.ts.
+ * dile göre tarih ve tutar metinleri. React bilmez; testleri model.test.ts. Metin üreten
+ * fonksiyonlar `lang` alır; verilmezse o anki arayüz dili (bkz. src/i18n).
  */
 import {
   addDays,
@@ -21,13 +22,13 @@ import {
   type ForecastCard,
   type IsoDate,
   type Kurus,
-  type MonthDay,
   type Occurrence,
   type RecurrenceRule,
   type SettledRef,
   type PlannedItem,
   type Weekday,
 } from "@/core";
+import { getLang, localeOf, t, t as dictOf, type Lang } from "@/i18n";
 import {
   ID_PATTERN,
   type Account,
@@ -36,79 +37,69 @@ import {
   type Transaction,
 } from "@/storage";
 
-export const MONTHS = [
-  "Ocak",
-  "Şubat",
-  "Mart",
-  "Nisan",
-  "Mayıs",
-  "Haziran",
-  "Temmuz",
-  "Ağustos",
-  "Eylül",
-  "Ekim",
-  "Kasım",
-  "Aralık",
-] as const;
+/** Ay adı, 1 = ocak. */
+export function monthName(month: number, lang: Lang = getLang()): string {
+  return t(lang).date.months[month - 1] ?? "";
+}
 
-/** 1 = pazartesi. */
-export const WEEKDAYS: Record<Weekday, { short: string; long: string }> = {
-  1: { short: "Pzt", long: "pazartesi" },
-  2: { short: "Sal", long: "salı" },
-  3: { short: "Çar", long: "çarşamba" },
-  4: { short: "Per", long: "perşembe" },
-  5: { short: "Cum", long: "cuma" },
-  6: { short: "Cmt", long: "cumartesi" },
-  7: { short: "Paz", long: "pazar" },
-};
+/** Hafta günü adı (1 = pazartesi): kısa "Pzt", uzun "pazartesi". */
+export function weekdayName(w: Weekday, form: "short" | "long", lang: Lang = getLang()): string {
+  const d = t(lang).date;
+  return (form === "short" ? d.weekdaysShort : d.weekdaysLong)[w - 1] ?? "";
+}
 
-export const DEFAULT_CATEGORIES = [
-  "Maaş",
-  "Ev",
-  "Fatura",
-  "Market",
-  "Yeme-içme",
-  "Ulaşım",
-  "Sağlık",
-  "Kart",
-  "Abonelik",
-  "Eğitim",
-  "Eğlence",
-  "Giyim",
-  "Elektronik",
-  "Diğer",
-] as const;
+/** Hazır kategori listesi, verilen dilde. */
+export function defaultCategories(lang: Lang = getLang()): string[] {
+  return [...t(lang).categories.defaults];
+}
 
 // ---------- metin ----------
 
 /** "14 Aralık" */
-export function dayMonth(date: IsoDate): string {
+export function dayMonth(date: IsoDate, lang: Lang = getLang()): string {
   const { month, day } = parseIsoDate(date);
-  return `${day} ${MONTHS[month - 1]}`;
+  return t(lang).date.dayMonth(day, month);
+}
+
+/** Dar yerler için kısa gün-ay: "10 Aralık" (en: "10 Dec"). */
+export function dayMonthShort(date: IsoDate, lang: Lang = getLang()): string {
+  const { month, day } = parseIsoDate(date);
+  return t(lang).date.dayMonthShort(day, month);
 }
 
 /** "14 Aralık 2026, pazartesi" */
-export function fullDate(date: IsoDate): string {
-  return `${dayMonth(date)} ${date.slice(0, 4)}, ${WEEKDAYS[weekday(date)].long}`;
+export function fullDate(date: IsoDate, lang: Lang = getLang()): string {
+  return `${dayMonth(date, lang)} ${date.slice(0, 4)}, ${weekdayName(weekday(date), "long", lang)}`;
 }
 
 /** "14 Aralık, pazartesi" */
-export function dayMonthWeekday(date: IsoDate): string {
-  return `${dayMonth(date)}, ${WEEKDAYS[weekday(date)].long}`;
+export function dayMonthWeekday(date: IsoDate, lang: Lang = getLang()): string {
+  return `${dayMonth(date, lang)}, ${weekdayName(weekday(date), "long", lang)}`;
+}
+
+/** "14 Aralık 2026" */
+export function dayMonthYear(date: IsoDate, lang: Lang = getLang()): string {
+  return `${dayMonth(date, lang)} ${parseIsoDate(date).year}`;
 }
 
 /** "Aralık 2026" */
-export function monthTitle(ym: string): string {
+export function monthTitle(ym: string, lang: Lang = getLang()): string {
   const [y, m] = ym.split("-").map(Number);
-  return `${MONTHS[(m ?? 1) - 1]} ${y}`;
+  return t(lang).date.monthYear(m ?? 1, y ?? 0);
 }
 
-/** Kuruşu "1.392,35" biçimine çevirir; float kullanılmaz. */
-function groupKurus(abs: Kurus, decimals: boolean): string {
+/** Kuruşu "1.392,35" (tr) ya da "1,392.35" (en) biçimine çevirir; float kullanılmaz. */
+function groupKurus(abs: Kurus, decimals: boolean, lang: Lang): string {
+  const [group, point] = lang === "en" ? [",", "."] : [".", ","];
   // Kuruşsuz yazımda en yakın liraya yuvarlanır (19,99 → 20).
   const lira = decimals ? Math.trunc(abs / 100) : Math.round(abs / 100);
-  const grouped = String(lira).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return decimals ? `${grouped},${String(abs % 100).padStart(2, "0")}` : grouped;
+  const grouped = String(lira).replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  return decimals ? `${grouped}${point}${String(abs % 100).padStart(2, "0")}` : grouped;
+}
+
+/** Simgeyi dile göre koyar: "1.392 ₺" (tr), "₺1,392" (en). */
+function withLira(text: string, lang: Lang): string {
+  return lang === "en" ? `₺${text}` : `${text} ₺`;
 }
 
 // ---------- gizlilik ----------
@@ -127,29 +118,50 @@ export function amountsHidden(): boolean {
 }
 
 /**
- * Tam tutar, almanak biçiminde "1.392,35 ₺"; eksi işareti gerçek eksi (−).
+ * Tam tutar, almanak biçiminde "1.392,35 ₺" (en: "₺1,392.35"); eksi işareti gerçek eksi (−).
  * `signed` ise artıya + konur. TRY dışındaki para birimi Intl ile yazılır.
  */
-export function money(kurus: Kurus, opts: { signed?: boolean; currency?: string } = {}): string {
+export function money(
+  kurus: Kurus,
+  opts: { signed?: boolean; currency?: string; lang?: Lang } = {},
+): string {
   if (amountsAreHidden) return HIDDEN_AMOUNT;
+  const lang = opts.lang ?? getLang();
   const currency = opts.currency ?? "TRY";
   const abs = Math.abs(kurus);
-  const text = currency === "TRY" ? `${groupKurus(abs, true)} ₺` : formatMoney(abs, currency);
+  const text =
+    currency === "TRY"
+      ? withLira(groupKurus(abs, true, lang), lang)
+      : formatMoney(abs, currency, localeOf(lang));
   if (kurus < 0) return `−${text}`;
   return opts.signed && kurus > 0 ? `+${text}` : text;
 }
 
-/** Takvim hücresi için kuruşsuz kısa tutar: "17.522 ₺", "−85 ₺". */
-export function moneyShort(kurus: Kurus): string {
+/** Takvim hücresi için kuruşsuz kısa tutar: "17.522 ₺", "−85 ₺" (en: "₺17,522", "−₺85"). */
+export function moneyShort(kurus: Kurus, lang: Lang = getLang()): string {
   if (amountsAreHidden) return HIDDEN_AMOUNT;
-  const text = `${groupKurus(Math.abs(kurus), false)} ₺`;
+  const text = withLira(groupKurus(Math.abs(kurus), false, lang), lang);
   // Yuvarlanınca 0 olan küçük eksiye "−0 ₺" yazılmaz.
   return kurus <= -50 ? `−${text}` : text;
 }
 
-/** "12.500,50" ya da "12500.50" → "12500.50" (parseMoney biçimi). */
-export function normalizeAmount(text: string): string {
+/** Simgesiz, işaretsiz kısa tutar: "17.522" (en: "17,522"). Gizlilikte "••••". */
+export function moneyBare(kurus: Kurus, lang: Lang = getLang()): string {
+  if (amountsAreHidden) return "••••";
+  return groupKurus(Math.abs(kurus), false, lang);
+}
+
+/** İngilizce yazım: binlik virgül isteğe bağlı, ondalık nokta ("1,234.56", "1234.56"). */
+const EN_GROUPED = /^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/;
+
+/**
+ * Kullanıcının yazdığı tutarı parseMoney biçimine çevirir.
+ * tr: "12.500,50" ya da "12500.50" → "12500.50". en: "12,500.50" ya da "12500.50" → "12500.50";
+ * en'de virgül yalnız 3'lü binlik ayırıcıdır, başka yerde virgül geçersiz kalır.
+ */
+export function normalizeAmount(text: string, lang: Lang = getLang()): string {
   const t = text.replace(/[\s₺]/g, "");
+  if (lang === "en") return EN_GROUPED.test(t) ? t.replace(/,/g, "") : t;
   if (t.includes(",")) return t.replace(/\./g, "").replace(",", ".");
   // Yalnız nokta varsa: tek nokta ve sonrasında 1-2 hane ise ondalık, değilse binlik ayırıcı.
   return /^\d+\.\d{1,2}$/.test(t) ? t : t.replace(/\./g, "");
@@ -159,64 +171,56 @@ export function normalizeAmount(text: string): string {
 export const MAX_AMOUNT: Kurus = 99_999_999_999;
 
 /** Kullanıcının yazdığı tutar → pozitif kuruş; geçersiz, sıfır ya da çok büyükse null. */
-export function parseAmount(text: string): Kurus | null {
+export function parseAmount(text: string, lang: Lang = getLang()): Kurus | null {
   try {
-    const k = parseMoney(normalizeAmount(text));
+    const k = parseMoney(normalizeAmount(text, lang));
     return k > 0 && k <= MAX_AMOUNT ? k : null;
   } catch {
     return null;
   }
 }
 
-/** Kuruşu giriş kutusu için yazar: 125050 → "1250,50", 100000 → "1000". */
-export function amountInput(kurus: Kurus): string {
+/** Kuruşu giriş kutusu için yazar: 125050 → "1250,50" (en: "1250.50"), 100000 → "1000". */
+export function amountInput(kurus: Kurus, lang: Lang = getLang()): string {
   const abs = Math.abs(kurus);
   const frac = abs % 100;
-  return frac ? `${Math.trunc(abs / 100)},${String(frac).padStart(2, "0")}` : String(abs / 100);
+  const point = lang === "en" ? "." : ",";
+  return frac
+    ? `${Math.trunc(abs / 100)}${point}${String(frac).padStart(2, "0")}`
+    : String(abs / 100);
 }
 
-function joinTr(words: string[]): string {
-  if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} ve ${words.at(-1)}`;
+/** Ayın günü: "1'i", "20'si" (en: "1st", "20th"). */
+export function daySuffix(n: number, lang: Lang = getLang()): string {
+  return t(lang).date.daySuffix(n);
 }
 
-const UNIT_SUFFIX = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"] as const;
-const TENS_SUFFIX: Record<number, string> = { 10: "u", 20: "si", 30: "u" };
-
-/** Ayın günü için iyelik eki: 1'i, 2'si, 3'ü, 6'sı, 9'u, 10'u, 20'si, 30'u. */
-export function daySuffix(n: number): string {
-  return `${n}'${n % 10 === 0 ? (TENS_SUFFIX[n] ?? "ı") : UNIT_SUFFIX[n % 10]}`;
-}
-
-function monthDayText(d: MonthDay): string {
-  return d === "last" ? "son günü" : daySuffix(d);
-}
-
-/** Kuralın tek cümlelik Türkçe özeti: "Her ayın 1'i", "Her pazartesi ve perşembe". */
-export function describeRule(rule: RecurrenceRule): string {
+/** Kuralın tek cümlelik özeti: "Her ayın 1'i", "Her pazartesi ve perşembe". */
+export function describeRule(rule: RecurrenceRule, lang: Lang = getLang()): string {
+  const r = t(lang).rule;
   const every = rule.interval && rule.interval > 1 ? rule.interval : 1;
   const start = parseIsoDate(rule.start);
   let text: string;
   switch (rule.freq) {
     case "once":
-      return `Tek sefer, ${dayMonth(rule.start)} ${start.year}`;
+      return r.once(dayMonthYear(rule.start, lang));
     case "weekly": {
-      const days = (rule.weekdays ?? [weekday(rule.start)]).map((d) => WEEKDAYS[d].long);
-      text = every > 1 ? `${every} haftada bir ${joinTr(days)}` : `Her ${joinTr(days)}`;
+      const days = (rule.weekdays ?? [weekday(rule.start)]).map((d) =>
+        weekdayName(d, "long", lang),
+      );
+      text = r.weekly(every, days);
       break;
     }
     case "monthly": {
-      const days = (rule.monthDays ?? [start.day]).map(monthDayText);
-      text = every > 1 ? `${every} ayda bir, ayın ${joinTr(days)}` : `Her ayın ${joinTr(days)}`;
+      text = r.monthly(every, (rule.monthDays ?? [start.day]).map(r.monthDay));
       break;
     }
     case "yearly":
-      text = `Her yıl ${dayMonth(rule.start)}`;
+      text = r.yearly(dayMonth(rule.start, lang));
       break;
   }
-  if (rule.count) text += `, ${rule.count} kez`;
-  else if (rule.end)
-    text += `, ${dayMonth(rule.end)} ${parseIsoDate(rule.end).year} tarihine kadar`;
+  if (rule.count) text += r.times(rule.count);
+  else if (rule.end) text += r.until(dayMonthYear(rule.end, lang));
   return text;
 }
 
@@ -259,7 +263,7 @@ export function cardDaysEdit(account: Account, statement: string, due: string): 
 function chargeOf(t: Transaction): CardCharge {
   const charge: CardCharge = {
     id: t.id,
-    name: t.note || t.category || "Kart harcaması",
+    name: t.note || t.category || dictOf().ledger.cardCharge,
     date: t.date,
     amount: t.amount,
     kind: t.kind,
@@ -365,12 +369,13 @@ export function buildForecast(
         }))
       : [];
   // İleri tarihli işlemler (kart dışı): tarihlerinde tek seferlik kalem gibi.
+  const d = dictOf();
   const cardIds = new Set(data.accounts.filter((a) => cardCycleOf(a)).map((a) => a.id));
   const futureItems: PlannedItem[] = data.transactions
     .filter((t) => t.date > today && !(t.accountId && cardIds.has(t.accountId)))
     .map((t) => ({
       id: `islem:${t.id}`,
-      name: t.note || t.category || (t.kind === "income" ? "Gelir" : "Harcama"),
+      name: t.note || t.category || (t.kind === "income" ? d.common.income : d.common.spending),
       kind: t.kind,
       amount: t.amount,
       rule: { freq: "once", start: t.date },
@@ -389,7 +394,7 @@ export function buildForecast(
         },
       ]
     : [];
-  return forecast({
+  const result = forecast({
     today,
     openingBalance: currentBalance(data, today),
     cards: forecastCards(data, undefined, extraCharges),
@@ -401,11 +406,27 @@ export function buildForecast(
       ? { monthly: budget, spentThisMonth: variableSpent(data, today) }
       : undefined,
   });
+  // Motor ekstre olayını Türkçe adlandırır ("Kart ekstresi"); ekranda arayüz dilinde olsun.
+  const accountNames = new Map(data.accounts.map((a) => [a.id, a.name]));
+  for (const day of result.days) {
+    for (const e of day.events) {
+      const card = e.card && accountNames.get(e.card.accountId);
+      if (card) e.name = d.upcoming.statementName(card);
+    }
+  }
+  return result;
 }
 
-/** Kategori listesi: kullanıcınınki ya da hazır liste, artı veride kullanılıp listede olmayanlar. */
-export function categoriesOf(data: ScryeData): string[] {
-  const base: string[] = data.config.categories ?? [...DEFAULT_CATEGORIES];
+/**
+ * Kategori listesi: kullanıcınınki ya da hazır liste, artı veride kullanılıp listede olmayanlar.
+ * Kategori adı veridir: hazır liste arayüz dilini değil veri klasörünün dilini (`config.lang`)
+ * izler; Türkçe klasör İngilizce arayüzde de Türkçe kategorilerle kalır, karışık liste olmaz.
+ */
+export function categoriesOf(
+  data: ScryeData,
+  lang: Lang = data.config.lang ?? getLang(),
+): string[] {
+  const base: string[] = data.config.categories ?? defaultCategories(lang);
   const seen = new Set(base.map((c) => c.toLocaleLowerCase("tr")));
   const extra: string[] = [];
   for (const c of [
@@ -422,19 +443,19 @@ export function categoriesOf(data: ScryeData): string[] {
   return [...base, ...extra];
 }
 
-const GROUP_CATEGORIES: Record<ItemGroup, readonly string[]> = {
-  bill: ["Fatura"],
-  subscription: ["Abonelik"],
-  installment: ["Taksit", "Kredi"],
-};
-
 /**
  * Gider türünün önerilen kategorisi: listede uyan ad varsa listedeki yazımıyla, yoksa türün ilk
- * adı (taksit için hazır listede karşılık olmadığından "Taksit"). Tür yoksa boş.
+ * adı (taksit için hazır listede karşılık olmadığından "Taksit"). Tür yoksa boş. Önce arayüz
+ * dilindeki adlar, sonra öbür dildekiler aranır (Türkçe veriyi İngilizce arayüzde de bulur).
  */
-export function groupCategory(group: ItemGroup | "none", categories: readonly string[]): string {
+export function groupCategory(
+  group: ItemGroup | "none",
+  categories: readonly string[],
+  lang: Lang = getLang(),
+): string {
   if (group === "none") return "";
-  const names = GROUP_CATEGORIES[group];
+  const other: Lang = lang === "tr" ? "en" : "tr";
+  const names = [...t(lang).categories[group], ...t(other).categories[group]];
   for (const name of names) {
     const key = name.toLocaleLowerCase("tr");
     const found = categories.find((c) => c.toLocaleLowerCase("tr") === key);

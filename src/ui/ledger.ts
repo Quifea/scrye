@@ -36,9 +36,19 @@ import {
   type Occurrence,
 } from "@/core";
 import type { ItemGroup, RuleItem, ScryeData, Transaction } from "@/storage";
+import { getLang, t as dictOf, type Lang } from "@/i18n";
 import { cardCycleOf, variableSpent } from "./model";
 
+/**
+ * Kategorisi olmayan kayıtların satırı. Hesaplarda sabit bir anahtardır (dil değişince satırlar
+ * karışmasın); ekranda `categoryLabel` ile dile çevrilir.
+ */
 export const UNCATEGORIZED = "Kategorisiz";
+
+/** Satır adının ekrandaki hali: kategorisiz satır arayüz dilinde yazılır. */
+export function categoryLabel(name: string, lang: Lang = getLang()): string {
+  return name === UNCATEGORIZED ? dictOf(lang).categories.uncategorized : name;
+}
 
 const FAR_PAST: IsoDate = "1900-01-01";
 const FAR_FUTURE: IsoDate = "9998-12-31";
@@ -280,7 +290,11 @@ function installmentDues(data: ScryeData, t: Transaction, count: number): IsoDat
 }
 
 /** Taksitli gider işlemleri; bitmişler dahil. Devam edenler önce (sonraki ödeme artan). */
-export function cardInstallments(data: ScryeData, today: IsoDate): InstallmentPurchase[] {
+export function cardInstallments(
+  data: ScryeData,
+  today: IsoDate,
+  lang: Lang = getLang(),
+): InstallmentPurchase[] {
   const list: InstallmentPurchase[] = [];
   for (const t of data.transactions) {
     if (t.kind !== "expense" || !t.installments || t.installments <= 1) continue;
@@ -290,7 +304,7 @@ export function cardInstallments(data: ScryeData, today: IsoDate): InstallmentPu
     const paid = dues.filter((d) => d <= today).length;
     const p: InstallmentPurchase = {
       tx: t,
-      name: t.note || t.category || "Taksitli alım",
+      name: t.note || t.category || dictOf(lang).ledger.installmentPurchase,
       total: t.amount,
       count,
       per: shares[0] ?? 0,

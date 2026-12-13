@@ -14,7 +14,9 @@ import {
   monthTense,
   planActualNotes,
 } from "./dashboard";
-import { amountsHidden, HIDDEN_AMOUNT, moneyShort, MONTHS, shiftMonth } from "./model";
+import { localeOf } from "@/i18n";
+import { useLang, useT } from "@/i18n/react";
+import { amountsHidden, HIDDEN_AMOUNT, moneyShort, monthName as nameOf, shiftMonth } from "./model";
 
 interface Props {
   data: ScryeData;
@@ -23,9 +25,11 @@ interface Props {
   today: IsoDate;
 }
 
-const monthName = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1]!;
+const monthName = (ym: string) => nameOf(Number(ym.slice(5, 7)));
 
 export function DashCards({ data, forecast, month, today }: Props) {
+  const t = useT();
+  const d = t.dash;
   const now = monthPlanActual(data, forecast, month, today);
   const nextYm = shiftMonth(month, 1);
   const next = monthEstimate(data, forecast, nextYm, today);
@@ -44,25 +48,25 @@ export function DashCards({ data, forecast, month, today }: Props) {
 
   const sourceNote =
     next.variableSource === "average"
-      ? `son ${next.averageMonths} ayın ortalaması`
+      ? d.sourceAverage(next.averageMonths)
       : next.variableSource === "budget"
-        ? "değişken bütçeden"
-        : "değişken bütçe tanımlı değil";
+        ? d.sourceBudget
+        : d.sourceNone;
 
   return (
     <div
       className="mt-7 grid grid-cols-3 gap-8 border-t pt-5 max-[1100px]:grid-cols-1"
       data-testid="month-summary"
     >
-      <section aria-label={`${monthName(month)} özeti`}>
+      <section aria-label={d.summaryOf(monthName(month))}>
         <h3 className="font-display mb-2 text-xl font-medium">{monthName(month)}</h3>
-        <Row label="Gelir" value={moneyShort(income)} note={notes.income} />
-        <Row label="Giderler" value={moneyShort(now.expense.planned)} note={notes.expense} />
+        <Row label={d.income} value={moneyShort(income)} note={notes.income} />
+        <Row label={d.expenses} value={moneyShort(now.expense.planned)} note={notes.expense} />
         {now.expense.planned > 0 && tense !== "future" && (
           <Meter value={now.expense.paid} max={now.expense.planned} />
         )}
         <Row
-          label="Harcama"
+          label={d.spending}
           value={
             <>
               {moneyShort(now.variable.spent)}
@@ -76,57 +80,54 @@ export function DashCards({ data, forecast, month, today }: Props) {
           }
           note={
             tense === "future"
-              ? "henüz harcama yok"
+              ? d.noSpendingYet
               : now.variable.budget > 0
-                ? "değişken bütçenin harcanan kısmı"
-                : "kaleme bağlı olmayan harcamalar"
+                ? d.budgetSpent
+                : d.unlinked
           }
         />
         {now.variable.budget > 0 && tense !== "future" && (
           <Meter value={now.variable.spent} max={now.variable.budget} />
         )}
-        <Total label="Ay sonu" value={now.closing} empty={past ? "geçmiş ay" : "tahmin dışında"} />
+        <Total label={d.monthEnd} value={now.closing} empty={past ? d.pastMonth : d.outOfRange} />
       </section>
 
-      <section aria-label={`${monthName(nextYm)} ${nextPast ? "özeti" : "tahmini"}`}>
+      <section
+        aria-label={nextPast ? d.summaryOf(monthName(nextYm)) : d.estimateOf(monthName(nextYm))}
+      >
         <h3 className="font-display mb-2 text-xl font-medium">
-          {monthName(nextYm)}
-          {!nextPast && " tahmini"}
+          {d.nextTitle(monthName(nextYm), nextPast)}
         </h3>
-        <Row label="Gelir" value={moneyShort(next.income)} note="tanımlı kalemlerden" />
-        <Row
-          label="Kesin giderler"
-          value={moneyShort(next.fixedExpense)}
-          note="tanımlı kalemlerden"
-        />
+        <Row label={d.income} value={moneyShort(next.income)} note={d.fromItems} />
+        <Row label={d.fixedExpenses} value={moneyShort(next.fixedExpense)} note={d.fromItems} />
         {nextPast ? (
-          <Row
-            label="Harcama"
-            value={moneyShort(nextSpent)}
-            note="kaleme bağlı olmayan harcamalar"
-          />
+          <Row label={d.spending} value={moneyShort(nextSpent)} note={d.unlinked} />
         ) : (
-          <Row label="Tahmini harcama" value={`~${moneyShort(next.variable)}`} note={sourceNote} />
+          <Row
+            label={d.estimatedSpending}
+            value={`~${moneyShort(next.variable)}`}
+            note={sourceNote}
+          />
         )}
         <Total
-          label={`${monthName(nextYm)} sonu`}
+          label={d.endOf(monthName(nextYm))}
           value={next.closing}
-          empty={nextPast ? "geçmiş ay" : "tahmin dışında"}
+          empty={nextPast ? d.pastMonth : d.outOfRange}
         />
       </section>
 
-      <section aria-label="Kategoriler">
-        <h3 className="font-display mb-0.5 text-xl font-medium">Nereye gidiyor</h3>
+      <section aria-label={d.categories}>
+        <h3 className="font-display mb-0.5 text-xl font-medium">{d.where}</h3>
         <p className="text-soluk mb-2 text-sm">
           {catTotal > 0
-            ? `${monthName(month)} giderleri, toplam ${moneyShort(catTotal)}`
-            : `${monthName(month)} için gider yok`}
+            ? d.catTotal(monthName(month), moneyShort(catTotal))
+            : d.catNone(monthName(month))}
         </p>
         {cats.map((c) => (
           <div
             key={c.category}
             className="grid grid-cols-[84px_1fr_auto] items-center gap-3 py-1 text-[15px]"
-            title={`${c.category}: ${moneyShort(c.paid)} ödendi, ${moneyShort(c.planned)} kaldı`}
+            title={d.catTitle(c.category, moneyShort(c.paid), moneyShort(c.planned))}
           >
             <span className="truncate">{c.category}</span>
             <Meter value={c.paid + c.planned} max={catMax} thick />
@@ -158,6 +159,7 @@ function Meter({ value, max, thick }: { value: Kurus; max: Kurus; thick?: boolea
 }
 
 function Total({ label, value, empty }: { label: string; value: Kurus | null; empty: string }) {
+  const lang = useLang();
   return (
     <div className="mt-2.5 grid grid-cols-[1fr_auto] items-baseline gap-x-3 border-t pt-2">
       <span className="text-base">{label}</span>
@@ -168,10 +170,10 @@ function Total({ label, value, empty }: { label: string; value: Kurus | null; em
       ) : (
         <NumberFlow
           value={Math.abs(value) / 100}
-          prefix={value < 0 ? "−" : ""}
-          locales="tr-TR"
+          locales={localeOf(lang)}
           format={{ maximumFractionDigits: 0 }}
-          suffix=" ₺"
+          prefix={`${value < 0 ? "−" : ""}${lang === "en" ? "₺" : ""}`}
+          suffix={lang === "en" ? undefined : " ₺"}
           className={cn(
             "font-display text-right text-2xl font-medium",
             value < 0 && "text-muhur-acik",

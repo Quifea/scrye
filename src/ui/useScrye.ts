@@ -9,6 +9,7 @@ import { MemoryAdapter, ScryeStore, type ScryeData, type StorageAdapter } from "
 import { dataDir, TauriAdapter, type DataDirInfo } from "@/storage/tauri-adapter";
 import { demoAdapter } from "@/demo/data";
 import { IS_DEMO } from "@/demo/mode";
+import { t } from "@/i18n";
 
 export const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -39,9 +40,10 @@ function makeAdapter(): StorageAdapter {
   return IN_TAURI ? new TauriAdapter() : browserAdapter();
 }
 
-const BROWSER_DIR = IS_DEMO
-  ? "Demo (tarayıcı, yalnız bellekte)"
-  : "Örnek veri (tarayıcı, bellekte)";
+/** Tarayıcıda klasör yolu yerine gösterilen ad (açılıştaki dilde). */
+function browserDir(): string {
+  return IS_DEMO ? t().app.demoDir : t().app.browserDir;
+}
 
 /** Yalnız tarayıcı önizlemesinde `?bugun=2026-12-11` ile sabit gün (ekran görüntüleri için). */
 function fixedToday(): IsoDate | null {
@@ -69,11 +71,11 @@ export interface ScryeState {
 export function useScrye(): ScryeState {
   const store = useMemo(() => new ScryeStore(makeAdapter()), []);
   const [dir, setDir] = useState<DataDirInfo | null>(
-    IN_TAURI ? null : { path: BROWSER_DIR, fromEnv: false },
+    IN_TAURI ? null : { path: browserDir(), fromEnv: false },
   );
   const [dirKnown, setDirKnown] = useState(!IN_TAURI);
   const [defaultDirPath, setDefaultDirPath] = useState<string | null>(
-    IN_TAURI ? null : "Belgeler/Scrye",
+    IN_TAURI ? null : t().app.defaultDir,
   );
   const [data, setData] = useState<ScryeData | null>(null);
   const [today, setToday] = useState<IsoDate>(() => fixedToday() ?? todayOf());
@@ -115,11 +117,11 @@ export function useScrye(): ScryeState {
       setData(await store.load());
       const unwatch = await store.watch((next) => {
         setData(next);
-        toast("Dosyalar dışarıda değişti, yeniden yüklendi.");
+        toast(t().app.externalChange);
       });
       if (cancelled) unwatch();
       else stop = unwatch;
-    })().catch((err) => toast.error(`Klasör okunamadı: ${String(err)}`));
+    })().catch((err) => toast.error(t().app.readFailed(String(err))));
     return () => {
       cancelled = true;
       stop?.();

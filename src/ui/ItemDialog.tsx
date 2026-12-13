@@ -4,6 +4,7 @@
  */
 import { useMemo, useState, type FormEvent } from "react";
 import {
+  isValidIsoDate,
   validateRule,
   weekday,
   type Frequency,
@@ -47,19 +48,16 @@ import {
   previewDates,
   slugify,
   uniqueId,
-  WEEKDAYS,
+  weekdayName,
 } from "./model";
 import { Field } from "./TxDialogs";
+import type { Dict } from "@/i18n";
+import { useT } from "@/i18n/react";
 
 export type ItemDraft =
   { mode: "new"; kind: ItemKind; group?: ItemGroup } | { mode: "edit"; item: RuleItem };
 
-const GROUPS: { value: ItemGroup | "none"; label: string }[] = [
-  { value: "none", label: "Sabit gider" },
-  { value: "bill", label: "Fatura" },
-  { value: "subscription", label: "Abonelik" },
-  { value: "installment", label: "Taksit / kredi" },
-];
+const GROUPS: (ItemGroup | "none")[] = ["none", "bill", "subscription", "installment"];
 
 interface Props {
   draft: ItemDraft | null;
@@ -70,35 +68,25 @@ interface Props {
   onDelete: (item: RuleItem) => Promise<boolean>;
 }
 
-const FREQS: { value: Frequency; label: string }[] = [
-  { value: "once", label: "Tek sefer" },
-  { value: "weekly", label: "Haftalık" },
-  { value: "monthly", label: "Aylık" },
-  { value: "yearly", label: "Yıllık" },
-];
+const FREQS: Frequency[] = ["once", "weekly", "monthly", "yearly"];
 
-const WEEKEND: { value: WeekendPolicy; label: string }[] = [
-  { value: "none", label: "Olduğu gibi kalsın" },
-  { value: "before", label: "Önceki cumaya alınsın" },
-  { value: "after", label: "Sonraki pazartesiye kalsın" },
-];
-
-const SHIFTED_FROM: Partial<Record<Weekday, string>> = { 6: "cumartesiden", 7: "pazardan" };
+const WEEKEND: WeekendPolicy[] = ["none", "before", "after"];
 
 type EndMode = "never" | "date" | "count";
 
-const PLACEHOLDER: Partial<Record<ItemGroup | "none" | "income", string>> = {
-  income: "Maaş",
-  bill: "Elektrik faturası",
-  subscription: "Müzik aboneliği",
-  installment: "Telefon taksidi",
-};
-
-const NEW_TITLE: Partial<Record<ItemGroup | "none", string>> = {
-  bill: "Yeni fatura",
-  subscription: "Yeni abonelik",
-  installment: "Yeni taksit",
-};
+/**
+ * Formun kural hatası, arayüz dilinde. Formdan çıkabilecek hatalar eşlenir; motorun ayrıntılı
+ * (Türkçe) iletisi yalnız beklenmeyen durumda görünür.
+ */
+function ruleError(rule: RecurrenceRule, errors: string[], t: Dict): string {
+  const e = t.rule.errors;
+  if (!isValidIsoDate(rule.start)) return e.badStart;
+  if (rule.end !== undefined && !isValidIsoDate(rule.end)) return e.badEnd;
+  if (rule.end !== undefined && rule.end < rule.start) return e.endBeforeStart;
+  if (rule.monthDays?.length === 0) return e.noMonthDays;
+  if (rule.weekdays?.length === 0) return e.noWeekdays;
+  return errors[0]!;
+}
 
 export function ItemDialog(props: Props) {
   const { draft, onClose } = props;
@@ -114,6 +102,8 @@ export function ItemDialog(props: Props) {
 }
 
 function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { draft: ItemDraft }) {
+  const t = useT();
+  const it = t.item;
   const item = draft.mode === "edit" ? draft.item : null;
   const r = item?.rule;
   const [name, setName] = useState(item?.name ?? "");
@@ -180,9 +170,9 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setError("Kaleme bir ad ver.");
-    if (value === null) return setError("Tutarı 250 ya da 1.250,50 gibi yaz.");
-    if (ruleErrors.length) return setError(ruleErrors[0]!);
+    if (!name.trim()) return setError(it.needName);
+    if (value === null) return setError(t.common.amountHint);
+    if (ruleErrors.length) return setError(ruleError(rule, ruleErrors, t));
     setError(null);
     setBusy(true);
     const id = item?.id ?? uniqueId(slugify(name), new Set(data.items.map((i) => i.id)));
@@ -197,7 +187,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       note,
     };
     if (kind === "expense" && group !== "none") saved.group = group;
-    const ok = await onSave(saved, item ? `${saved.name} kaydedildi.` : `${saved.name} eklendi.`);
+    const ok = await onSave(saved, item ? t.common.saved(saved.name) : t.common.added(saved.name));
     setBusy(false);
     if (ok) onClose();
   };
@@ -206,21 +196,18 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
     <form onSubmit={submit} className="grid gap-5" data-testid="item-form">
       <DialogHeader>
         <DialogTitle className="font-display text-2xl font-medium">
-          {item ? item.name : kind === "income" ? "Yeni gelir" : (NEW_TITLE[group] ?? "Yeni gider")}
+          {item ? item.name : it.newTitles[kind === "income" ? "income" : group]}
         </DialogTitle>
-        <DialogDescription>
-          Kira, maaş, abonelik, taksit gibi düzenli ya da tarihi belli kalemler. Her kalem veri
-          klasöründe ayrı bir not dosyasıdır.
-        </DialogDescription>
+        <DialogDescription>{it.description}</DialogDescription>
       </DialogHeader>
 
       <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-        <Field label="Ad" id="item-name">
+        <Field label={it.name} id="item-name">
           <Input
             id="item-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={PLACEHOLDER[kind === "income" ? "income" : group] ?? "Kira"}
+            placeholder={it.placeholders[kind === "income" ? "income" : group]}
             autoFocus
             data-testid="item-name"
           />
@@ -229,10 +216,10 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
           value={[kind]}
           onValueChange={(v: string[]) => v[0] && setKind(v[0] as ItemKind)}
           variant="outline"
-          aria-label="Tür"
+          aria-label={t.common.kind}
         >
-          <ToggleGroupItem value="expense">Gider</ToggleGroupItem>
-          <ToggleGroupItem value="income">Gelir</ToggleGroupItem>
+          <ToggleGroupItem value="expense">{t.common.expense}</ToggleGroupItem>
+          <ToggleGroupItem value="income">{t.common.income}</ToggleGroupItem>
         </ToggleGroup>
       </div>
 
@@ -241,12 +228,12 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
           value={[group]}
           onValueChange={(v: string[]) => v[0] && changeGroup(v[0] as ItemGroup | "none")}
           variant="outline"
-          aria-label="Gider türü"
+          aria-label={it.expenseKind}
           data-testid="item-group"
         >
           {GROUPS.map((g) => (
-            <ToggleGroupItem key={g.value} value={g.value}>
-              {g.label}
+            <ToggleGroupItem key={g} value={g}>
+              {it.groups[g]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -254,7 +241,9 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
 
       <div className="grid grid-cols-3 gap-3">
         <Field
-          label={kind === "expense" && group === "installment" ? "Aylık taksit (₺)" : "Tutar (₺)"}
+          label={
+            kind === "expense" && group === "installment" ? it.monthlyInstallment : t.common.amount
+          }
           id="item-amount"
         >
           <Input
@@ -263,14 +252,14 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            placeholder="0,00"
+            placeholder={t.common.amountPlaceholder}
             data-testid="item-amount"
           />
         </Field>
-        <Field label="Kategori" id="item-category">
+        <Field label={t.common.category} id="item-category">
           <Select value={category} onValueChange={(v) => setCategory(String(v ?? ""))}>
             <SelectTrigger id="item-category" className="w-full">
-              <SelectValue placeholder="Seç" />
+              <SelectValue placeholder={t.common.choose} />
             </SelectTrigger>
             <SelectContent>
               {(category && !categories.includes(category)
@@ -284,11 +273,11 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Hesap" id="item-account">
+        <Field label={t.common.account} id="item-account">
           <Select value={account} onValueChange={(v) => setAccount(String(v ?? ""))}>
             <SelectTrigger id="item-account" className="w-full">
-              <SelectValue placeholder="Seç">
-                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? "Seç"}
+              <SelectValue placeholder={t.common.choose}>
+                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? t.common.choose}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -302,17 +291,17 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         </Field>
       </div>
 
-      <section className="border-t pt-4" aria-label="Tekrar">
+      <section className="border-t pt-4" aria-label={it.repeat}>
         <ToggleGroup
           value={[freq]}
           onValueChange={(v: string[]) => v[0] && setFreq(v[0] as Frequency)}
           variant="outline"
-          aria-label="Tekrar türü"
+          aria-label={it.repeatKind}
           data-testid="item-freq"
         >
           {FREQS.map((f) => (
-            <ToggleGroupItem key={f.value} value={f.value}>
-              {f.label}
+            <ToggleGroupItem key={f} value={f}>
+              {it.freqs[f]}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -320,13 +309,11 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         <div className="mt-4 grid gap-4">
           {freq === "monthly" && (
             <div>
-              <p className="text-soluk mb-2 text-sm">
-                Ayın hangi günleri? Birden çok seçebilirsin.
-              </p>
+              <p className="text-soluk mb-2 text-sm">{it.monthDaysPrompt}</p>
               <div
                 className="grid w-fit grid-cols-8 gap-1"
                 role="group"
-                aria-label="Ay günleri"
+                aria-label={it.monthDays}
                 data-testid="month-days"
               >
                 {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
@@ -343,24 +330,22 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
                   on={monthDays.includes("last")}
                   onClick={() => setMonthDays(toggle(monthDays, "last"))}
                 >
-                  Son gün
+                  {it.lastDay}
                 </DayChip>
               </div>
               {monthDays.some((d) => d !== "last" && d > 28) && (
-                <p className="text-soluk mt-2 text-sm">
-                  O gün olmayan aylarda ayın son gününe kayar.
-                </p>
+                <p className="text-soluk mt-2 text-sm">{it.clampNote}</p>
               )}
             </div>
           )}
 
           {freq === "weekly" && (
             <div>
-              <p className="text-soluk mb-2 text-sm">Haftanın hangi günleri?</p>
+              <p className="text-soluk mb-2 text-sm">{it.weekDaysPrompt}</p>
               <div
                 className="flex flex-wrap gap-1"
                 role="group"
-                aria-label="Hafta günleri"
+                aria-label={it.weekDays}
                 data-testid="week-days"
               >
                 {([1, 2, 3, 4, 5, 6, 7] as const).map((w) => (
@@ -370,7 +355,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
                     on={weekdays.includes(w)}
                     onClick={() => setWeekdays(toggle(weekdays, w))}
                   >
-                    {WEEKDAYS[w].short}
+                    {weekdayName(w, "short")}
                   </DayChip>
                 ))}
               </div>
@@ -378,7 +363,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
           )}
 
           <div className="grid grid-cols-[auto_auto_1fr] items-end gap-3">
-            <Field label={freq === "once" ? "Tarih" : "Başlangıç"} id="item-start">
+            <Field label={freq === "once" ? t.common.date : it.start} id="item-start">
               <Input
                 id="item-start"
                 type="date"
@@ -387,10 +372,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
               />
             </Field>
             {(freq === "weekly" || freq === "monthly") && (
-              <Field
-                label={freq === "weekly" ? "Kaç haftada bir" : "Kaç ayda bir"}
-                id="item-interval"
-              >
+              <Field label={freq === "weekly" ? it.everyWeeks : it.everyMonths} id="item-interval">
                 <Input
                   id="item-interval"
                   type="number"
@@ -403,26 +385,22 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
               </Field>
             )}
             {freq !== "once" && (
-              <Field label="Bitiş" id="item-end">
+              <Field label={it.end} id="item-end">
                 <div className="flex gap-2">
                   <Select value={endMode} onValueChange={(v) => setEndMode(v as EndMode)}>
                     <SelectTrigger id="item-end" className="w-40">
-                      <SelectValue>
-                        {(v: EndMode) =>
-                          ({ never: "Bitmez", date: "Şu tarihte", count: "Şu kadar kez" })[v]
-                        }
-                      </SelectValue>
+                      <SelectValue>{(v: EndMode) => it.endModes[v]}</SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="never">Bitmez</SelectItem>
-                      <SelectItem value="date">Şu tarihte</SelectItem>
-                      <SelectItem value="count">Şu kadar kez</SelectItem>
+                      <SelectItem value="never">{it.endModes.never}</SelectItem>
+                      <SelectItem value="date">{it.endModes.date}</SelectItem>
+                      <SelectItem value="count">{it.endModes.count}</SelectItem>
                     </SelectContent>
                   </Select>
                   {endMode === "date" && (
                     <Input
                       type="date"
-                      aria-label="Bitiş tarihi"
+                      aria-label={it.endDate}
                       value={end}
                       onChange={(e) => setEnd(e.target.value)}
                       className="w-40"
@@ -432,7 +410,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
                     <Input
                       type="number"
                       min={1}
-                      aria-label="Kaç kez"
+                      aria-label={it.count}
                       value={count}
                       onChange={(e) => setCount(e.target.value)}
                       className="w-24"
@@ -443,17 +421,15 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             )}
           </div>
 
-          <Field label="Hafta sonuna denk gelirse" id="item-weekend">
+          <Field label={it.weekendLabel} id="item-weekend">
             <Select value={weekend} onValueChange={(v) => setWeekend(v as WeekendPolicy)}>
               <SelectTrigger id="item-weekend" className="w-64">
-                <SelectValue>
-                  {(v: WeekendPolicy) => WEEKEND.find((w) => w.value === v)?.label}
-                </SelectValue>
+                <SelectValue>{(v: WeekendPolicy) => it.weekend[v]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {WEEKEND.map((w) => (
-                  <SelectItem key={w.value} value={w.value}>
-                    {w.label}
+                  <SelectItem key={w} value={w}>
+                    {it.weekend[w]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -468,12 +444,12 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         data-testid="item-preview"
       >
         {ruleErrors.length ? (
-          <p className="text-muhur-acik text-sm">{ruleErrors[0]}</p>
+          <p className="text-muhur-acik text-sm">{ruleError(rule, ruleErrors, t)}</p>
         ) : (
           <>
             <p className="font-display text-pirinc text-base italic">{describeRule(rule)}</p>
             {preview.length === 0 ? (
-              <p className="text-soluk text-sm">Bugünden sonra tekrar yok.</p>
+              <p className="text-soluk text-sm">{it.noMore}</p>
             ) : (
               <ol className="mt-1 grid gap-0.5 text-sm">
                 {preview.map((o) => (
@@ -481,7 +457,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
                     <span>{fullDate(o.date)}</span>
                     {o.date !== o.nominal && (
                       <span className="text-soluk">
-                        ({SHIFTED_FROM[weekday(o.nominal)] ?? "tarihinden"} kaydı)
+                        {it.shiftedFrom(weekday(o.nominal) >= 6 ? weekday(o.nominal) : null)}
                       </span>
                     )}
                     <span className="leader" aria-hidden="true" />
@@ -496,13 +472,13 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         )}
       </section>
 
-      <Field label="Not" id="item-note">
+      <Field label={t.common.note} id="item-note">
         <Textarea
           id="item-note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={2}
-          placeholder="İsteğe bağlı; dosyada serbest metin olarak durur."
+          placeholder={it.notePlaceholder}
         />
       </Field>
 
@@ -523,14 +499,14 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
               if (await onDelete(item)) onClose();
             }}
           >
-            {confirmDelete ? "Silmek için tekrar tıkla" : "Sil"}
+            {confirmDelete ? it.confirmDelete : t.common.delete}
           </Button>
         )}
         <Button type="button" variant="outline" onClick={onClose}>
-          Vazgeç
+          {t.common.cancel}
         </Button>
         <Button type="submit" disabled={busy} data-testid="item-submit">
-          {item ? "Kaydet" : "Ekle"}
+          {item ? t.common.save : t.common.add}
         </Button>
       </DialogFooter>
     </form>

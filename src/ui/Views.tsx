@@ -23,6 +23,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { LANGS, setLang, type Lang } from "@/i18n";
+import { useLang, useT } from "@/i18n/react";
 import {
   amountInput,
   amountsHidden,
@@ -64,24 +67,23 @@ export function ItemsView({
   onNew: (kind: ItemKind) => void;
   onEdit: (item: RuleItem) => void;
 }) {
+  const t = useT();
   const groups: { kind: ItemKind; title: string }[] = [
-    { kind: "income", title: "Gelirler" },
-    { kind: "expense", title: "Giderler" },
+    { kind: "income", title: t.common.incomes },
+    { kind: "expense", title: t.common.expenses },
   ];
   return (
     <div className="max-w-4xl px-8 pt-7 pb-10">
-      <PageHead title="Kalemler">
+      <PageHead title={t.views.items}>
         <Button variant="outline" onClick={() => onNew("income")}>
-          <Plus /> Gelir
+          <Plus /> {t.common.income}
         </Button>
         <Button onClick={() => onNew("expense")} data-testid="new-item">
-          <Plus /> Gider
+          <Plus /> {t.common.expense}
         </Button>
       </PageHead>
       {data.items.length === 0 && (
-        <p className="text-soluk max-w-[60ch] text-lg">
-          Henüz kalem yok. Maaşını ve kiranı ekleyerek başla; Almanak gerisini hesaplar.
-        </p>
+        <p className="text-soluk max-w-[60ch] text-lg">{t.views.noItems}</p>
       )}
       {groups.map(({ kind, title }) => {
         const list = data.items.filter((i) => i.kind === kind).sort((a, b) => b.amount - a.amount);
@@ -112,7 +114,7 @@ export function ItemsView({
                       </span>
                       <span className="text-soluk text-sm">{describeRule(item.rule)}</span>
                       <span className="text-soluk text-right text-sm">
-                        {next ? `Sıradaki: ${dayMonth(next)}` : "Bitti"}
+                        {next ? t.common.next(dayMonth(next)) : t.common.ended}
                       </span>
                     </button>
                   </li>
@@ -147,6 +149,7 @@ export function TransactionsView({
   onNew: () => void;
   onEdit: (tx: Transaction) => void;
 }) {
+  const tt = useT();
   const [month, setMonth] = useState(today.slice(0, 7));
   const list = data.transactions
     .filter((t) => t.date.startsWith(month))
@@ -158,11 +161,11 @@ export function TransactionsView({
 
   return (
     <div className="max-w-4xl px-8 pt-7 pb-10">
-      <PageHead title="İşlemler">
+      <PageHead title={tt.views.transactions}>
         <Button
           variant="outline"
           onClick={() => setMonth(shiftMonth(month, -1))}
-          aria-label="Önceki ay"
+          aria-label={tt.common.prevMonth}
         >
           ‹
         </Button>
@@ -170,19 +173,20 @@ export function TransactionsView({
         <Button
           variant="outline"
           onClick={() => setMonth(shiftMonth(month, 1))}
-          aria-label="Sonraki ay"
+          aria-label={tt.common.nextMonth}
         >
           ›
         </Button>
         <Button onClick={onNew} className="ml-3">
-          <Plus /> Harcama ekle
+          <Plus /> {tt.shell.addExpense}
         </Button>
       </PageHead>
       <p className="text-soluk mb-4">
-        Gerçekleşen: <span className="text-yosun">{money(income, { signed: true })}</span> gelir,{" "}
-        <span className="text-foreground">{money(-expense)}</span> gider.
+        {tt.views.actualLead} <span className="text-yosun">{money(income, { signed: true })}</span>{" "}
+        {tt.views.actualIncome} <span className="text-foreground">{money(-expense)}</span>{" "}
+        {tt.views.actualExpense}
       </p>
-      {list.length === 0 && <p className="text-soluk text-lg">Bu ay kayıtlı işlem yok.</p>}
+      {list.length === 0 && <p className="text-soluk text-lg">{tt.views.noTx}</p>}
       <ul className="m-0 list-none p-0" data-testid="transactions">
         {[...byDate].map(([date, txs]) => (
           <li key={date}>
@@ -201,10 +205,14 @@ export function TransactionsView({
                     >
                       <span>
                         {item?.name ??
-                          (t.note || t.category || (t.kind === "income" ? "Gelir" : "Harcama"))}
+                          (t.note ||
+                            t.category ||
+                            (t.kind === "income" ? tt.common.income : tt.common.spending))}
                       </span>
                       {item && t.planned && (
-                        <span className="text-soluk text-sm">planlı, {dayMonth(t.planned)}</span>
+                        <span className="text-soluk text-sm">
+                          {tt.views.plannedOn(dayMonth(t.planned))}
+                        </span>
                       )}
                       {!item && t.category && t.note && (
                         <span className="text-soluk text-sm">{t.category}</span>
@@ -227,11 +235,7 @@ export function TransactionsView({
 
 // ---------- Hesaplar ve ayarlar ----------
 
-const ACCOUNT_TYPES: Record<AccountType, string> = {
-  cash: "Nakit",
-  bank: "Banka",
-  card: "Kredi kartı",
-};
+const ACCOUNT_TYPES: AccountType[] = ["cash", "bank", "card"];
 
 export function AccountsView({
   data,
@@ -271,6 +275,8 @@ function AccountsSection({
   today: IsoDate;
   save: (a: Account[], done: string) => Promise<boolean>;
 }) {
+  const t = useT();
+  const v = t.views;
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("bank");
   const [opening, setOpening] = useState("");
@@ -283,12 +289,12 @@ function AccountsSection({
     const id = uniqueId(slugify(name), new Set(data.accounts.map((a) => a.id)));
     const amount = opening.trim() ? parseAmount(opening.replace(/^[-−]/, "")) : null;
     if (opening.trim() && amount === null) {
-      toast.error("Tutarı 250 ya da 1.250,50 gibi yaz.");
+      toast.error(t.common.amountHint);
       return;
     }
     if (isCard && (statementDay.trim() || dueDay.trim())) {
       if (!parseMonthDay(statementDay) || !parseMonthDay(dueDay)) {
-        toast.error("Kesim ve son ödeme günü 1 ile 31 arasında olmalı.");
+        toast.error(v.cardDaysError);
         return;
       }
     }
@@ -304,7 +310,7 @@ function AccountsSection({
       if (s) account.statementDay = s;
       if (d) account.dueDay = d;
     }
-    if (await save([...data.accounts, account], `${account.name} eklendi.`)) {
+    if (await save([...data.accounts, account], t.common.added(account.name))) {
       setName("");
       setOpening("");
       setStatementDay("");
@@ -313,19 +319,19 @@ function AccountsSection({
   };
   return (
     <section>
-      <PageHead title="Hesaplar" />
+      <PageHead title={v.accounts} />
       <ul className="m-0 mb-5 list-none p-0" data-testid="accounts">
         {data.accounts.map((a) => (
           <li key={a.id} className="flex items-baseline gap-3 border-b px-2 py-2.5">
             <span className="text-[17px]">{a.name}</span>
-            <span className="text-soluk text-sm">{ACCOUNT_TYPES[a.type]}</span>
+            <span className="text-soluk text-sm">{v.accountTypes[a.type]}</span>
             {a.type === "card" && (
               <CardDays
                 account={a}
                 save={(next) =>
                   save(
                     data.accounts.map((x) => (x.id === a.id ? next : x)),
-                    `${a.name} günleri kaydedildi.`,
+                    v.daysSaved(a.name),
                   )
                 }
               />
@@ -333,22 +339,22 @@ function AccountsSection({
             <span className="leader" aria-hidden="true" />
             <span className="text-soluk text-sm">
               {a.openingBalance !== undefined
-                ? `açılış ${money(a.openingBalance)}${a.openingDate ? `, ${dayMonth(a.openingDate)}` : ""}`
+                ? v.opening(money(a.openingBalance), a.openingDate ? dayMonth(a.openingDate) : null)
                 : ""}
             </span>
             <Button
               variant="ghost"
               size="icon"
-              aria-label={`${a.name} hesabını sil`}
+              aria-label={v.deleteAccount(a.name)}
               disabled={
                 data.items.some((i) => i.accountId === a.id) ||
                 data.transactions.some((t) => t.accountId === a.id)
               }
-              title="Kalem ya da işlem bağlı hesap silinemez"
+              title={v.cantDelete}
               onClick={() =>
                 save(
                   data.accounts.filter((x) => x.id !== a.id),
-                  `${a.name} silindi.`,
+                  t.common.deleted(a.name),
                 )
               }
             >
@@ -358,24 +364,24 @@ function AccountsSection({
         ))}
       </ul>
       <form onSubmit={add} className="flex flex-wrap items-end gap-3">
-        <Field label="Yeni hesap" id="acc-name">
+        <Field label={v.newAccount} id="acc-name">
           <Input
             id="acc-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Ziraat vadesiz"
+            placeholder={v.accountPlaceholder}
             className="w-56"
           />
         </Field>
-        <Field label="Tür" id="acc-type">
-          <Select value={type} onValueChange={(v) => setType(v as AccountType)}>
+        <Field label={t.common.kind} id="acc-type">
+          <Select value={type} onValueChange={(x) => setType(x as AccountType)}>
             <SelectTrigger id="acc-type" className="w-40">
-              <SelectValue>{(v: AccountType) => ACCOUNT_TYPES[v]}</SelectValue>
+              <SelectValue>{(x: AccountType) => v.accountTypes[x]}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {(Object.keys(ACCOUNT_TYPES) as AccountType[]).map((t) => (
-                <SelectItem key={t} value={t}>
-                  {ACCOUNT_TYPES[t]}
+              {ACCOUNT_TYPES.map((x) => (
+                <SelectItem key={x} value={x}>
+                  {v.accountTypes[x]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -383,47 +389,43 @@ function AccountsSection({
         </Field>
         {isCard && (
           <>
-            <Field label="Kesim günü" id="acc-statement">
+            <Field label={v.statementDay} id="acc-statement">
               <Input
                 id="acc-statement"
                 inputMode="numeric"
                 value={statementDay}
                 onChange={(e) => setStatementDay(e.target.value)}
-                placeholder="örn. 10"
+                placeholder={v.egDay(10)}
                 className="w-24"
               />
             </Field>
-            <Field label="Son ödeme" id="acc-due">
+            <Field label={v.dueDay} id="acc-due">
               <Input
                 id="acc-due"
                 inputMode="numeric"
                 value={dueDay}
                 onChange={(e) => setDueDay(e.target.value)}
-                placeholder="örn. 20"
+                placeholder={v.egDay(20)}
                 className="w-24"
               />
             </Field>
           </>
         )}
-        <Field label={isCard ? "Şu anki borç (₺)" : "Şu anki bakiye (₺)"} id="acc-opening">
+        <Field label={isCard ? v.currentDebt : v.currentBalance} id="acc-opening">
           <Input
             id="acc-opening"
             inputMode="decimal"
             value={opening}
             onChange={(e) => setOpening(e.target.value)}
-            placeholder="0,00"
+            placeholder={t.common.amountPlaceholder}
             className="w-36"
           />
         </Field>
         <Button type="submit" variant="outline">
-          <Plus /> Ekle
+          <Plus /> {t.common.add}
         </Button>
       </form>
-      <p className="text-soluk mt-3 max-w-[62ch] text-sm">
-        Kartla yapılan harcama bakiyeden kesim gününe göre düştüğü ekstrenin son ödeme gününde
-        çıkar; ekstrenin o gün tamamen ödendiği varsayılır. Kesim ya da son ödeme günü yazılmamış
-        kartın harcaması yapıldığı gün düşer.
-      </p>
+      <p className="text-soluk mt-3 max-w-[62ch] text-sm">{v.cardHelp}</p>
     </section>
   );
 }
@@ -433,13 +435,15 @@ function AccountsSection({
  * (kutular arası geçişte değil) geçerliyse tek yazmayla kaydedilir.
  */
 function CardDays({ account, save }: { account: Account; save: (a: Account) => void }) {
+  const t = useT();
+  const v = t.views;
   const [statement, setStatement] = useState(String(account.statementDay ?? ""));
   const [due, setDue] = useState(String(account.dueDay ?? ""));
   const commit = (e: FocusEvent<HTMLElement>) => {
     if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
     const edit = cardDaysEdit(account, statement, due);
     if (edit.kind === "invalid") {
-      toast.error("Kesim ve son ödeme günü 1 ile 31 arasında olmalı.");
+      toast.error(v.cardDaysError);
       setStatement(String(account.statementDay ?? ""));
       setDue(String(account.dueDay ?? ""));
       return;
@@ -453,17 +457,17 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
       data-testid={`card-days-${account.id}`}
       onBlur={commit}
     >
-      kesim
+      {v.statementShort}
       <Input
-        aria-label={`${account.name} kesim günü`}
+        aria-label={v.statementOf(account.name)}
         inputMode="numeric"
         value={statement}
         onChange={(e) => setStatement(e.target.value)}
         className={box}
       />
-      son ödeme
+      {v.dueShort}
       <Input
-        aria-label={`${account.name} son ödeme günü`}
+        aria-label={v.dueOf(account.name)}
         inputMode="numeric"
         value={due}
         onChange={(e) => setDue(e.target.value)}
@@ -480,6 +484,8 @@ function CategoriesSection({
   data: ScryeData;
   save: (c: ScryeConfig, done: string) => Promise<boolean>;
 }) {
+  const t = useT();
+  const v = t.views;
   const cats = categoriesOf(data);
   const used = new Set([
     ...data.items.map((i) => i.category),
@@ -490,12 +496,11 @@ function CategoriesSection({
     e.preventDefault();
     const n = name.trim();
     if (!n || cats.some((c) => c.toLocaleLowerCase("tr") === n.toLocaleLowerCase("tr"))) return;
-    if (await save({ ...data.config, categories: [...cats, n] }, `${n} kategorisi eklendi.`))
-      setName("");
+    if (await save({ ...data.config, categories: [...cats, n] }, v.categoryAdded(n))) setName("");
   };
   return (
     <section>
-      <h2 className="font-display mb-3 text-[30px] font-medium">Kategoriler</h2>
+      <h2 className="font-display mb-3 text-[30px] font-medium">{v.categories}</h2>
       <ul className="m-0 mb-4 flex list-none flex-wrap gap-2 p-0" data-testid="categories">
         {cats.map((c) => (
           <li
@@ -506,13 +511,13 @@ function CategoriesSection({
             <button
               type="button"
               className="text-soluk hover:text-foreground disabled:opacity-30 grid size-5 cursor-pointer place-items-center rounded-sm disabled:cursor-not-allowed"
-              aria-label={`${c} kategorisini kaldır`}
-              title={used.has(c) ? "Kullanımda olan kategori kaldırılamaz" : "Kaldır"}
+              aria-label={v.removeCategory(c)}
+              title={used.has(c) ? v.categoryInUse : t.common.remove}
               disabled={used.has(c)}
               onClick={() =>
                 save(
                   { ...data.config, categories: cats.filter((x) => x !== c) },
-                  `${c} kaldırıldı.`,
+                  t.common.removed(c),
                 )
               }
             >
@@ -522,17 +527,17 @@ function CategoriesSection({
         ))}
       </ul>
       <form onSubmit={add} className="flex items-end gap-2">
-        <Field label="Yeni kategori" id="cat-name">
+        <Field label={v.newCategory} id="cat-name">
           <Input
             id="cat-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Evcil hayvan"
+            placeholder={v.categoryPlaceholder}
             className="w-56"
           />
         </Field>
         <Button type="submit" variant="outline">
-          <Plus /> Ekle
+          <Plus /> {t.common.add}
         </Button>
       </form>
     </section>
@@ -546,6 +551,8 @@ function SettingsSection({
   data: ScryeData;
   save: (c: ScryeConfig, done: string) => Promise<boolean>;
 }) {
+  const t = useT();
+  const v = t.views;
   const [nick, setNick] = useState(data.config.nick ?? "");
   const [budget, setBudget] = useState(
     data.config.variableBudget ? amountInput(data.config.variableBudget) : "",
@@ -554,38 +561,67 @@ function SettingsSection({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const b = budget.trim() ? parseAmount(budget) : undefined;
-    if (b === null) return setError("Bütçeyi 6000 ya da 6.000,00 gibi yaz.");
+    if (b === null) return setError(t.common.budgetHint);
     setError(null);
     await save(
       { ...data.config, nick: nick.trim() || undefined, variableBudget: b },
-      "Ayarlar kaydedildi.",
+      v.settingsSaved,
     );
   };
   return (
     <section>
-      <h2 className="font-display mb-3 text-[30px] font-medium">Ayarlar</h2>
+      <h2 className="font-display mb-3 text-[30px] font-medium">{v.settings}</h2>
       <form onSubmit={submit} className="grid max-w-sm gap-4">
-        <Field label="Hitap" id="set-nick">
+        <LanguagePicker />
+        <Field label={v.nick} id="set-nick">
           <Input id="set-nick" value={nick} onChange={(e) => setNick(e.target.value)} />
         </Field>
-        <Field label="Aylık değişken harcama bütçesi (₺)" id="set-budget">
+        <Field label={v.variableBudget} id="set-budget">
           <Input
             id="set-budget"
             type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
-            placeholder="Market, yemek, ulaşım…"
+            placeholder={v.variablePlaceholder}
           />
         </Field>
-        <p className="text-soluk -mt-2 text-sm">
-          Planlı olmayan harcamalar için ay boyunca günlere bölünür; tahmini gerçekçi yapar.
-        </p>
+        <p className="text-soluk -mt-2 text-sm">{v.variableHelp}</p>
         {error && <p className="text-muhur-acik text-sm">{error}</p>}
         <Button type="submit" variant="outline" className="justify-self-start">
-          Kaydet
+          {t.common.save}
         </Button>
       </form>
     </section>
+  );
+}
+
+/**
+ * Arayüz dili seçici (TR | EN). Seçim hemen uygulanır ve bu bilgisayarda hatırlanır; veri
+ * dosyalarının dili değişmez.
+ */
+function LanguagePicker() {
+  const t = useT();
+  const lang = useLang();
+  return (
+    <div className="grid gap-1.5">
+      <span className="text-sm leading-none font-medium select-none" id="set-lang">
+        {t.views.language}
+      </span>
+      <ToggleGroup
+        value={[lang]}
+        onValueChange={(v: string[]) => v[0] && setLang(v[0] as Lang)}
+        variant="outline"
+        aria-labelledby="set-lang"
+        className="justify-self-start"
+        data-testid="lang-picker"
+      >
+        {LANGS.map((l) => (
+          <ToggleGroupItem key={l} value={l} lang={l}>
+            {l.toUpperCase()}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }

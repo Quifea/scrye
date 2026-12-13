@@ -52,7 +52,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { dayMonth, money } from "./model";
+import { dayMonth, dayMonthYear, money } from "./model";
+import { useT } from "@/i18n/react";
 import { Field } from "./TxDialogs";
 
 const APP_VERSION = "0.1.0";
@@ -71,6 +72,8 @@ interface Props {
 }
 
 export function TransferSection({ data, store, today, run, adoptDir }: Props) {
+  const t = useT();
+  const tf = t.transfer;
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [encrypt, setEncrypt] = useState(false);
@@ -79,21 +82,18 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
   const [locked, setLocked] = useState<{ name: string; bytes: Uint8Array } | null>(null);
 
   const saved = (path: string | null) => {
-    if (path) toast.success(`Kaydedildi: ${path}`);
+    if (path) toast.success(tf.saved(path));
   };
 
   const backup = async (e: FormEvent) => {
     e.preventDefault();
     if (encrypt) {
-      if (password.length < 8) return toast.error("Parola en az 8 karakter olmalı.");
-      if (password !== password2) return toast.error("Parolalar aynı değil.");
+      if (password.length < 8) return toast.error(tf.pwShort);
+      if (password !== password2) return toast.error(tf.pwMismatch);
     }
     await run(async () => {
       const snap = await store.backupSnapshot();
-      if (snap.skipped.length)
-        toast.warning(
-          `${snap.skipped.length} dosya adı yüzünden yedeğe girmedi (Türkçe harf ya da boşluk); sorun listesine bak.`,
-        );
+      if (snap.skipped.length) toast.warning(tf.skipped(snap.skipped.length));
       const zip = createBackup(snap.files, {
         appVersion: APP_VERSION,
         createdAt: new Date().toISOString(),
@@ -129,12 +129,8 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
 
   return (
     <section data-testid="transfer">
-      <h2 className="font-display mb-1 text-[26px] font-medium">Yedek ve aktarma</h2>
-      <p className="text-soluk mb-4 max-w-[62ch] text-sm">
-        Veri zaten seçtiğin klasörde düz dosyalar olarak duruyor. Buradan tek dosyalık bir yedek
-        alabilir, Excel'e aktarabilir ya da bankanın ekstresini içeri alabilirsin. Hiçbir şey
-        internete gönderilmez.
-      </p>
+      <h2 className="font-display mb-1 text-[26px] font-medium">{tf.title}</h2>
+      <p className="text-soluk mb-4 max-w-[62ch] text-sm">{tf.intro}</p>
 
       <form onSubmit={backup} className="mb-5 flex flex-wrap items-end gap-3">
         <label className="flex items-center gap-2 text-sm">
@@ -145,11 +141,11 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
             onChange={(e) => setEncrypt(e.target.checked)}
             data-testid="backup-encrypt"
           />
-          Parolayla şifrele
+          {tf.encrypt}
         </label>
         {encrypt && (
           <>
-            <Field label="Parola" id="bk-pw">
+            <Field label={tf.password} id="bk-pw">
               <Input
                 id="bk-pw"
                 type="password"
@@ -159,7 +155,7 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
                 autoComplete="new-password"
               />
             </Field>
-            <Field label="Parola (tekrar)" id="bk-pw2">
+            <Field label={tf.password2} id="bk-pw2">
               <Input
                 id="bk-pw2"
                 type="password"
@@ -172,14 +168,10 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
           </>
         )}
         <Button type="submit" variant="outline" data-testid="backup-save">
-          {encrypt ? "Şifreli yedek al (.scrye)" : "Tam yedek al (.zip)"}
+          {encrypt ? tf.encryptedBackup : tf.fullBackup}
         </Button>
       </form>
-      {encrypt && (
-        <p className="text-soluk -mt-3 mb-5 text-sm">
-          Parolayı unutursan yedek açılamaz; Scrye parolayı hiçbir yerde saklamaz.
-        </p>
-      )}
+      {encrypt && <p className="text-soluk -mt-3 mb-5 text-sm">{tf.pwWarning}</p>}
 
       <div className="mb-2 flex flex-wrap gap-2">
         <Button
@@ -192,7 +184,7 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
             )
           }
         >
-          JSON olarak dışa aktar
+          {tf.exportJson}
         </Button>
         <Button
           variant="outline"
@@ -208,14 +200,14 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
             )
           }
         >
-          Excel için CSV
+          {tf.exportCsv}
         </Button>
         <span className="w-4" />
         <Button variant="outline" onClick={openBackup} data-testid="restore-open">
-          Yedekten geri yükle
+          {tf.restore}
         </Button>
         <Button variant="outline" onClick={openBank} data-testid="bank-open">
-          Banka ekstresi (CSV)
+          {tf.bank}
         </Button>
       </div>
 
@@ -249,6 +241,8 @@ function UnlockDialog({
   onClose: () => void;
   onOpen: (c: BackupContents) => void;
 }) {
+  const t = useT();
+  const tf = t.transfer;
   const [pw, setPw] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -263,7 +257,7 @@ function UnlockDialog({
     } catch (err) {
       setError(
         err instanceof BackupPasswordError
-          ? "Parola yanlış ya da yedek dosyası bozulmuş."
+          ? tf.wrongPw
           : err instanceof Error
             ? err.message
             : String(err),
@@ -286,10 +280,12 @@ function UnlockDialog({
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle className="font-display text-2xl font-medium">Şifreli yedek</DialogTitle>
-            <DialogDescription>{file?.name} parolayla korunuyor.</DialogDescription>
+            <DialogTitle className="font-display text-2xl font-medium">
+              {tf.lockedTitle}
+            </DialogTitle>
+            <DialogDescription>{tf.lockedDesc(file?.name ?? "")}</DialogDescription>
           </DialogHeader>
-          <Field label="Parola" id="unlock-pw">
+          <Field label={tf.password} id="unlock-pw">
             <Input
               id="unlock-pw"
               type="password"
@@ -306,10 +302,10 @@ function UnlockDialog({
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Vazgeç
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={busy}>
-              {busy ? "Açılıyor…" : "Aç"}
+              {busy ? tf.opening : tf.open}
             </Button>
           </DialogFooter>
         </form>
@@ -333,6 +329,8 @@ function RestoreDialog({
   adoptDir: Props["adoptDir"];
   onClose: () => void;
 }) {
+  const t = useT();
+  const tf = t.transfer;
   const [current, setCurrent] = useState<Record<string, string> | null>(null);
   const [loadedFor, setLoadedFor] = useState<BackupContents | null>(null);
   if (contents && loadedFor !== contents) {
@@ -353,12 +351,7 @@ function RestoreDialog({
     });
     if (!ok) return;
     const rows = result.report.merged.reduce((s, m) => s + m.addedRows, 0);
-    toast.success(
-      `Birleştirildi: ${result.report.added.length} yeni dosya, ${rows} işlem satırı` +
-        (result.report.keptCurrent.length
-          ? `; ${result.report.keptCurrent.length} çakışan dosyada mevcut hâl korundu.`
-          : "."),
-    );
+    toast.success(tf.merged(result.report.added.length, rows, result.report.keptCurrent.length));
     onClose();
   };
   const toNewFolder = async () => {
@@ -367,7 +360,7 @@ function RestoreDialog({
       const info = await restoreToNewFolder(contents.files);
       if (info) {
         adoptDir(info);
-        toast.success(`Yedek yeni klasöre açıldı: ${info.path}`);
+        toast.success(tf.openedNew(info.path ?? ""));
         onClose();
       }
     });
@@ -377,24 +370,25 @@ function RestoreDialog({
     <Dialog open={contents !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-lg" data-testid="restore-dialog">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-medium">
-            Yedekten geri yükle
-          </DialogTitle>
+          <DialogTitle className="font-display text-2xl font-medium">{tf.restore}</DialogTitle>
           <DialogDescription>
             {contents?.manifest
-              ? `${localDateText(contents.manifest.createdAt)} tarihli yedek, ${contents.manifest.fileCount} dosya.`
-              : "Yedek bilgisi okunamadı; dosyalar yine de listelendi."}
+              ? tf.backupInfo(
+                  localDateText(contents.manifest.createdAt),
+                  contents.manifest.fileCount,
+                )
+              : tf.noManifest}
           </DialogDescription>
         </DialogHeader>
         {plan ? (
           <ul className="m-0 list-none p-0 text-[15px]" data-testid="restore-plan">
-            <PlanRow label="Yalnız yedekte (eklenecek)" list={plan.added} />
-            <PlanRow label="İki tarafta aynı" list={plan.identical} />
-            <PlanRow label="İki tarafta farklı" list={plan.conflicts} />
-            <PlanRow label="Yalnız bu klasörde (dokunulmaz)" list={plan.onlyCurrent} />
+            <PlanRow label={tf.planAdded} list={plan.added} />
+            <PlanRow label={tf.planSame} list={plan.identical} />
+            <PlanRow label={tf.planConflict} list={plan.conflicts} />
+            <PlanRow label={tf.planOnlyCurrent} list={plan.onlyCurrent} />
           </ul>
         ) : (
-          <p className="text-soluk">Klasör okunuyor…</p>
+          <p className="text-soluk">{tf.readingFolder}</p>
         )}
         {contents && contents.issues.length > 0 && (
           <ul className="text-muhur-acik m-0 list-none p-0 text-sm">
@@ -404,20 +398,19 @@ function RestoreDialog({
           </ul>
         )}
         <p className="text-soluk text-sm">
-          <b className="text-foreground font-medium">Birleştir:</b> yeni dosyalar eklenir, işlemler
-          id ile birleşir; farklı olan diğer dosyalarda bu klasördeki hâl kalır. Hiçbir şey
-          silinmez.
+          <b className="text-foreground font-medium">{tf.mergeLabel}</b>
+          {tf.mergeHelp}
           {canRestoreToNewFolder && (
             <>
               {" "}
-              <b className="text-foreground font-medium">Yeni klasör:</b> yedek boş bir klasöre
-              olduğu gibi açılır ve Scrye onu kullanmaya başlar.
+              <b className="text-foreground font-medium">{tf.newFolderLabel}</b>
+              {tf.newFolderHelp}
             </>
           )}
         </p>
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Vazgeç
+            {t.common.cancel}
           </Button>
           {canRestoreToNewFolder && (
             <Button
@@ -426,12 +419,10 @@ function RestoreDialog({
               onClick={toNewFolder}
               disabled={!contents || Object.keys(contents.files).length === 0}
               title={
-                contents && Object.keys(contents.files).length === 0
-                  ? "Yedekte dosya yok"
-                  : undefined
+                contents && Object.keys(contents.files).length === 0 ? tf.emptyBackup : undefined
               }
             >
-              Yeni klasöre aç
+              {tf.openInNew}
             </Button>
           )}
           <Button
@@ -440,7 +431,7 @@ function RestoreDialog({
             disabled={!plan || (n(plan.added) === 0 && n(plan.conflicts) === 0)}
             data-testid="restore-merge"
           >
-            Bu klasörle birleştir
+            {tf.mergeHere}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -449,11 +440,12 @@ function RestoreDialog({
 }
 
 function PlanRow({ label, list }: { label: string; list: string[] }) {
+  const t = useT();
   return (
     <li className="flex items-baseline gap-2 py-0.5" title={list.join("\n")}>
       <span>{label}</span>
       <span className="leader" aria-hidden="true" />
-      <span className={cn(list.length === 0 && "text-soluk")}>{list.length} dosya</span>
+      <span className={cn(list.length === 0 && "text-soluk")}>{t.transfer.files(list.length)}</span>
     </li>
   );
 }
@@ -479,6 +471,8 @@ function BankDialog({
   run: Props["run"];
   onClose: () => void;
 }) {
+  const t = useT();
+  const tf = t.transfer;
   const [mapping, setMapping] = useState<BankMapping | null>(null);
   const [account, setAccount] = useState(data.accounts.find((a) => a.type === "bank")?.id ?? NONE);
   const [forFile, setForFile] = useState<typeof file>(null);
@@ -520,14 +514,14 @@ function BankDialog({
         >
           <SelectTrigger id={`bank-${key}`} className="w-full">
             <SelectValue>
-              {(v: string) => (v === NONE ? "Yok" : (columns[Number(v)] ?? v))}
+              {(v: string) => (v === NONE ? tf.none : (columns[Number(v)] ?? v))}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {optional && <SelectItem value={NONE}>Yok</SelectItem>}
+            {optional && <SelectItem value={NONE}>{tf.none}</SelectItem>}
             {columns.map((c, i) => (
               <SelectItem key={i} value={String(i)}>
-                {c || `${i + 1}. sütun`}
+                {c || tf.column(i + 1)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -540,17 +534,14 @@ function BankDialog({
     if (!result) return;
     const txs = assignIds(
       result.fresh,
-      data.transactions.map((t) => t.id),
+      data.transactions.map((x) => x.id),
     );
     let added = 0;
     const ok = await run(async () => {
       added = await store.addTransactions(txs);
     });
     if (ok) {
-      toast.success(
-        `${added} işlem eklendi` +
-          (result.duplicates.length ? `, ${result.duplicates.length} tekrar atlandı.` : "."),
-      );
+      toast.success(tf.bankAdded(added, result.duplicates.length));
       onClose();
     }
   };
@@ -561,16 +552,13 @@ function BankDialog({
     <Dialog open={file !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-2xl" data-testid="bank-dialog">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl font-medium">Banka ekstresi</DialogTitle>
-          <DialogDescription>
-            {file?.name}: sütunları kontrol et. Tutar tek sütunsa (eksi = gider) "Tutar"ı, ayrı
-            Borç/Alacak sütunları varsa onları seç.
-          </DialogDescription>
+          <DialogTitle className="font-display text-2xl font-medium">{tf.bankTitle}</DialogTitle>
+          <DialogDescription>{tf.bankDesc(file?.name ?? "")}</DialogDescription>
         </DialogHeader>
         {mapping && (
           <div className="grid grid-cols-3 gap-3">
-            {colSelect("Tarih", "date", false)}
-            <Field label="Tarih biçimi" id="bank-datefmt">
+            {colSelect(tf.colDate, "date", false)}
+            <Field label={tf.dateFormat} id="bank-datefmt">
               <Select
                 value={mapping.dateFormat}
                 onValueChange={(v) =>
@@ -589,11 +577,11 @@ function BankDialog({
                 </SelectContent>
               </Select>
             </Field>
-            {colSelect("Açıklama", "description", true)}
-            {colSelect("Tutar (işaretli)", "amount", true)}
-            {colSelect("Borç (çıkan)", "debit", true)}
-            {colSelect("Alacak (giren)", "credit", true)}
-            <Field label="Ondalık" id="bank-decimal">
+            {colSelect(tf.colDescription, "description", true)}
+            {colSelect(tf.colAmount, "amount", true)}
+            {colSelect(tf.colDebit, "debit", true)}
+            {colSelect(tf.colCredit, "credit", true)}
+            <Field label={tf.decimal} id="bank-decimal">
               <Select
                 value={mapping.decimal}
                 onValueChange={(v) => setMapping({ ...mapping, decimal: v as "," | "." })}
@@ -607,12 +595,12 @@ function BankDialog({
                 </SelectContent>
               </Select>
             </Field>
-            <Field label="Hangi hesaba" id="bank-account">
+            <Field label={tf.toAccount} id="bank-account">
               <Select value={account} onValueChange={(v) => setAccount(String(v ?? NONE))}>
                 <SelectTrigger id="bank-account" className="w-full">
                   <SelectValue>
                     {(v: string) =>
-                      v === NONE ? "Hesapsız" : (data.accounts.find((a) => a.id === v)?.name ?? v)
+                      v === NONE ? tf.noAccount : (data.accounts.find((a) => a.id === v)?.name ?? v)
                     }
                   </SelectValue>
                 </SelectTrigger>
@@ -622,7 +610,7 @@ function BankDialog({
                       {a.name}
                     </SelectItem>
                   ))}
-                  <SelectItem value={NONE}>Hesapsız</SelectItem>
+                  <SelectItem value={NONE}>{tf.noAccount}</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
@@ -631,9 +619,10 @@ function BankDialog({
         {result && (
           <>
             <p className="text-[15px]" data-testid="bank-summary">
-              {result.drafts.length} satır okundu: <b>{result.fresh.length} yeni</b>,{" "}
-              {result.duplicates.length} zaten var
-              {result.errors.length > 0 && `, ${result.errors.length} satır okunamadı`}.
+              {tf.bankRead(result.drafts.length)}
+              <b>{tf.bankFresh(result.fresh.length)}</b>
+              {tf.bankDup(result.duplicates.length)}
+              {result.errors.length > 0 && tf.bankErrors(result.errors.length)}.
             </p>
             <ul className="m-0 max-h-56 list-none overflow-auto p-0 text-sm">
               {preview.map((d) => (
@@ -644,7 +633,7 @@ function BankDialog({
                     !fresh.has(d) && "text-soluk line-through",
                   )}
                 >
-                  <span className="w-16 shrink-0">{dayMonth(d.date)}</span>
+                  <span className="w-20 shrink-0">{dayMonth(d.date)}</span>
                   <span className="truncate">{d.note ?? ""}</span>
                   <span className="leader" aria-hidden="true" />
                   <span className={cn(d.kind === "income" && "text-yosun")}>
@@ -654,7 +643,7 @@ function BankDialog({
               ))}
               {result.errors.slice(0, 3).map((e) => (
                 <li key={`e${e.row}`} className="text-muhur-acik">
-                  {e.row}. satır: {e.message}
+                  {t.common.rowN(e.row)}: {e.message}
                 </li>
               ))}
             </ul>
@@ -662,7 +651,7 @@ function BankDialog({
         )}
         <DialogFooter className="gap-2">
           <Button type="button" variant="outline" onClick={onClose}>
-            Vazgeç
+            {t.common.cancel}
           </Button>
           <Button
             type="button"
@@ -670,7 +659,7 @@ function BankDialog({
             disabled={!result || result.fresh.length === 0}
             data-testid="bank-add"
           >
-            {result ? `${result.fresh.length} işlemi ekle` : "Ekle"}
+            {result ? tf.addN(result.fresh.length) : t.common.add}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -683,5 +672,5 @@ function localDateText(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
   const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  return `${dayMonth(ymd)} ${d.getFullYear()}`;
+  return dayMonthYear(ymd);
 }
