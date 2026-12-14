@@ -38,6 +38,7 @@ import {
 import type { ItemGroup, RuleItem, ScryeData, Transaction } from "@/storage";
 import { getLang, t as dictOf, type Lang } from "@/i18n";
 import { cardCycleOf, variableSpent } from "./model";
+import { methodOfAccount, type PayMethod } from "./payMethod";
 
 /**
  * Kategorisi olmayan kayıtların satırı. Hesaplarda sabit bir anahtardır (dil değişince satırlar
@@ -63,8 +64,9 @@ function settledKeys(data: ScryeData): Set<string> {
   );
 }
 
-function accountName(data: ScryeData, id: string | undefined): string | undefined {
-  return id ? data.accounts.find((a) => a.id === id)?.name : undefined;
+/** Satırda hesap adı değil ödeme yolu (Nakit / Kart / Kredi) gösterilir. */
+function payMethodOf(data: ScryeData, id: string | undefined): PayMethod | undefined {
+  return methodOfAccount(data.accounts, id);
 }
 
 function categoryKey(name: string): string {
@@ -149,7 +151,8 @@ export interface RecurringRow {
   remaining?: { count: number; amount: Kurus; last: IsoDate };
   /** Yalnız `count` varsa: ödenmiş ya da tarihi geçmiş tekrar sayısı. */
   paidCount?: number;
-  accountName?: string;
+  /** Kalemin ödeme yolu (hesabın türünden); hesapsızsa yok. */
+  method?: PayMethod;
 }
 
 const STATUS_ORDER: Record<RecurringStatus, number> = { active: 0, upcoming: 1, ended: 2 };
@@ -167,8 +170,8 @@ function recurringRow(
     monthly: 0,
     yearly: 0,
   };
-  const account = accountName(data, item.accountId);
-  if (account !== undefined) base.accountName = account;
+  const method = payMethodOf(data, item.accountId);
+  if (method !== undefined) base.method = method;
   // Karta bağlı kalem kendiliğinden çekilir (Faz 5 kararı): günü gelen tekrar ödenmiş sayılır.
   const onCard = item.accountId !== undefined && cardIds(data).has(item.accountId);
   const isPaid = (o: Occurrence) =>
@@ -266,7 +269,8 @@ export interface InstallmentPurchase {
   remainingAmount: Kurus;
   nextDue?: IsoDate;
   lastDue: IsoDate;
-  accountName?: string;
+  /** Alımın ödeme yolu (hesabın türünden); hesapsızsa yok. */
+  method?: PayMethod;
 }
 
 /** Taksitlerin son ödeme günleri: kart döngüsü varsa ekstrelerden, yoksa harcama gününden aylık. */
@@ -314,8 +318,8 @@ export function cardInstallments(
     };
     const nextDue = dues.find((d) => d > today);
     if (nextDue !== undefined) p.nextDue = nextDue;
-    const account = accountName(data, t.accountId);
-    if (account !== undefined) p.accountName = account;
+    const method = payMethodOf(data, t.accountId);
+    if (method !== undefined) p.method = method;
     list.push(p);
   }
   return list.sort((a, b) => {

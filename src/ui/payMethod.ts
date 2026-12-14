@@ -1,7 +1,8 @@
 /**
- * Hızlı girişteki ödeme yolu: Nakit / Kart / Kredi. Kullanıcı hesap adı değil, nasıl ödediğini
- * seçer; veri modeli değişmez (işlem yine bir hesaba bağlanır). React bilmez; testleri
- * payMethod.test.ts.
+ * Ödeme yolu: Nakit / Kart / Kredi. Hızlı giriş, işlem ve kalem pencereleri ve senaryo aynı
+ * üçlüyü gösterir (`PayMethodPicker`); hesap adı hiçbir seçicide yoktur. Kullanıcı hesap adı
+ * değil, nasıl ödediğini seçer; veri modeli değişmez (işlem yine bir hesaba bağlanır). React
+ * bilmez; testleri payMethod.test.ts.
  *
  *   - Nakit → `cash` türü hesap
  *   - Kart  → `bank` türü hesap (banka kartı, parayı hesaptan çeker)
@@ -9,8 +10,8 @@
  *
  * Kural: bir türde birden çok hesap varsa, o türün hesap listesindeki (hesaplar dosyası,
  * Ayarlar › Hesaplar sırası) İLK hesabı kullanılır. Gizli "son kullanılan" seçimi yoktur;
- * aynı seçim her zaman aynı hesaba yazar. Başka bir hesap gerekiyorsa kayıt sonradan düzenleme
- * penceresinden değiştirilir (orada tam hesap listesi durur).
+ * aynı seçim her zaman aynı hesaba yazar. Düzenlemede kaydın hesabı seçili yolun türündeyse
+ * korunur (bkz. `accountOnMethod`).
  */
 import type { Account, AccountType, ScryeData } from "@/storage";
 
@@ -76,4 +77,65 @@ export function resolveMethod(
 ): PayMethod | undefined {
   if (wanted && accountForMethod(data.accounts, wanted) !== undefined) return wanted;
   return defaultMethod(data);
+}
+
+// ---------- pencereler (işlem, kalem) ----------
+//
+// Pencerelerde de seçici yalnız Nakit / Kart / Kredi gösterir; hesap adı hiçbir seçicide yoktur.
+// Fark: pencerede var olan bir kayıt düzenlenir. Kaydın hesabı seçili yolun türündeyse korunur
+// (ikinci banka hesabı ilk hesaba yeniden yazılmaz); yalnız yol değişince o türün ilk hesabı
+// atanır. Hesapların kendisi Ayarlar › Hesaplar'da, hesaplar arası aktarma kendi ekranında durur.
+
+/** Hesabın ödeme yolu; hesap boşsa ya da silinmişse `undefined`. */
+export function methodOfAccount(
+  accounts: readonly Account[],
+  accountId: string | undefined,
+): PayMethod | undefined {
+  const account = accountId ? accounts.find((a) => a.id === accountId) : undefined;
+  return account ? methodOfType(account.type) : undefined;
+}
+
+/**
+ * Yol seçilince kayda yazılacak hesap: mevcut hesap zaten o türdeyse kendisi, değilse türün
+ * listedeki ilk hesabı (o türde hesap yoksa `undefined`).
+ */
+export function accountOnMethod(
+  accounts: readonly Account[],
+  currentId: string | undefined,
+  method: PayMethod,
+): string | undefined {
+  if (methodOfAccount(accounts, currentId) === method) return currentId;
+  return accountForMethod(accounts, method);
+}
+
+/**
+ * Pencerede gösterilecek yollar, ekran sırasıyla. Hızlı girişteki gibi hesabı olmayan yol
+ * gizlenir. Hiç hesap yoksa boş: seçici çıkmaz. Tek yol varsa ve kayıt zaten o yoldaysa da boş
+ * (seçilecek bir şey yok); kaydın hesabı boşsa ya da silinmişse tek yol da gösterilir, kullanıcı
+ * kaydı bilerek o yola bağlayabilsin.
+ */
+export function pickerMethods(
+  accounts: readonly Account[],
+  accountId: string | undefined,
+): PayMethod[] {
+  const available = availableMethods(accounts);
+  if (available.length === 1 && methodOfAccount(accounts, accountId) === available[0]) return [];
+  return available;
+}
+
+/**
+ * Pencerede yeni kaydın hesabı. Elle yazılan gider hızlı girişle aynı yolla açılır
+ * (`defaultMethod`: son elle yazılan giderin yolu, yoksa Nakit). Gelir ve planlı kalem (kira,
+ * fatura, maaş) çoğunlukla bankadan geçer: Kart varsa Kart, yoksa aynı varsayılan. Hiç hesap
+ * yoksa `undefined`.
+ */
+export function initialAccount(
+  data: Pick<ScryeData, "accounts" | "transactions">,
+  kind: "income" | "expense",
+  planned = false,
+): string | undefined {
+  const bank = accountForMethod(data.accounts, "debit");
+  if ((kind === "income" || planned) && bank) return bank;
+  const method = defaultMethod(data);
+  return method ? accountForMethod(data.accounts, method) : undefined;
 }

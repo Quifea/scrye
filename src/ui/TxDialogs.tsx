@@ -1,5 +1,6 @@
 /**
  * İşlem pencereleri: serbest harcama/gelir ekleme ve düzenleme, planlı kalemi "ödendi" işaretleme.
+ * Ödeme yolu yalnız Nakit / Kart / Kredi (`PayMethodField`); hesap adı seçilmez.
  */
 import { useState, type FormEvent, type ReactNode } from "react";
 import { chargeSchedule, type ForecastEvent, type IsoDate, type ItemKind } from "@/core";
@@ -37,6 +38,8 @@ import {
 } from "./model";
 import { useT } from "@/i18n/react";
 import { DatePicker } from "./DatePicker";
+import { initialAccount } from "./payMethod";
+import { PayMethodField } from "./PayMethodPicker";
 
 const INSTALLMENT_CHOICES = [1, 2, 3, 4, 5, 6, 9, 12, 18, 24];
 
@@ -92,7 +95,7 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
             date: draft.date,
             kind: draft.kind,
             amount: 0,
-            accountId: data.accounts[0]?.id,
+            accountId: initialAccount(data, draft.kind),
           };
   const [kind, setKind] = useState<ItemKind>(base.kind);
   const [amount, setAmount] = useState(base.amount ? amountInput(base.amount) : "");
@@ -103,6 +106,13 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
   const [installments, setInstallments] = useState(base.installments ?? 1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /** Yeni kayıtta yol elle seçilmediyse tür değişince yeni türün varsayılan yoluna geçer. */
+  const changeKind = (next: ItemKind) => {
+    if (account === (initialAccount(data, kind) ?? ""))
+      setAccount(initialAccount(data, next) ?? "");
+    setKind(next);
+  };
 
   const linked = base.itemId ? data.items.find((i) => i.id === base.itemId) : undefined;
   const card = data.accounts.find((a) => a.id === account && a.type === "card");
@@ -181,7 +191,7 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
       {draft.mode === "new" && (
         <ToggleGroup
           value={[kind]}
-          onValueChange={(v: string[]) => v[0] && setKind(v[0] as ItemKind)}
+          onValueChange={(v: string[]) => v[0] && changeKind(v[0] as ItemKind)}
           variant="outline"
           aria-label={t.common.kind}
           className="w-full"
@@ -239,22 +249,14 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
             </SelectContent>
           </Select>
         </Field>
-        <Field label={t.common.account} id="tx-account">
-          <Select value={account} onValueChange={(v) => setAccount(String(v ?? ""))}>
-            <SelectTrigger id="tx-account" className="w-full">
-              <SelectValue placeholder={t.common.choose}>
-                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? t.common.choose}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {data.accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <PayMethodField
+          accounts={data.accounts}
+          accountId={account || undefined}
+          onChange={(id) => setAccount(id ?? "")}
+          income={kind === "income"}
+          id="tx-method"
+          data-testid="tx-method"
+        />
       </div>
 
       {canSplit && (

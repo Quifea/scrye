@@ -17,6 +17,7 @@ import type { Run } from "./useScrye";
 import { DatePicker } from "./DatePicker";
 import { accountForMethod, availableMethods, resolveMethod, type PayMethod } from "./payMethod";
 import { Card, CardHead, CardTitle, Segmented } from "./ledgerUi";
+import { PayMethodPicker } from "./PayMethodPicker";
 
 interface Store {
   saveTransaction: (t: Transaction) => Promise<void>;
@@ -201,18 +202,13 @@ export function QuickEntry({
         {available.length > 1 && method && (
           <>
             <span className={LABEL}>{d.how}</span>
-            <Segmented<PayMethod>
+            <PayMethodPicker
+              methods={available}
               value={method}
               onChange={setMethod}
               label={d.how}
               full
               data-testid="quick-method"
-              options={available.map((m) => ({
-                value: m,
-                label: t.giris.methods[m],
-                title: t.giris.methodTitles[m],
-                testId: `quick-method-${m}`,
-              }))}
             />
           </>
         )}

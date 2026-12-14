@@ -1,6 +1,7 @@
 /**
  * Kalem ekleme ve düzenleme: tek seferlik ya da tekrarlı gelir/gider.
- * Ay günü ve hafta günü seçici; kuralın sonraki 5 tarihi yazarken canlı önizlenir.
+ * Ay günü ve hafta günü seçici; kuralın sonraki 5 tarihi yazarken canlı önizlenir. Ödeme yolu
+ * yalnız Nakit / Kart / Kredi (`PayMethodField`); hesap adı seçilmez.
  */
 import { useMemo, useState, type FormEvent } from "react";
 import {
@@ -52,6 +53,8 @@ import {
 } from "./model";
 import { DATE_FIELD, Field, KIND_ON } from "./TxDialogs";
 import { DatePicker } from "./DatePicker";
+import { initialAccount } from "./payMethod";
+import { PayMethodField } from "./PayMethodPicker";
 import type { Dict } from "@/i18n";
 import { useT } from "@/i18n/react";
 
@@ -89,6 +92,11 @@ function ruleError(rule: RecurrenceRule, errors: string[], t: Dict): string {
   return errors[0]!;
 }
 
+/** Pencere açılırken kalemin türü. */
+function kind0(draft: ItemDraft): ItemKind {
+  return draft.mode === "edit" ? draft.item.kind : draft.kind;
+}
+
 export function ItemDialog(props: Props) {
   const { draft, onClose } = props;
   return (
@@ -108,16 +116,16 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
   const item = draft.mode === "edit" ? draft.item : null;
   const r = item?.rule;
   const [name, setName] = useState(item?.name ?? "");
-  const [kind, setKind] = useState<ItemKind>(
-    item?.kind ?? (draft.mode === "new" ? draft.kind : "expense"),
-  );
+  const [kind, setKind] = useState<ItemKind>(kind0(draft));
   const [amount, setAmount] = useState(item ? amountInput(item.amount) : "");
   const categories = categoriesOf(data);
   const [category, setCategory] = useState(
     item?.category ??
       (draft.mode === "new" && draft.group ? groupCategory(draft.group, categories) : ""),
   );
-  const [account, setAccount] = useState(item?.accountId ?? data.accounts[0]?.id ?? "");
+  const [account, setAccount] = useState(
+    item ? (item.accountId ?? "") : (initialAccount(data, kind0(draft), true) ?? ""),
+  );
   const [freq, setFreq] = useState<Frequency>(r?.freq ?? "monthly");
   const [start, setStart] = useState<IsoDate>(r?.start ?? today);
   const [interval, setInterval] = useState(String(r?.interval ?? 1));
@@ -278,22 +286,14 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             </SelectContent>
           </Select>
         </Field>
-        <Field label={t.common.account} id="item-account">
-          <Select value={account} onValueChange={(v) => setAccount(String(v ?? ""))}>
-            <SelectTrigger id="item-account" className="w-full">
-              <SelectValue placeholder={t.common.choose}>
-                {(v: string) => data.accounts.find((a) => a.id === v)?.name ?? t.common.choose}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {data.accounts.map((a) => (
-                <SelectItem key={a.id} value={a.id}>
-                  {a.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <PayMethodField
+          accounts={data.accounts}
+          accountId={account || undefined}
+          onChange={(id) => setAccount(id ?? "")}
+          income={kind === "income"}
+          id="item-method"
+          data-testid="item-method"
+        />
       </div>
 
       <section className="bg-foreground/3 rounded-xl border p-4" aria-label={it.repeat}>

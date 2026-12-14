@@ -171,7 +171,7 @@ describe("recurringList", () => {
     ]);
   });
 
-  it("aktif abonelik: sonraki tekrar, 12 aylık gerçek toplam, hesap adı", () => {
+  it("aktif abonelik: sonraki tekrar, 12 aylık gerçek toplam, ödeme yolu", () => {
     expect(byId("netflix")).toMatchObject({
       group: "subscription",
       status: "active",
@@ -179,7 +179,7 @@ describe("recurringList", () => {
       nextAmount: 19_999,
       monthly: 19_999,
       yearly: 239_988, // 2027-01-05 … 2027-12-05
-      accountName: "Kart",
+      method: "credit",
     });
     expect(byId("netflix").remaining).toBeUndefined();
     expect(byId("netflix").paidCount).toBeUndefined();
@@ -199,7 +199,7 @@ describe("recurringList", () => {
       remaining: { count: 4, amount: 210_000, last: "2027-03-15" },
       paidCount: 2, // 6 − 4
     });
-    expect(r.accountName).toBeUndefined();
+    expect(r.method).toBeUndefined();
   });
 
   it("bitmiş kalem: sıfırlar; ödenmemiş geçmiş tekrarlar kalan sayılır", () => {
@@ -325,7 +325,7 @@ describe("cardInstallments", () => {
       remainingAmount: 300_000,
       nextDue: "2026-12-21", // 20 Aralık pazar → pazartesi
       lastDue: "2027-02-22", // 20 Şubat cumartesi → pazartesi
-      accountName: "Kart",
+      method: "credit",
     });
   });
 
@@ -339,7 +339,7 @@ describe("cardInstallments", () => {
       nextDue: "2026-12-31",
       lastDue: "2027-01-31",
     });
-    expect(list[1]!.accountName).toBeUndefined();
+    expect(list[1]!.method).toBeUndefined();
   });
 
   it("bugün ödenen taksit ödenmiş sayılır; bitmiş alım", () => {

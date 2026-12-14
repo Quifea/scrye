@@ -289,8 +289,7 @@ async function main() {
   await page.getByTestId("add-expense").click();
   await page.getByTestId("tx-amount").fill("6.000");
   await page.getByTestId("tx-note").fill("Duman taksidi");
-  await page.locator("#tx-account").click();
-  await page.getByRole("option", { name: "Kredi kartı" }).click();
+  await page.getByTestId("tx-method-credit").click();
   await page.getByTestId("tx-installments").click();
   await page.getByRole("option", { name: "6 taksit" }).click();
   await page.getByTestId("tx-statement").getByText("İlk taksit").waitFor({ timeout: STEP_TIMEOUT });

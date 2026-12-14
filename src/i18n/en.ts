@@ -112,7 +112,6 @@ export const en: Dict = {
     expenses: "Expenses",
     payment: "Payment",
     category: "Category",
-    account: "Account",
     amount: "Amount (₺)",
     date: "Date",
     note: "Note",
@@ -319,8 +318,6 @@ export const en: Dict = {
     totalPlaceholder: "24,000",
     installments: "Instalments",
     how: "How it is paid",
-    notCard: "Not by card",
-    notCardLong: "Not by card (monthly)",
     low: (date: string, amount: string, now: string) =>
       `lowest point ${date}: ${amount} (now ${now})`,
     goesNegative: (on: string, low: string) => `If you buy it, you go below zero ${on}; ${low}.`,
@@ -696,11 +693,17 @@ export const en: Dict = {
   },
   giris: {
     payMethod: "Payment method",
+    incomeMethod: "Received via",
     methods: { cash: "Cash", debit: "Card", credit: "Credit" },
     methodTitles: {
       cash: "Cash",
       debit: "Debit card: paid from your bank account",
       credit: "Credit card: paid with the statement",
+    },
+    incomeTitles: {
+      cash: "Cash: paid to you in hand",
+      debit: "Card: paid into your bank account",
+      credit: "Credit: paid onto your credit card (e.g. a refund)",
     },
     noAccount: {
       cash: "No cash account. You can add one in Settings › Accounts.",
@@ -812,7 +815,7 @@ export const en: Dict = {
       item: "Item",
       rhythm: "Repeats",
       next: "Next",
-      account: "Account",
+      method: "Paid via",
       amount: "Amount",
     },
     kpiExpense: "Monthly recurring costs",
@@ -826,7 +829,7 @@ export const en: Dict = {
     kpiSubsNone: "no subscriptions",
     perMonth: (amount: string) => `${amount} a month`,
     next12: (amount: string) => `${amount} in 12 months`,
-    noAccount: "No account",
+    noMethod: "Not set",
   },
   defter2: {
     todayLine: (date: string, weekday: string, daysLeft: number) =>
