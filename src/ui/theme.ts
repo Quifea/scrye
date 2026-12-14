@@ -3,11 +3,19 @@
  * tutulur, veri klasörüne yazılmaz. Tema `<html data-theme>` ile uygulanır; renkler ve yazı
  * tipi yalnız `index.css` içindeki değişkenlerden gelir.
  *
- * Geçiş: View Transitions API ile eski ekranın üstünde yeni tema, tıklanan noktadan yumuşak
- * kenarlı bir daire olarak büyür (Hyprland/swww "grow" geçişi gibi). Hareket azaltma açıksa ya
- * da tarayıcı desteklemiyorsa tema anında değişir.
+ * Geçiş: View Transitions API ile eski ekranın üstünde yeni tema açılır; varsayılan biçim
+ * tıklanan noktadan büyüyen yumuşak kenarlı daire (Hyprland/swww "grow"). Diğer biçimler
+ * (silme, dalga, merkez, rastgele, yok) `themeTransition.ts`'de. Hareket azaltma açıksa ya da
+ * tarayıcı desteklemiyorsa tema anında değişir.
  */
 import { useSyncExternalStore } from "react";
+import {
+  getTransition,
+  resolveEffect,
+  transitionPlan,
+  type Effect,
+  type Origin,
+} from "./themeTransition";
 
 export const THEMES = ["gece", "gun", "lacivert"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -60,47 +68,56 @@ function commit(theme: Theme): void {
   for (const fn of listeners) fn();
 }
 
-/** Geçiş dairesinin merkezi: tıklanan öğenin ortası; yoksa sağ üst köşe. */
-export type Origin = { x: number; y: number };
+export { coverRadius, type Origin } from "./themeTransition";
 
+/** Geçişin başladığı nokta: tıklanan öğenin ortası; yoksa sağ üst köşe (tema düğmesi). */
 export function originOf(el: Element | null | undefined): Origin | undefined {
   if (!el) return undefined;
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
 
-/** Saf: merkezden en uzak köşeye uzaklık (dairenin ekranı tamamen örtmesi için). */
-export function coverRadius(o: Origin, w: number, h: number): number {
-  const dx = Math.max(o.x, w - o.x);
-  const dy = Math.max(o.y, h - o.y);
-  return Math.ceil(Math.hypot(dx, dy));
-}
-
 type ViewTransitionDoc = Document & {
   startViewTransition?: (cb: () => void) => { finished: Promise<void> };
 };
+
+/** Son çizilen biçim (Rastgele art arda aynısını seçmesin) ve süren geçişin sırası. */
+let lastEffect: Effect | null = null;
+let run = 0;
+let setVars: string[] = [];
 
 export function setTheme(theme: Theme, origin?: Origin): void {
   if (theme === current) return;
   const doc = typeof document === "undefined" ? undefined : (document as ViewTransitionDoc);
   const reduced =
     typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (!doc?.startViewTransition || reduced) {
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  const effect = doc?.startViewTransition
+    ? resolveEffect(getTransition(), reduced, Math.random, lastEffect)
+    : null;
+  if (!doc?.startViewTransition || !effect) {
     commit(theme);
     return;
   }
+  lastEffect = effect;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const o = origin ?? { x: w - 40, y: 32 };
+  const plan = transitionPlan(effect, origin ?? { x: w - 40, y: 32 }, w, h);
   const root = doc.documentElement;
-  root.style.setProperty("--tema-x", `${o.x}px`);
-  root.style.setProperty("--tema-y", `${o.y}px`);
-  root.style.setProperty("--tema-r", `${coverRadius(o, w, h) + 80}px`);
-  root.dataset.temaGecis = "";
+  for (const name of setVars) root.style.removeProperty(name);
+  setVars = Object.keys(plan.vars);
+  for (const [name, value] of Object.entries(plan.vars)) root.style.setProperty(name, value);
+  root.dataset.temaGecis = plan.effect;
+  root.dataset.temaYon = plan.dir;
+  const mine = ++run;
   const vt = doc.startViewTransition(() => commit(theme));
   void vt.finished.finally(() => {
+    // Bu geçiş sürerken yenisi başladıysa temizlik yenisine kalır.
+    if (mine !== run) return;
     delete root.dataset.temaGecis;
+    delete root.dataset.temaYon;
+    for (const name of setVars) root.style.removeProperty(name);
+    setVars = [];
   });
 }
 
