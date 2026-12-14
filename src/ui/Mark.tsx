@@ -1,5 +1,11 @@
 /** Scrye işareti: vurgu renginde yuvarlak kare içinde küçük ayna, yanında ad. */
-export function Mark({ className = "" }: { className?: string }) {
+export function Mark({
+  className = "",
+  compact = false,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   return (
     <div
       className={`font-display flex items-center gap-2.5 text-[19px] font-bold tracking-tight ${className}`}
@@ -18,7 +24,7 @@ export function Mark({ className = "" }: { className?: string }) {
           <circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none" />
         </svg>
       </span>
-      Scrye
+      {compact ? <span className="sr-only">Scrye</span> : "Scrye"}
     </div>
   );
 }

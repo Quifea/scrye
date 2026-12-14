@@ -169,6 +169,20 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * Kaydırma çubukları (Faz 11): pencerenin sağdaki çubuğu görünmez (kaydırma çalışır); iç
+   * listelerde ince, temanın çizgi renginde.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cizgi) transparent;
+  }
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-size: 16px;

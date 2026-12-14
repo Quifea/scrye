@@ -7,10 +7,8 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import NumberFlow from "@number-flow/react";
 import { Popover } from "@base-ui/react/popover";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { addDays, type Forecast, type ForecastEvent, type IsoDate, type Kurus } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { localeOf } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
@@ -33,7 +31,7 @@ import {
 import { DashCards } from "./DashCards";
 import { monthPhrase } from "./dashboard";
 import { Horizon } from "./Horizon";
-import { PAGE_PAD } from "./PageHead";
+import { MonthStepper, PAGE_PAD } from "./PageHead";
 import { ScenarioBar, scenarioSentence } from "./Scenario";
 import { Upcoming } from "./Upcoming";
 import { forecastIsEmpty } from "./firstRun";
@@ -161,9 +159,6 @@ export function Almanac({
     setFocusDate(next);
     cell.focus();
   };
-
-  const nav =
-    "bg-card text-soluk hover:text-foreground grid size-8 cursor-pointer place-items-center rounded-full border transition-colors";
 
   const calendar = (
     <section
@@ -300,32 +295,12 @@ export function Almanac({
     <div className={PAGE_PAD}>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-3.5">
-            <h1
-              className="text-[30px] leading-tight font-bold tracking-[-0.02em]"
-              data-testid="month-title"
-            >
-              {monthTitle(month)}
-            </h1>
-            <span className="flex gap-1">
-              <button
-                type="button"
-                className={nav}
-                aria-label={t.common.prevMonth}
-                onClick={() => setMonth(shiftMonth(month, -1))}
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-              <button
-                type="button"
-                className={nav}
-                aria-label={t.common.nextMonth}
-                onClick={() => setMonth(shiftMonth(month, 1))}
-              >
-                <ChevronRight className="size-4" />
-              </button>
-            </span>
-          </div>
+          <h1
+            className="text-[30px] leading-tight font-bold tracking-[-0.02em]"
+            data-testid="month-title"
+          >
+            {monthTitle(month)}
+          </h1>
           {!empty && (
             <p className="text-soluk mt-1 max-w-[80ch] text-sm" data-testid="prophecy">
               {t.almanac.have}{" "}
@@ -374,15 +349,16 @@ export function Almanac({
             </p>
           )}
         </div>
-        {month !== thisMonth && (
-          <Button
-            variant="outline"
-            className="bg-card h-9 rounded-full px-4 font-semibold"
-            onClick={() => setMonth(thisMonth)}
-          >
-            {t.almanac.backToThisMonth}
-          </Button>
-        )}
+        <MonthStepper
+          label={t.shell.pages.almanac}
+          onPrev={() => setMonth(shiftMonth(month, -1))}
+          onNext={() => setMonth(shiftMonth(month, 1))}
+          onHome={() => setMonth(thisMonth)}
+          atHome={month === thisMonth}
+          homeLabel={t.almanac.backToThisMonth}
+          prevLabel={t.common.prevMonth}
+          nextLabel={t.common.nextMonth}
+        />
       </div>
 
       {empty ? (

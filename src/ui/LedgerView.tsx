@@ -6,11 +6,12 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { IsoDate, Kurus } from "@/core";
 import { diffDays, weekday } from "@/core";
 import type { ScryeConfig, ScryeData, Transaction } from "@/storage";
 import { cn } from "@/lib/utils";
+import { MonthStepper } from "./PageHead";
 import { useT } from "@/i18n/react";
 import {
   categoryLabel,
@@ -79,9 +80,6 @@ export interface LedgerTabState {
   ask: number;
 }
 
-const ROUND_BTN =
-  "bg-card text-soluk hover:text-foreground grid size-8 cursor-pointer place-items-center rounded-full border transition-colors focus-visible:outline-2";
-
 export function LedgerView({
   data,
   today,
@@ -137,55 +135,41 @@ export function LedgerView({
 
   return (
     <div className="px-8 pt-3 pb-12" data-testid="ledger">
+      {/*
+       * Başlık (Faz 11): solda dönem ve alt satır; sağda tek küme: ‹ Bugün › gezgini ve Ay/Yıl.
+       * Gezgin artık başlığın yanında boşta durmaz, denetimler bir arada.
+       */}
       <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3.5">
-            <h1 className="m-0 text-[30px] leading-tight font-bold tracking-[-0.02em]">
-              <span className="sr-only">{l.title}: </span>
-              <span data-testid="ledger-period">{isYear ? year : monthTitle(month)}</span>
-            </h1>
-            <span className="inline-flex gap-1">
-              <button
-                type="button"
-                className={ROUND_BTN}
-                onClick={() => setMonth(shiftMonth(month, isYear ? -12 : -1))}
-                aria-label={isYear ? l.prevYear : t.common.prevMonth}
-              >
-                <ChevronLeft className="size-4" />
-              </button>
-              <button
-                type="button"
-                className={ROUND_BTN}
-                onClick={() => setMonth(shiftMonth(month, isYear ? 12 : 1))}
-                aria-label={isYear ? l.nextYear : t.common.nextMonth}
-              >
-                <ChevronRight className="size-4" />
-              </button>
-            </span>
-            {!atHome && (
-              <button
-                type="button"
-                onClick={() =>
-                  setMonth(isYear ? `${today.slice(0, 4)}${month.slice(4)}` : thisMonth)
-                }
-                className="text-pirinc cursor-pointer text-[13px] font-semibold hover:underline focus-visible:outline-2"
-              >
-                {isYear ? d.backToYear : d.backToMonth}
-              </button>
-            )}
-          </div>
+          <h1 className="m-0 text-[30px] leading-tight font-bold tracking-[-0.02em]">
+            <span className="sr-only">{l.title}: </span>
+            <span data-testid="ledger-period">{isYear ? year : monthTitle(month)}</span>
+          </h1>
           <p className="text-soluk m-0 mt-1 text-sm">{subtitle}</p>
         </div>
-        <Segmented<Mode>
-          value={mode}
-          onChange={setMode}
-          label={l.view}
-          data-testid="ledger-mode"
-          options={[
-            { value: "month", label: l.month },
-            { value: "year", label: l.year },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <MonthStepper
+            label={isYear ? l.year : l.month}
+            onPrev={() => setMonth(shiftMonth(month, isYear ? -12 : -1))}
+            onNext={() => setMonth(shiftMonth(month, isYear ? 12 : 1))}
+            onHome={() => setMonth(isYear ? `${today.slice(0, 4)}${month.slice(4)}` : thisMonth)}
+            atHome={atHome}
+            homeLabel={isYear ? d.backToYear : d.backToMonth}
+            prevLabel={isYear ? l.prevYear : t.common.prevMonth}
+            nextLabel={isYear ? l.nextYear : t.common.nextMonth}
+            testId="ledger-home"
+          />
+          <Segmented<Mode>
+            value={mode}
+            onChange={setMode}
+            label={l.view}
+            data-testid="ledger-mode"
+            options={[
+              { value: "month", label: l.month },
+              { value: "year", label: l.year },
+            ]}
+          />
+        </div>
       </div>
 
       {isYear ? (

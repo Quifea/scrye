@@ -219,6 +219,15 @@ export const en: Dict = {
       `${name} ${income ? "received" : "paid"}: ${amount}`,
     paidMany: (n: number) => `${n} ${plural(n, "item", "items")} marked.`,
   },
+  kenar: {
+    search: "Search or run a command",
+    collapse: "Collapse sidebar",
+    expand: "Expand sidebar",
+    mirror: "Next 30 days",
+    mirrorLabel: "Balance for the next 30 days; open the calendar",
+    low: (date: string, amount: string) => `Lowest ${date}: ${amount}`,
+    negative: (date: string) => `Goes below zero ${date}`,
+  },
   command: {
     title: "Command menu",
     description: "What would you like to do?",

@@ -226,6 +226,15 @@ export const tr = {
       `${name} ${income ? "geldi" : "ödendi"}: ${amount}`,
     paidMany: (n: number) => `${n} kalem işaretlendi.`,
   },
+  kenar: {
+    search: "Ara ya da komut ver",
+    collapse: "Kenar çubuğunu daralt",
+    expand: "Kenar çubuğunu genişlet",
+    mirror: "Önümüzdeki 30 gün",
+    mirrorLabel: "Önümüzdeki 30 günün bakiyesi; takvimi aç",
+    low: (date: string, amount: string) => `En düşük ${date}: ${amount}`,
+    negative: (date: string) => `${date} eksiye düşüyor`,
+  },
   command: {
     title: "Komut menüsü",
     description: "Ne yapmak istiyorsun?",

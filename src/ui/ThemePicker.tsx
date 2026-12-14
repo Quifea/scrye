@@ -37,8 +37,14 @@ function Swatch({ theme, className }: { theme: Theme; className?: string }) {
 const pick = (theme: Theme) => (e: MouseEvent<HTMLElement>) =>
   setTheme(theme, originOf(e.currentTarget));
 
-/** Üst çubuk: palet düğmesi ve açılır üç tema. */
-export function ThemeButton() {
+/** Kenar çubuğu: palet düğmesi ve açılır üç tema. */
+export function ThemeButton({
+  side = "bottom",
+  align = "end",
+}: {
+  side?: "bottom" | "top" | "right";
+  align?: "start" | "center" | "end";
+} = {}) {
   const t = useT();
   const current = useTheme();
   const [open, setOpen] = useState(false);
@@ -53,7 +59,7 @@ export function ThemeButton() {
         <Palette aria-hidden className="size-4" />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="bottom" align="end" sideOffset={8} className="isolate z-50">
+        <Popover.Positioner side={side} align={align} sideOffset={8} className="isolate z-50">
           <Popover.Popup
             aria-label={t.tema.choose}
             className={cn(

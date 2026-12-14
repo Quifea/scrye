@@ -1,5 +1,5 @@
 /**
- * Uygulama çerçevesi: üst çubuk, sayfalar, pencereler, Ctrl K komut menüsü, "ödendi" akışı.
+ * Uygulama çerçevesi: sol kenar çubuğu, sayfalar, pencereler, Ctrl K komut menüsü, "ödendi" akışı.
  */
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -7,10 +7,7 @@ import {
   AlertTriangle,
   BookOpen,
   CalendarDays,
-  Eye,
-  EyeOff,
   FolderOpen,
-  Settings,
   Languages,
   ListChecks,
   Plus,
@@ -19,7 +16,6 @@ import {
 } from "lucide-react";
 import type { Forecast, ForecastEvent } from "@/core";
 import type { RuleItem, ScryeData, Transaction } from "@/storage";
-import { Button } from "@/components/ui/button";
 import {
   Command,
   CommandDialog,
@@ -30,14 +26,12 @@ import {
   CommandList,
   CommandShortcut,
 } from "./lazyViews";
-import { cn } from "@/lib/utils";
 import { setLang } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
 import type { ItemDraft } from "./ItemDialog";
 import { useFeatures } from "./features";
 import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
-import { Mark } from "./Mark";
-import { ThemeButton } from "./ThemePicker";
+import { Sidebar, type Page } from "./Sidebar";
 import {
   buildForecast,
   currentBalance,
@@ -51,12 +45,7 @@ import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
 import { Almanac, ItemDialog, RecurringView, SettingsView } from "./lazyViews";
 
-type Page = "ledger" | "almanac" | "items" | "settings";
-
 const PRIVACY_KEY = "scrye.gizlilik";
-
-/** Üst çubuktaki sekmeler; Ayarlar dişli düğmesiyle açılır. */
-const TABS: Page[] = ["ledger", "almanac", "items"];
 
 export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const { store, run, today } = state;
@@ -149,6 +138,10 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   };
 
   const newExpense = () => setTx({ mode: "new", kind: "expense", date: today });
+  // Bölüm değişince sayfa başa dönsün (pencere kaydırması bölümler arasında taşınmasın).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [page]);
   const go = (p: Page) => {
     setPage(p);
     setCommandOpen(false);
@@ -156,149 +149,87 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const problems = data.issues.filter((i) => i.severity === "error");
 
   return (
-    <div className="min-h-screen">
-      <header>
-        <div className="mx-auto grid max-w-[1280px] grid-cols-[1fr_auto_1fr] items-center gap-6 px-8 py-4">
-          <Mark />
-          <nav
-            aria-label={t.shell.sections}
-            className="bg-card flex gap-1 rounded-full border p-1 shadow-(--golge)"
-          >
-            {TABS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-current={page === p ? "page" : undefined}
-                onClick={() => setPage(p)}
-                data-testid={`nav-${p}`}
-                className={cn(
-                  "text-soluk hover:text-foreground cursor-pointer rounded-full px-5 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-2",
-                  page === p && "bg-pirinc text-vurgu-yazi hover:text-vurgu-yazi",
-                )}
-              >
-                {t.shell.pages[p]}
-              </button>
-            ))}
-          </nav>
-          <div className="flex items-center justify-end gap-2">
-            {data.readOnly && (
-              <span className="text-muhur-acik mr-1 text-sm">{t.shell.readOnly}</span>
-            )}
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={togglePrivacy}
-              aria-pressed={hidden}
-              aria-label={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
-              title={hidden ? t.shell.showAmounts : t.shell.hideAmounts}
-              className={cn("bg-card size-9 rounded-full", hidden ? "text-pirinc" : "text-soluk")}
-              data-testid="privacy-toggle"
+    <div className="flex min-h-screen">
+      <Sidebar
+        page={page}
+        onPage={setPage}
+        onSearch={() => setCommandOpen(true)}
+        onAdd={newExpense}
+        readOnly={data.readOnly}
+        hidden={hidden}
+        onPrivacy={togglePrivacy}
+        balance={balance}
+        forecast={forecast}
+      />
+      <div className="min-w-0 flex-1">
+        <main className="mx-auto max-w-[1280px] pt-4">
+          {problems.length > 0 && (
+            <div
+              className="border-muhur/35 bg-muhur/8 mx-8 mt-2 mb-2 flex gap-3.5 rounded-xl border px-5 py-4"
+              role="alert"
+              data-testid="issues"
             >
-              {hidden ? <EyeOff /> : <Eye />}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setCommandOpen(true)}
-              className="bg-card text-soluk h-9 rounded-full px-3.5 text-xs font-semibold"
-              aria-label={t.shell.commandMenu}
-            >
-              Ctrl K
-            </Button>
-            <Button
-              onClick={newExpense}
-              disabled={data.readOnly}
-              data-testid="add-expense"
-              className="h-9 rounded-full px-4 font-semibold"
-            >
-              <Plus /> {t.shell.addExpense}
-            </Button>
-            <ThemeButton />
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setPage("settings")}
-              aria-current={page === "settings" ? "page" : undefined}
-              aria-label={t.shell.pages.settings}
-              title={t.shell.pages.settings}
-              className={cn(
-                "bg-card size-9 rounded-full",
-                page === "settings" ? "text-pirinc border-pirinc" : "text-soluk",
-              )}
-              data-testid="nav-settings"
-            >
-              <Settings />
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-[1280px]">
-        {problems.length > 0 && (
-          <div
-            className="border-muhur/35 bg-muhur/8 mx-8 mt-2 mb-2 flex gap-3.5 rounded-xl border px-5 py-4"
-            role="alert"
-            data-testid="issues"
-          >
-            <span className="bg-muhur/15 text-muhur-acik grid size-9 shrink-0 place-items-center rounded-full">
-              <AlertTriangle aria-hidden className="size-4" />
-            </span>
-            <div className="min-w-0 pt-1.5">
-              <p className="text-[15px] font-semibold">{t.shell.issues(problems.length)}</p>
-              <ul className="text-soluk m-0 mt-1.5 grid list-none gap-0.5 p-0 text-[13px]">
-                {problems.slice(0, 5).map((i) => (
-                  <li key={`${i.file}:${i.line}:${i.message}`} className="break-words">
-                    <span className="text-foreground font-medium">
-                      {t.common.file(i.file, i.line)}
-                    </span>
-                    : {i.message}
-                  </li>
-                ))}
-              </ul>
+              <span className="bg-muhur/15 text-muhur-acik grid size-9 shrink-0 place-items-center rounded-full">
+                <AlertTriangle aria-hidden className="size-4" />
+              </span>
+              <div className="min-w-0 pt-1.5">
+                <p className="text-[15px] font-semibold">{t.shell.issues(problems.length)}</p>
+                <ul className="text-soluk m-0 mt-1.5 grid list-none gap-0.5 p-0 text-[13px]">
+                  {problems.slice(0, 5).map((i) => (
+                    <li key={`${i.file}:${i.line}:${i.message}`} className="break-words">
+                      <span className="text-foreground font-medium">
+                        {t.common.file(i.file, i.line)}
+                      </span>
+                      : {i.message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {page === "almanac" &&
-          (forecast ? (
-            <Almanac
+          {page === "almanac" &&
+            (forecast ? (
+              <Almanac
+                data={data}
+                today={today}
+                balance={balance}
+                forecast={forecast}
+                month={month}
+                setMonth={setMonth}
+                onPay={pay}
+                onEditPay={(event) => setTx({ mode: "pay", event })}
+                scenarioEnabled={features.scenario}
+                onGoItems={() => setPage("items")}
+                onAddOnDay={(date) => setTx({ mode: "new", kind: "expense", date })}
+                onEditTx={(t) => setTx({ mode: "edit", tx: t })}
+              />
+            ) : (
+              <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>
+            ))}
+          {page === "items" && (
+            <RecurringView
               data={data}
               today={today}
-              balance={balance}
-              forecast={forecast}
-              month={month}
-              setMonth={setMonth}
-              onPay={pay}
-              onEditPay={(event) => setTx({ mode: "pay", event })}
-              scenarioEnabled={features.scenario}
-              onGoItems={() => setPage("items")}
-              onAddOnDay={(date) => setTx({ mode: "new", kind: "expense", date })}
-              onEditTx={(t) => setTx({ mode: "edit", tx: t })}
+              onNew={(kind, group) => setItem({ mode: "new", kind, group })}
+              onEdit={(i) => setItem({ mode: "edit", item: i })}
             />
-          ) : (
-            <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>
-          ))}
-        {page === "items" && (
-          <RecurringView
-            data={data}
-            today={today}
-            onNew={(kind, group) => setItem({ mode: "new", kind, group })}
-            onEdit={(i) => setItem({ mode: "edit", item: i })}
-          />
-        )}
-        {page === "ledger" && (
-          <LedgerView
-            data={data}
-            today={today}
-            store={store}
-            run={run}
-            onEditTx={(t) => setTx({ mode: "edit", tx: t })}
-            view={ledgerView}
-            onTab={(tab: LedgerTab) => setLedgerView((v) => ({ ...v, tab }))}
-            onGoItems={() => setPage("items")}
-          />
-        )}
-        {page === "settings" && <SettingsView state={state} data={data} />}
-      </main>
+          )}
+          {page === "ledger" && (
+            <LedgerView
+              data={data}
+              today={today}
+              store={store}
+              run={run}
+              onEditTx={(t) => setTx({ mode: "edit", tx: t })}
+              view={ledgerView}
+              onTab={(tab: LedgerTab) => setLedgerView((v) => ({ ...v, tab }))}
+              onGoItems={() => setPage("items")}
+            />
+          )}
+          {page === "settings" && <SettingsView state={state} data={data} />}
+        </main>
+      </div>
 
       <TxDialog
         draft={tx}
