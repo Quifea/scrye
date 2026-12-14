@@ -23,6 +23,7 @@ import { recurringIsEmpty } from "./firstRun";
 import { useFeatures } from "./features";
 import { ItemIcon } from "./ItemIcon";
 import { PAGE_PAD } from "./PageHead";
+import { useRowMenu } from "./AppContextMenu";
 
 interface Props {
   data: ScryeData;
@@ -405,6 +406,7 @@ function ItemLine({
 }) {
   const t = useT();
   const rc = t.recurring;
+  const menu = useRowMenu();
   const { item } = row;
   const income = item.kind === "income";
   const count = item.rule.count;
@@ -427,7 +429,10 @@ function ItemLine({
         ? rc.yearly(moneyShort(row.yearly))
         : "";
   return (
-    <li className="border-cizgi/60 border-b last:border-b-0">
+    <li
+      className="border-cizgi/60 border-b last:border-b-0"
+      onContextMenu={menu({ type: "item", item, broken })}
+    >
       <button
         type="button"
         onClick={() => onEdit(item)}
@@ -478,6 +483,7 @@ function ItemLine({
 function PurchaseLine({ p }: { p: InstallmentPurchase }) {
   const t = useT();
   const rc = t.recurring;
+  const menu = useRowMenu();
   const done = p.paid >= p.count;
   const next = done ? t.common.ended : p.nextDue ? rc.nextStatement(dayMonth(p.nextDue)) : "";
   return (
@@ -488,6 +494,8 @@ function PurchaseLine({ p }: { p: InstallmentPurchase }) {
         done && "opacity-60",
       )}
       data-testid="purchase-row"
+      // Sağ tık: taksitli alımın kendisi (işlem) düzenlenir ya da silinir.
+      onContextMenu={menu({ type: "tx", tx: p.tx, amount: -p.per, title: p.name })}
     >
       <NameCell
         icon="installment"

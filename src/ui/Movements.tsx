@@ -1,7 +1,8 @@
 /**
  * Defter > Hareketler: seçili ayın kayıtlı işlemleri ve ödenmemiş planlı kalemleri, güne göre.
  * Bekleyenler en üstte ("Önümüzdeki günler"), sonra gerçekleşenler en yeni gün önce; her günün
- * neti sağda. Kayıtlı işleme tıklayınca düzenleme penceresi açılır. Hesap `ledger.ts`
+ * neti sağda. Kayıtlı işleme tıklayınca düzenleme penceresi açılır; sağ tık menüsü düzenle, sil,
+ * "ödendi" ve tutarı kopyala (AppContextMenu). Hesap `ledger.ts`
  * `monthFeed` (Defter'in ay tablosuyla aynı sayım); renkler `monthSummary.ts` `categoryColors`.
  */
 import { useMemo } from "react";
@@ -21,6 +22,7 @@ import { categoryColors } from "./monthSummary";
 import { categoriesOf, dayMonth, dayMonthWeekday, money } from "./model";
 import { CategoryBadge, PayChip } from "./ledgerUi";
 import { monthTense } from "./dashboard";
+import { useRowMenu, type RowTarget } from "./AppContextMenu";
 
 export function MonthMovements({
   data,
@@ -37,6 +39,7 @@ export function MonthMovements({
 }) {
   const t = useT();
   const d = t.defter2;
+  const menu = useRowMenu();
   const feed = useMemo(() => monthFeed(data, month, today), [data, month, today]);
   // Renk ay içinde görünen tüm kategorilere göre verilir: süzgeç değişince renk değişmez.
   const colors = useMemo(() => {
@@ -110,10 +113,21 @@ export function MonthMovements({
         </span>
       </>
     );
+    // Sağ tık: kayıtlı işlem ya da düzenli kalemin tekrarı (ödenmemişse "ödendi" de).
+    const target: RowTarget = e.tx
+      ? { type: "tx", tx: e.tx, amount: e.amount, title }
+      : {
+          type: "planned",
+          amount: e.amount,
+          income: e.kind === "income",
+          itemId: e.itemId,
+          nominal: e.status !== "done" ? e.key.slice(e.key.indexOf("|") + 1) : undefined,
+          title,
+        };
     const cls =
       "-mx-2 grid w-[calc(100%+1rem)] grid-cols-[38px_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-lg px-2 py-2 text-left";
     return (
-      <li key={e.key}>
+      <li key={e.key} onContextMenu={menu(target)}>
         {e.tx ? (
           <button
             type="button"

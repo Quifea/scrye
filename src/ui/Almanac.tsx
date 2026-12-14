@@ -40,6 +40,7 @@ import { forecastIsEmpty } from "./firstRun";
 import { AlmanacEmpty } from "./EmptyStates";
 import { txLabel } from "./day";
 import { createDayHandle, DayPanel } from "./DayPanel";
+import { useRowMenu } from "./AppContextMenu";
 
 interface Props {
   data: ScryeData;
@@ -104,6 +105,7 @@ export function Almanac({
 }: Props) {
   const t = useT();
   const lang = useLang();
+  const menu = useRowMenu();
   const byDate = useMemo(() => new Map(forecast.days.map((d) => [d.date, d])), [forecast]);
   const [scenario, setScenario] = useState<Scenario | null>(null);
   // Senaryo Ayarlar'dan kapatılınca eski çizgi ve cümle kalmasın.
@@ -218,6 +220,8 @@ export function Almanac({
                 onFocus={() => setFocusDate(date)}
                 aria-label={t.gun.cellLabel(dayMonthWeekday(date))}
                 aria-current={isToday ? "date" : undefined}
+                // Sağ tık: o güne gider ya da gelir ekle.
+                onContextMenu={menu({ type: "day", date, title: dayMonthWeekday(date) })}
                 className={cn(
                   "relative flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg border px-2 pt-1.5 pb-1.5 text-left transition-colors focus-visible:-outline-offset-2",
                   inMonth ? "border-cizgi/70" : "border-transparent",
