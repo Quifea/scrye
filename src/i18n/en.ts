@@ -772,6 +772,25 @@ export const en: Dict = {
       gun: "Light, pine green",
       lacivert: "Midnight blue, violet accent",
     },
+    transition: "Transition",
+    transitionIntro: "How the new look arrives on screen when the theme changes.",
+    transitions: {
+      daire: "Circle",
+      silme: "Wipe",
+      dalga: "Wave",
+      merkez: "Center",
+      rastgele: "Random",
+      yok: "None",
+    },
+    transitionHints: {
+      daire: "Grows from your click",
+      silme: "A slanted curtain from the side",
+      dalga: "A curtain with a wavy edge",
+      merkez: "Opens from the middle",
+      rastgele: "A different one each time",
+      yok: "Changes instantly",
+    },
+    reducedNote: "Reduced motion is on in your system; the theme always changes instantly.",
   },
   /** Phase 10: strings for the new look of Settings, dialogs and first run. */
   ayarlar2: {

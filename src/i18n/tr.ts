@@ -780,6 +780,25 @@ export const tr = {
       gun: "Açık zemin, çam yeşili",
       lacivert: "Gece mavisi, mor vurgu",
     },
+    transition: "Geçiş",
+    transitionIntro: "Tema değişirken yeni görünümün ekrana nasıl geleceği.",
+    transitions: {
+      daire: "Daire",
+      silme: "Silme",
+      dalga: "Dalga",
+      merkez: "Merkez",
+      rastgele: "Rastgele",
+      yok: "Yok",
+    },
+    transitionHints: {
+      daire: "Tıkladığın yerden büyür",
+      silme: "Yandan gelen eğik perde",
+      dalga: "Dalgalı kenarlı perde",
+      merkez: "Ortadan dışa açılır",
+      rastgele: "Her seferinde bir başkası",
+      yok: "Anında değişir",
+    },
+    reducedNote: "Sistemde hareket azaltma açık; tema her durumda anında değişir.",
   },
   /** Faz 10: Ayarlar, pencereler ve ilk açılışın yeni görünümündeki metinler. */
   ayarlar2: {

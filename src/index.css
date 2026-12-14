@@ -333,8 +333,11 @@
 }
 
 /*
- * Tema geçişi (src/ui/theme.ts): yeni tema, tıklanan noktadan yumuşak kenarlı bir daire olarak
- * eskisinin üstünde büyür (Hyprland/swww "grow"). Yalnız `data-tema-gecis` varken geçerli.
+ * Tema geçişi (src/ui/theme.ts, themeTransition.ts): yeni tema eskisinin üstünde bir maskeyle
+ * açılır; maskenin kenarı kayıtlı `--tema-acik` uzunluğuyla 0'dan `--tema-r`'ye ilerler. Biçim
+ * `data-tema-gecis` ile seçilir: daire (tıklanan noktadan, swww "grow"), merkez (ortadan, pencere
+ * oranında elips), silme (açılı perde), dalga (dalgalı kenarlı perde). Yalnız geçiş sürerken
+ * geçerli; hareket azaltma açıksa hiç kurulmaz.
  */
 /* Katmansız: index.html'deki ilk boyama rengini temanınkiyle ezer. */
 html {
@@ -346,21 +349,69 @@ html {
   inherits: false;
   initial-value: 0px;
 }
+@property --tema-dalga {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 :root[data-tema-gecis]::view-transition-old(root),
 :root[data-tema-gecis]::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
 }
 :root[data-tema-gecis]::view-transition-new(root) {
-  mask-image: radial-gradient(
-    circle at var(--tema-x) var(--tema-y),
-    #000 calc(var(--tema-acik) - 70px),
-    transparent var(--tema-acik)
-  );
-  animation: tema-buyu 0.85s cubic-bezier(0.55, 0.05, 0.25, 1) both;
+  animation: tema-buyu var(--tema-sure, 0.85s) cubic-bezier(0.55, 0.05, 0.25, 1) both;
 }
 :root[data-tema-gecis]::view-transition-old(root) {
-  animation: tema-geri 0.85s cubic-bezier(0.55, 0.05, 0.25, 1) both;
+  animation: tema-geri var(--tema-sure, 0.85s) cubic-bezier(0.55, 0.05, 0.25, 1) both;
+}
+:root[data-tema-gecis="daire"]::view-transition-new(root) {
+  mask-image: radial-gradient(
+    circle at var(--tema-x) var(--tema-y),
+    #000 calc(var(--tema-acik) - var(--tema-yumusak)),
+    transparent var(--tema-acik)
+  );
+}
+:root[data-tema-gecis="merkez"]::view-transition-new(root) {
+  mask-image: radial-gradient(
+    ellipse farthest-corner at 50% 50%,
+    #000 calc(var(--tema-acik) - var(--tema-yumusak)),
+    transparent var(--tema-acik)
+  );
+}
+/* Merkez: eski ekran biraz daha geri çekilir, yeni tema içinden açılıyormuş gibi. */
+:root[data-tema-gecis="merkez"]::view-transition-old(root) {
+  animation-name: tema-geri-derin;
+}
+:root[data-tema-gecis="silme"]::view-transition-new(root) {
+  mask-image: linear-gradient(
+    var(--tema-aci),
+    #000 calc(var(--tema-acik) - var(--tema-yumusak)),
+    transparent var(--tema-acik)
+  );
+}
+/*
+ * Dalga: iki maske katmanı. Düz gövde perdenin arkasını örter; önünde dikey döşenen dalga şeridi
+ * (SVG, themeTransition.ts) yumuşak, dalgalı kenarı çizer. Şerit ilerlerken dikeyde de kayar
+ * (`--tema-dalga`), kenar yerinde dalgalanıyormuş gibi görünür.
+ */
+:root[data-tema-gecis="dalga"]::view-transition-new(root) {
+  mask-image: linear-gradient(#000, #000), var(--tema-dalga-img);
+  mask-repeat: no-repeat, repeat-y;
+  mask-size:
+    max(0px, calc(var(--tema-acik) - var(--tema-serit))) 100%,
+    var(--tema-serit) var(--tema-dalga-boy);
+  mask-position:
+    left top,
+    calc(var(--tema-acik) - var(--tema-serit)) var(--tema-dalga);
+  animation:
+    tema-buyu var(--tema-sure, 1s) cubic-bezier(0.45, 0.05, 0.3, 1) both,
+    tema-dalgalan var(--tema-sure, 1s) linear both;
+}
+:root[data-tema-gecis="dalga"][data-tema-yon="sol"]::view-transition-new(root) {
+  mask-position:
+    right top,
+    right calc(var(--tema-acik) - var(--tema-serit)) top var(--tema-dalga);
 }
 @keyframes tema-buyu {
   from {
@@ -370,9 +421,20 @@ html {
     --tema-acik: var(--tema-r);
   }
 }
+@keyframes tema-dalgalan {
+  to {
+    --tema-dalga: calc(var(--tema-dalga-boy) * 2);
+  }
+}
 @keyframes tema-geri {
   to {
     transform: scale(0.985);
     filter: brightness(0.8);
+  }
+}
+@keyframes tema-geri-derin {
+  to {
+    transform: scale(0.96);
+    filter: brightness(0.75);
   }
 }

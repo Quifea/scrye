@@ -1,13 +1,15 @@
 /**
- * Tema seçici: üst çubukta palet düğmesi (açılır üç örnek) ve Ayarlar > Görünüm'de üç kart.
- * Seçim, tıklanan örneğin ortasından açılan daireyle uygulanır (bkz. theme.ts).
+ * Tema seçici: üst çubukta palet düğmesi (açılır üç örnek) ve Ayarlar > Görünüm'de üç kart ile
+ * geçiş biçimi seçimi. Tema, seçili biçimle tıklanan örnekten başlayarak uygulanır (bkz. theme.ts,
+ * themeTransition.ts).
  */
 import { Popover } from "@base-ui/react/popover";
-import { Check, Palette } from "lucide-react";
-import { useState, type MouseEvent } from "react";
+import { Check, Palette, Shuffle } from "lucide-react";
+import { useState, useSyncExternalStore, type MouseEvent } from "react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import { originOf, setTheme, SWATCHES, THEMES, useTheme, type Theme } from "./theme";
+import { setTransition, TRANSITIONS, useTransition, type Transition } from "./themeTransition";
 
 /** Küçük tema örneği: zemin, üstünde kart, kartta vurgu çizgisi. */
 function Swatch({ theme, className }: { theme: Theme; className?: string }) {
@@ -137,6 +139,135 @@ export function ThemeSection() {
           </li>
         ))}
       </ul>
+      <TransitionPicker />
     </>
+  );
+}
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+
+function subscribeReduced(fn: () => void): () => void {
+  const mq = typeof window === "undefined" ? undefined : window.matchMedia?.(REDUCED);
+  mq?.addEventListener("change", fn);
+  return () => mq?.removeEventListener("change", fn);
+}
+
+const reducedNow = () =>
+  typeof window !== "undefined" && window.matchMedia?.(REDUCED).matches === true;
+
+/** Sistemde hareket azaltma açık mı (değişince yeniden çizer). */
+function useReducedMotion(): boolean {
+  return useSyncExternalStore(subscribeReduced, reducedNow, () => false);
+}
+
+/** Ayarlar > Görünüm > Geçiş: altı biçim, her birinin yanında küçük önizleme. */
+function TransitionPicker() {
+  const t = useT();
+  const current = useTransition();
+  const reduced = useReducedMotion();
+  return (
+    <div className="mt-6 border-t pt-5">
+      <h3 className="m-0 text-sm font-bold">{t.tema.transition}</h3>
+      <p className="text-soluk mt-1 mb-3 max-w-[62ch] text-sm">{t.tema.transitionIntro}</p>
+      <ul
+        className="m-0 grid list-none grid-cols-3 gap-2 p-0 max-sm:grid-cols-2"
+        aria-label={t.tema.transition}
+        data-testid="transition-options"
+      >
+        {TRANSITIONS.map((tr) => {
+          const on = current === tr;
+          return (
+            <li key={tr}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => setTransition(tr)}
+                data-testid={`transition-${tr}`}
+                className={cn(
+                  "group bg-card hover:border-soluk flex w-full cursor-pointer items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
+                  on && "border-pirinc hover:border-pirinc",
+                )}
+              >
+                <TransitionPreview kind={tr} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{t.tema.transitions[tr]}</span>
+                  <span className="text-soluk block text-xs leading-snug">
+                    {t.tema.transitionHints[tr]}
+                  </span>
+                </span>
+                {on && (
+                  <span className="bg-pirinc text-vurgu-yazi grid size-5 shrink-0 place-items-center rounded-full">
+                    <Check aria-hidden className="size-3" strokeWidth={3} />
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {reduced && (
+        <p className="text-soluk-2 mt-2.5 mb-0 text-xs" data-testid="transition-reduced">
+          {t.tema.reducedNote}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Önizlemedeki yeni tema şekli: üstüne gelince geçişin yönünde biraz ilerler. */
+const SHAPE =
+  "fill-pirinc transition-transform duration-500 ease-out [transform-box:fill-box] motion-reduce:transition-none";
+
+/**
+ * Küçük önizleme: koyu dikdörtgen eski ekran, vurgu renkli şekil gelen tema. Şekiller biçimin
+ * ortasındaki bir anı gösterir; düğmenin üstüne gelince sona doğru ilerler.
+ */
+function TransitionPreview({ kind }: { kind: Transition }) {
+  return (
+    <svg
+      viewBox="0 0 56 38"
+      aria-hidden
+      className="bg-yuzey-2 h-[38px] w-[56px] shrink-0 overflow-hidden rounded-[8px] border"
+    >
+      {kind === "daire" && (
+        <circle
+          cx="50"
+          cy="6"
+          r="24"
+          className={cn(SHAPE, "origin-center group-hover:scale-[1.9]")}
+        />
+      )}
+      {kind === "merkez" && (
+        <ellipse
+          cx="28"
+          cy="19"
+          rx="13"
+          ry="9"
+          className={cn(SHAPE, "origin-center group-hover:scale-[2.4]")}
+        />
+      )}
+      {kind === "silme" && (
+        <polygon
+          points="34,0 80,0 80,38 26,38"
+          className={cn(SHAPE, "group-hover:-translate-x-[22px]")}
+        />
+      )}
+      {kind === "dalga" && (
+        <path
+          d="M80 0H32c-6 5 6 9 0 13s6 8 0 12 6 9 0 13h48Z"
+          className={cn(SHAPE, "group-hover:-translate-x-[24px]")}
+        />
+      )}
+      {kind === "yok" && <rect x="28" y="0" width="28" height="38" className="fill-pirinc" />}
+      {kind === "rastgele" && (
+        <>
+          <circle cx="56" cy="0" r="16" className="fill-pirinc opacity-35" />
+          <polygon points="0,38 0,22 18,38" className="fill-pirinc opacity-35" />
+          <g className="origin-center transition-transform duration-500 ease-out [transform-box:fill-box] group-hover:rotate-180 motion-reduce:transition-none">
+            <Shuffle x={18} y={9} size={20} className="text-pirinc" />
+          </g>
+        </>
+      )}
+    </svg>
   );
 }
