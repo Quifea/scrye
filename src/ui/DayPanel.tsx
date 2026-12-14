@@ -5,7 +5,8 @@
  *
  * Satırlar eylemlidir: işleme tıklamak düzenleme penceresini açar; ödenmemiş planlı kalemde
  * "Ödendi/Geldi" günü gelmişse tek tıkla işaretler, günü gelmemişse erken ödeme penceresini
- * açar (ileri tarihli tekrar hiçbir zaman sessizce ödenmez; `plannedAction`).
+ * açar (ileri tarihli tekrar hiçbir zaman sessizce ödenmez; `plannedAction`). Sağ tık menüsü
+ * aynı eylemleri ve tutarı kopyalamayı sunar (AppContextMenu); pencere açan eylem paneli kapatır.
  *
  * Takvim hücreleri `Popover.Trigger` (aynı `handle`, `payload` = gün) olduğu için pencere tıklanan
  * hücreye bağlanır; Esc kapatır, odak hücreye döner.
@@ -20,6 +21,7 @@ import { useT } from "@/i18n/react";
 import { dayDetail, plannedAction, type DayMovement, type DayPlanned } from "./day";
 import { iconKindOf, ItemIcon, type IconKind } from "./ItemIcon";
 import { dayMonth, dayMonthShort, dayMonthWeekday, money } from "./model";
+import { useRowMenu } from "./AppContextMenu";
 
 export type DayHandle = Popover.Handle<IsoDate>;
 
@@ -84,6 +86,7 @@ function DayBody({
 }: Omit<Props, "handle"> & { date: IsoDate; handle: DayHandle }) {
   const t = useT();
   const g = t.gun;
+  const menu = useRowMenu();
   const d = dayDetail(data, forecast, date, today);
   const empty = d.movements.length === 0 && d.planned.length === 0 && d.variable === 0;
   const act = (p: DayPlanned) => {
@@ -171,6 +174,13 @@ function DayBody({
                   : undefined
               }
               openLabel={t.takvim2.editTx(m.name)}
+              onMenu={menu({
+                type: "tx",
+                tx: m.tx,
+                amount: m.amount,
+                title: m.name,
+                close: () => handle.close(),
+              })}
             />
           ))}
         </Section>
@@ -183,6 +193,7 @@ function DayBody({
             const canAct =
               action !== null && !data.readOnly && (action === "pay" ? !!onPay : !!onEditPay);
             const income = p.amount > 0;
+            const itemId = p.statement ? undefined : p.key.split("|")[0];
             return (
               <Row
                 key={p.key}
@@ -201,6 +212,15 @@ function DayBody({
                 warn={p.state === "overdue"}
                 struck={p.state === "paid"}
                 state={p.state}
+                onMenu={menu({
+                  type: "planned",
+                  amount: p.amount,
+                  income,
+                  event: action !== null ? p.event : undefined,
+                  itemId: data.items.some((i) => i.id === itemId) ? itemId : undefined,
+                  title: p.name,
+                  close: () => handle.close(),
+                })}
                 action={
                   canAct ? (
                     <button
@@ -312,6 +332,7 @@ function Row({
   action,
   onOpen,
   openLabel,
+  onMenu,
 }: {
   icon: IconKind;
   name: string;
@@ -324,6 +345,8 @@ function Row({
   action?: React.ReactNode;
   onOpen?: () => void;
   openLabel?: string;
+  /** Sağ tık menüsünün hedefi (useRowMenu). */
+  onMenu?: (e: React.MouseEvent) => void;
 }) {
   const content = (
     <>
@@ -360,7 +383,7 @@ function Row({
     </>
   );
   return (
-    <li className="flex items-center gap-2" data-state={state}>
+    <li className="flex items-center gap-2" data-state={state} onContextMenu={onMenu}>
       {onOpen ? (
         <button
           type="button"

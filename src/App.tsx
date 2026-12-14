@@ -10,6 +10,7 @@ import { DemoBanner } from "./demo/DemoBanner";
 import { IS_DEMO } from "./demo/mode";
 import { useT } from "./i18n/react";
 import { useTheme } from "./ui/theme";
+import { AppContextMenu } from "./ui/AppContextMenu";
 
 export default function App() {
   const state = useScrye();
@@ -34,7 +35,7 @@ export default function App() {
   else body = <Shell state={state} data={data} />;
 
   return (
-    <>
+    <AppContextMenu>
       {IS_DEMO && <DemoBanner />}
       {body}
       {/* Bildirimler temanın açılır yüzeyinde; Gün temasında açık, diğerlerinde koyu. */}
@@ -58,6 +59,6 @@ export default function App() {
           },
         }}
       />
-    </>
+    </AppContextMenu>
   );
 }

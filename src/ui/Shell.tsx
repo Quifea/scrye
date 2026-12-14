@@ -44,6 +44,7 @@ import { TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
 import { IN_TAURI } from "./useScrye";
 import { Almanac, ItemDialog, RecurringView, SettingsView } from "./lazyViews";
+import { RowActionsBridge } from "./AppContextMenu";
 
 const PRIVACY_KEY = "scrye.gizlilik";
 
@@ -231,6 +232,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
         </main>
       </div>
 
+      <RowActionsBridge {...{ data, today, forecast, setTx, setItem, deleteTx, deleteItem, pay }} />
       <TxDialog
         draft={tx}
         data={data}

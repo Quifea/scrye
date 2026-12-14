@@ -41,6 +41,7 @@ import {
   weekdayName,
 } from "./model";
 import { MonthMovements } from "./Movements";
+import { useRowMenu } from "./AppContextMenu";
 import { MonthSummary } from "./MonthSummaryPanel";
 import type { Run } from "./useScrye";
 import { ledgerIsEmpty, suggestIncome } from "./firstRun";
@@ -495,6 +496,7 @@ function LedgerLine({
 }) {
   const t = useT();
   const l = t.ledger;
+  const menu = useRowMenu();
   const sign = (v: Kurus) => (kind === "income" ? v : -v);
   return (
     <>
@@ -558,7 +560,15 @@ function LedgerLine({
             ) : (
               <ul className="m-0 list-none p-0 text-sm">
                 {entries.map(({ tx, date, amount, part }) => (
-                  <li key={`${tx.id}:${part ?? ""}`}>
+                  <li
+                    key={`${tx.id}:${part ?? ""}`}
+                    onContextMenu={menu({
+                      type: "tx",
+                      tx,
+                      amount: sign(amount),
+                      title: tx.note || categoryLabel(row.category),
+                    })}
+                  >
                     <button
                       type="button"
                       onClick={() => onEditTx(tx)}
