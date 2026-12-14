@@ -6,7 +6,7 @@
  */
 import { Plus } from "lucide-react";
 import type { IsoDate, ItemKind } from "@/core";
-import type { ItemGroup, RuleItem, ScryeData } from "@/storage";
+import type { IconStyle, ItemGroup, RuleItem, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -22,6 +22,7 @@ import { useT } from "@/i18n/react";
 import { recurringIsEmpty } from "./firstRun";
 import { useFeatures } from "./features";
 import { ItemIcon } from "./ItemIcon";
+import { resolveIcon } from "./iconStyle";
 import { PAGE_PAD } from "./PageHead";
 
 interface Props {
@@ -219,6 +220,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                   <ItemLine
                     key={r.item.id}
                     row={r}
+                    style={resolveIcon(r.item, data)}
                     onEdit={onEdit}
                     broken={isBroken(data, r.item)}
                   />
@@ -232,7 +234,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                 </h3>
                 <ul className="m-0 list-none p-0" data-testid="card-installments">
                   {purchases.map((p) => (
-                    <PurchaseLine key={p.tx.id} p={p} />
+                    <PurchaseLine key={p.tx.id} p={p} style={resolveIcon(p.tx, data)} />
                   ))}
                 </ul>
               </>
@@ -247,6 +249,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
                     <ItemLine
                       key={r.item.id}
                       row={r}
+                      style={resolveIcon(r.item, data)}
                       onEdit={onEdit}
                       broken={isBroken(data, r.item)}
                     />
@@ -365,18 +368,20 @@ function AccountChip({ name }: { name?: string }) {
 /** Kalem hücresi: simge, ad, altında kategori; dar kartta tekrar ve sıradaki tarih de. */
 function NameCell({
   icon,
+  style,
   name,
   sub,
   narrow,
 }: {
   icon: Group;
+  style: IconStyle;
   name: string;
   sub?: string;
   narrow?: string;
 }) {
   return (
     <span className="flex min-w-0 items-center gap-3">
-      <ItemIcon kind={icon} />
+      <ItemIcon kind={icon} style={style} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-[14.5px] font-semibold" title={name}>
           {name}
@@ -396,10 +401,12 @@ function NameCell({
 
 function ItemLine({
   row,
+  style,
   onEdit,
   broken,
 }: {
   row: RecurringRow;
+  style: IconStyle;
   onEdit: (i: RuleItem) => void;
   broken: boolean;
 }) {
@@ -440,6 +447,7 @@ function ItemLine({
       >
         <NameCell
           icon={row.group}
+          style={style}
           name={item.name}
           sub={item.category}
           narrow={[rule, next].filter(Boolean).join(" · ")}
@@ -475,7 +483,7 @@ function ItemLine({
   );
 }
 
-function PurchaseLine({ p }: { p: InstallmentPurchase }) {
+function PurchaseLine({ p, style }: { p: InstallmentPurchase; style: IconStyle }) {
   const t = useT();
   const rc = t.recurring;
   const done = p.paid >= p.count;
@@ -491,6 +499,7 @@ function PurchaseLine({ p }: { p: InstallmentPurchase }) {
     >
       <NameCell
         icon="installment"
+        style={style}
         name={p.name}
         sub={rc.purchase(fullDate(p.tx.date), moneyShort(p.total), p.count, dayMonth(p.lastDue))}
         narrow={next}

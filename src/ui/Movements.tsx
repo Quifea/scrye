@@ -18,6 +18,7 @@ import {
   type FeedFilter,
 } from "./ledger";
 import { categoryColors } from "./monthSummary";
+import { chosenColors, resolveIcon } from "./iconStyle";
 import { categoriesOf, dayMonth, dayMonthWeekday, money } from "./model";
 import { CategoryBadge, PayChip } from "./ledgerUi";
 import { monthTense } from "./dashboard";
@@ -41,7 +42,7 @@ export function MonthMovements({
   // Renk ay içinde görünen tüm kategorilere göre verilir: süzgeç değişince renk değişmez.
   const colors = useMemo(() => {
     const seen = [...feed.planned, ...feed.days.flatMap((x) => x.entries)].map((e) => e.category);
-    return categoryColors(categoriesOf(data), seen);
+    return categoryColors(categoriesOf(data), seen, chosenColors(data));
   }, [data, feed]);
   const colorOf = (c: string) => colors.get(c.toLocaleLowerCase("tr")) ?? -1;
   const { planned, plannedNet, days } = filterFeed(feed, filter);
@@ -77,7 +78,12 @@ export function MonthMovements({
     const amount = money(e.amount, { signed: true });
     const body = (
       <>
-        <CategoryBadge category={e.category} color={colorOf(e.category)} muted={isPlanned} />
+        <CategoryBadge
+          category={e.category}
+          color={colorOf(e.category)}
+          style={resolveIcon({ itemId: e.itemId ?? e.tx?.itemId, category: e.category }, data)}
+          muted={isPlanned}
+        />
         <span className="min-w-0">
           <span
             className={cn(

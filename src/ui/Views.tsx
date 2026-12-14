@@ -3,7 +3,7 @@
  */
 import { toast } from "sonner";
 import { useState, type FocusEvent, type FormEvent } from "react";
-import { Banknote, CreditCard, Landmark, Plus, Tag, Trash2, X } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Plus, Trash2, X } from "lucide-react";
 import { nextOccurrences, type IsoDate, type ItemKind } from "@/core";
 import type { Account, AccountType, RuleItem, ScryeConfig, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,9 @@ import {
 import { accountTypeChoices } from "./features";
 import { Field } from "./TxDialogs";
 import { PageHead } from "./PageHead";
+import { CategoryIconButton } from "./IconPicker";
+import { chosenColors, withCategoryStyle } from "./iconStyle";
+import { categoryColors } from "./monthSummary";
 
 /** Ortak sayfa başlığı `PageHead.tsx`'te; buradan da alınabilsin. */
 export { PageHead, PAGE_PAD } from "./PageHead";
@@ -402,6 +405,7 @@ export function CategoriesSection({
   const t = useT();
   const v = t.views;
   const cats = categoriesOf(data);
+  const colors = categoryColors(cats, cats, chosenColors(data));
   const used = new Set([
     ...data.items.map((i) => i.category),
     ...data.transactions.map((t) => t.category),
@@ -430,9 +434,12 @@ export function CategoriesSection({
         >
           {cats.map((c) => (
             <li key={c} className="flex items-center gap-3 border-r border-b py-2 pr-2 pl-3">
-              <span className="bg-yuzey-2 text-soluk grid size-7 shrink-0 place-items-center rounded-lg">
-                <Tag aria-hidden className="size-3.5" />
-              </span>
+              <CategoryIconButton
+                data={data}
+                category={c}
+                color={colors.get(c.toLocaleLowerCase("tr")) ?? -1}
+                save={save}
+              />
               <span className="min-w-0 flex-1 truncate text-sm font-semibold">{c}</span>
               <span className="text-soluk text-xs tabular-nums">
                 {t.ayarlar2.categoryUses(uses.get(c) ?? 0)}
@@ -447,7 +454,11 @@ export function CategoriesSection({
                 disabled={used.has(c)}
                 onClick={() =>
                   save(
-                    { ...data.config, categories: cats.filter((x) => x !== c) },
+                    {
+                      ...data.config,
+                      categories: cats.filter((x) => x !== c),
+                      categoryIcons: withCategoryStyle(data.config, c, undefined),
+                    },
                     t.common.removed(c),
                   )
                 }
