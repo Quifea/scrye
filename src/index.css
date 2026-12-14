@@ -36,6 +36,10 @@
   --radius: 0.75rem;
   --popover: #1d1f24;
   --accent: #23262c;
+  --halka-koyu: 0.3;
+  --halka-isik: 0.16;
+  --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
+  --halka-zemin: rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 
@@ -60,6 +64,10 @@
   --radius: 0.625rem;
   --popover: #ffffff;
   --accent: #eef0ec;
+  --halka-koyu: 0.15;
+  --halka-isik: 0.3;
+  --halka-golge: 0 1px 1.5px rgb(20 30 25 / 0.14);
+  --halka-zemin: rgb(20 40 30 / 0.13);
   color-scheme: light;
 }
 
@@ -84,6 +92,10 @@
   --radius: 0.875rem;
   --popover: #1d2142;
   --accent: #232849;
+  --halka-koyu: 0.28;
+  --halka-isik: 0.18;
+  --halka-golge: 0 1.5px 2.5px rgb(3 4 18 / 0.5);
+  --halka-zemin: rgb(3 4 20 / 0.6);
   color-scheme: dark;
 }
 
@@ -122,6 +134,11 @@
   --chart-8: #e06060;
   --chart-other: color-mix(in srgb, var(--soluk) 70%, var(--sayfa));
   --chart-gap: var(--sayfa);
+  /*
+   * Ay özeti halkasının hafif 3D ışığı (MonthSummaryPanel.tsx), temalarda tanımlı: --halka-koyu
+   * (kenar gölgesi yoğunluğu), --halka-isik (üst parlaklık), --halka-golge (halkanın gölgesi),
+   * --halka-zemin (altındaki yumuşak zemin gölgesi).
+   */
 }
 
 @theme inline {

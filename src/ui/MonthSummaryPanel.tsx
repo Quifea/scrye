@@ -8,7 +8,7 @@
  * liste olarak da okunur (dilim tek okuma yolu değildir). Liste satırına gelmek ya da odaklanmak
  * dilimi vurgular; tıklamak vurguyu sabitler.
  */
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState, type CSSProperties } from "react";
 import type { IsoDate, Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ import {
   donutArcs,
   monthSummary,
   ringPath,
+  type Arc,
   type SummarySide,
   type SummarySlice,
 } from "./monthSummary";
@@ -29,6 +30,50 @@ type Kind = "expense" | "income";
 
 const OUTER = 48;
 const INNER = 35;
+/** Vurgulanan dilimin dışa kayması (viewBox birimi; 150 px'lik halkada ≈ 2.7 px). */
+const LIFT = 1.8;
+
+/** Dilimi kendi ortasının yönünde dışa iten kayma (`ringPath` ile aynı açı düzeni). */
+function liftOf(arc: Arc): { x: string; y: string } {
+  const a = (arc.start + arc.end) * Math.PI;
+  const r = (n: number) => `${Math.round(n * 100) / 100}px`;
+  return { x: r(Math.sin(a) * LIFT), y: r(-Math.cos(a) * LIFT) };
+}
+
+/**
+ * Halkanın hafif 3D ışığı: dilimlerin üstüne binen iki yarı saydam katman. `tup` iç ve dış kenarı
+ * hafifçe koyulaştırır (yuvarlak bir boru gibi), `ust` üstten aydınlatır, alta doğru gölgeler.
+ * Yoğunluklar temadan gelir (`--halka-*`, index.css); açık temada daha yumuşaktır.
+ */
+function RingLight({ id }: { id: string }) {
+  const k = (a: number) => ({ stopColor: "#000", stopOpacity: `calc(var(--halka-koyu) * ${a})` });
+  const w = (a: number) => ({ stopColor: "#fff", stopOpacity: `calc(var(--halka-isik) * ${a})` });
+  const inner = INNER / OUTER;
+  return (
+    <defs>
+      <radialGradient id={`${id}-tup`} gradientUnits="userSpaceOnUse" cx={0} cy={0} r={OUTER}>
+        <stop offset={inner} style={k(1)} />
+        <stop offset={inner + 0.07} style={k(0.3)} />
+        <stop offset={0.88} style={k(0)} />
+        <stop offset={0.95} style={k(0.2)} />
+        <stop offset={1} style={k(0.6)} />
+      </radialGradient>
+      <linearGradient
+        id={`${id}-ust`}
+        gradientUnits="userSpaceOnUse"
+        x1={0}
+        y1={-OUTER}
+        x2={0}
+        y2={OUTER}
+      >
+        <stop offset={0} style={w(1)} />
+        <stop offset={0.42} style={w(0)} />
+        <stop offset={0.62} style={k(0)} />
+        <stop offset={1} style={k(0.55)} />
+      </linearGradient>
+    </defs>
+  );
+}
 
 function colorOf(s: Pick<SummarySlice, "color">): string {
   return chartColor(s.color);
@@ -136,6 +181,7 @@ function Breakdown({ side, kind, month }: { side: SummarySide; kind: Kind; month
   const o = t.ozet;
   const [hover, setHover] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
+  const gid = `halka${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const active = hover ?? pinned;
   const arcs = donutArcs(side.slices);
   const sideLabel = kind === "expense" ? o.expense : o.income;
@@ -155,34 +201,52 @@ function Breakdown({ side, kind, month }: { side: SummarySide; kind: Kind; month
   return (
     <div className="grid grid-cols-[150px_minmax(0,1fr)] items-center gap-[18px] max-sm:grid-cols-1">
       <div className="relative size-[150px] shrink-0">
+        {/* Zemin gölgesi: halka yüzeyden çok az kalkık duruyormuş gibi. */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -bottom-2 left-1/2 h-4 w-[116px] -translate-x-1/2 rounded-[50%] bg-(--halka-zemin) blur-[7px]"
+        />
         <svg
           viewBox="-50 -50 100 100"
           role="img"
           aria-label={label}
-          className="absolute inset-0 size-full"
+          className="absolute inset-0 size-full overflow-visible [filter:drop-shadow(var(--halka-golge))]"
           data-testid="ledger-summary-chart"
         >
+          <RingLight id={gid} />
           {arcs.map((a, i) => {
             const slice = side.slices[i];
             if (!slice) return null;
             const fill = colorOf(slice);
-            const dim = active !== null && activeSlice !== undefined && active !== a.key;
+            const on = activeSlice !== undefined && active === a.key;
+            const dim = active !== null && activeSlice !== undefined && !on;
+            const lift = on && arcs.length > 1 ? liftOf(a.whole) : null;
+            const ring = ringPath(a.whole, OUTER, INNER);
             return (
               <g
                 key={a.key}
-                className="transition-opacity duration-200"
+                className={cn(
+                  "transition-[opacity,translate] duration-200 ease-out motion-reduce:translate-none",
+                  lift && "translate-x-(--kay-x) translate-y-(--kay-y)",
+                )}
+                style={
+                  lift ? ({ "--kay-x": lift.x, "--kay-y": lift.y } as CSSProperties) : undefined
+                }
                 opacity={dim ? 0.3 : 1}
                 onMouseEnter={() => setHover(a.key)}
                 onMouseLeave={() => setHover(null)}
               >
-                {!split && <path d={ringPath(a.whole, OUTER, INNER)} fill={fill} />}
+                {!split && <path d={ring} fill={fill} />}
                 {split && a.solid && <path d={ringPath(a.solid, OUTER, INNER)} fill={fill} />}
                 {split && a.faded && (
                   <path d={ringPath(a.faded, OUTER, INNER)} fill={fill} fillOpacity={0.4} />
                 )}
+                {/* Işık: iç-dış kenar gölgesi ve üstten gelen parlaklık (renk değişmez, tonlanır). */}
+                <path d={ring} fill={`url(#${gid}-tup)`} pointerEvents="none" />
+                <path d={ring} fill={`url(#${gid}-ust)`} pointerEvents="none" />
                 {arcs.length > 1 && (
                   <path
-                    d={ringPath(a.whole, OUTER, INNER)}
+                    d={ring}
                     fill="none"
                     stroke="var(--chart-gap)"
                     strokeWidth={1.5}
