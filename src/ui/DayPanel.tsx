@@ -14,12 +14,13 @@
 import { Popover } from "@base-ui/react/popover";
 import { Check, Plus, XIcon } from "lucide-react";
 import type { Forecast, ForecastEvent, IsoDate } from "@/core";
-import type { ScryeData, Transaction } from "@/storage";
+import type { IconStyle, ScryeData, Transaction } from "@/storage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import { dayDetail, plannedAction, type DayMovement, type DayPlanned } from "./day";
 import { iconKindOf, ItemIcon, type IconKind } from "./ItemIcon";
+import { resolveIcon } from "./iconStyle";
 import { dayMonth, dayMonthShort, dayMonthWeekday, money } from "./model";
 import { useRowMenu } from "./AppContextMenu";
 
@@ -161,6 +162,7 @@ function DayBody({
             <Row
               key={m.tx.id}
               icon={iconKindOf(data, { itemId: m.tx.itemId, kind: m.tx.kind })}
+              iconStyle={resolveIcon(m.tx, data)}
               name={m.name}
               note={movementNote(m, g)}
               amount={m.amount}
@@ -204,6 +206,9 @@ function DayBody({
                         itemId: p.key.split("|")[0],
                         kind: income ? "income" : "expense",
                       })
+                }
+                iconStyle={
+                  p.statement ? undefined : resolveIcon({ itemId: p.key.split("|")[0] }, data)
                 }
                 name={p.name}
                 note={plannedNote(p, date, g)}
@@ -322,6 +327,7 @@ function Section({
  */
 function Row({
   icon,
+  iconStyle,
   name,
   note,
   amount,
@@ -335,6 +341,7 @@ function Row({
   onMenu,
 }: {
   icon: IconKind;
+  iconStyle?: IconStyle;
   name: string;
   note?: string;
   amount: number;
@@ -350,7 +357,7 @@ function Row({
 }) {
   const content = (
     <>
-      <ItemIcon kind={icon} size="sm" className={cn(muted && "opacity-60")} />
+      <ItemIcon kind={icon} style={iconStyle} size="sm" className={cn(muted && "opacity-60")} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span
           className={cn(

@@ -31,6 +31,8 @@ export const CONFIG_FIELDS = {
   categories: { tr: "kategoriler", en: "categories" },
   /** Kategori adı → aylık sınır eşlemi. */
   budgets: { tr: "butceler", en: "budgets" },
+  /** Kategori adı → simge ve renk eşlemi (`{ simge: 🛒, renk: yesil }`). */
+  categoryIcons: { tr: "kategori_simgeleri", en: "category_icons" },
 } as const satisfies FieldSet<string>;
 
 export const ACCOUNTS_ROOT = { accounts: { tr: "hesaplar", en: "accounts" } } as const;
@@ -61,6 +63,15 @@ export const RULE_FIELDS = {
   missingDay: { tr: "olmayan_gun", en: "missing_day" },
   exceptions: { tr: "istisnalar", en: "exceptions" },
   group: { tr: "grup", en: "group" },
+  /** Kalemin kendi simgesi ve rengi; yoksa kategorininki (bkz. ICON_VALUES, COLOR_VALUES). */
+  icon: { tr: "simge", en: "icon" },
+  color: { tr: "renk", en: "color" },
+} as const satisfies FieldSet<string>;
+
+/** `kategori_simgeleri:` içindeki her kategorinin alanları. */
+export const ICON_STYLE_FIELDS = {
+  icon: { tr: "simge", en: "icon" },
+  color: { tr: "renk", en: "color" },
 } as const satisfies FieldSet<string>;
 
 export const EXCEPTION_FIELDS = {
@@ -121,6 +132,70 @@ export const GROUP_VALUES = {
   subscription: { tr: "abonelik", en: "subscription" },
   bill: { tr: "fatura", en: "bill" },
   installment: { tr: "taksit", en: "installment" },
+} as const satisfies ValueSet<string>;
+
+/**
+ * Simge adları: arayüzün hazır ikon listesi (çizimleri `ui/glyphs.ts`). Dosyada ad olarak yazılır
+ * (`simge: market`); ad yerine tek bir emoji de yazılabilir (`simge: 🛒`).
+ */
+export const ICON_VALUES = {
+  groceries: { tr: "market", en: "groceries" },
+  home: { tr: "ev", en: "home" },
+  rent: { tr: "kira", en: "rent" },
+  bill: { tr: "fatura", en: "bill" },
+  power: { tr: "elektrik", en: "power" },
+  water: { tr: "su", en: "water" },
+  gas: { tr: "dogalgaz", en: "gas" },
+  internet: { tr: "internet", en: "internet" },
+  phone: { tr: "telefon", en: "phone" },
+  transport: { tr: "ulasim", en: "transport" },
+  car: { tr: "araba", en: "car" },
+  fuel: { tr: "yakit", en: "fuel" },
+  travel: { tr: "seyahat", en: "travel" },
+  salary: { tr: "maas", en: "salary" },
+  income: { tr: "gelir", en: "income" },
+  savings: { tr: "birikim", en: "savings" },
+  investment: { tr: "yatirim", en: "investment" },
+  bank: { tr: "banka", en: "bank" },
+  card: { tr: "kart", en: "card" },
+  cash: { tr: "nakit", en: "cash" },
+  wallet: { tr: "cuzdan", en: "wallet" },
+  loan: { tr: "kredi", en: "loan" },
+  tax: { tr: "vergi", en: "tax" },
+  subscription: { tr: "abonelik", en: "subscription" },
+  food: { tr: "yemek", en: "food" },
+  coffee: { tr: "kahve", en: "coffee" },
+  health: { tr: "saglik", en: "health" },
+  pharmacy: { tr: "eczane", en: "pharmacy" },
+  sport: { tr: "spor", en: "sport" },
+  education: { tr: "egitim", en: "education" },
+  book: { tr: "kitap", en: "book" },
+  entertainment: { tr: "eglence", en: "entertainment" },
+  music: { tr: "muzik", en: "music" },
+  game: { tr: "oyun", en: "game" },
+  clothing: { tr: "giyim", en: "clothing" },
+  gift: { tr: "hediye", en: "gift" },
+  donation: { tr: "bagis", en: "donation" },
+  pet: { tr: "evcil", en: "pet" },
+  child: { tr: "cocuk", en: "child" },
+  repair: { tr: "tamir", en: "repair" },
+  other: { tr: "diger", en: "other" },
+} as const satisfies ValueSet<string>;
+
+/**
+ * Simge renkleri: temanın grafik paleti (`--chart-1` … `--chart-8`) ve nötr gri. Serbest renk
+ * yok; üç temada da okunur kalsın diye yalnız bu adlar.
+ */
+export const COLOR_VALUES = {
+  blue: { tr: "mavi", en: "blue" },
+  orange: { tr: "turuncu", en: "orange" },
+  teal: { tr: "turkuaz", en: "teal" },
+  amber: { tr: "sari", en: "amber" },
+  pink: { tr: "pembe", en: "pink" },
+  green: { tr: "yesil", en: "green" },
+  purple: { tr: "mor", en: "purple" },
+  red: { tr: "kirmizi", en: "red" },
+  gray: { tr: "gri", en: "gray" },
 } as const satisfies ValueSet<string>;
 
 /** 1 = pazartesi. */

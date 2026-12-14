@@ -15,7 +15,7 @@ import {
   type Weekday,
   type WeekendPolicy,
 } from "@/core";
-import type { ItemGroup, RuleItem, ScryeData } from "@/storage";
+import type { IconStyle, ItemGroup, RuleItem, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -52,6 +52,10 @@ import {
 } from "./model";
 import { DATE_FIELD, Field, KIND_ON } from "./TxDialogs";
 import { DatePicker } from "./DatePicker";
+import { IconPicker } from "./IconPicker";
+import { autoAppearance } from "./ItemIcon";
+import { categoryStyle } from "./iconStyle";
+import { groupOf } from "./ledger";
 import type { Dict } from "@/i18n";
 import { useT } from "@/i18n/react";
 
@@ -139,6 +143,13 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
   const [count, setCount] = useState(String(r?.count ?? 6));
   const [weekend, setWeekend] = useState<WeekendPolicy>(r?.weekend ?? "none");
   const [note, setNote] = useState(item?.note ?? "");
+  /** Kalemin kendi simgesi ve rengi; boşsa kategorininki, o da yoksa otomatik. */
+  const [iconStyle, setIconStyle] = useState<IconStyle>(() => {
+    const s: IconStyle = {};
+    if (item?.icon) s.icon = item.icon;
+    if (item?.color) s.color = item.color;
+    return s;
+  });
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -188,6 +199,8 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       note,
     };
     if (kind === "expense" && group !== "none") saved.group = group;
+    if (iconStyle.icon) saved.icon = iconStyle.icon;
+    if (iconStyle.color) saved.color = iconStyle.color;
     const ok = await onSave(saved, item ? t.common.saved(saved.name) : t.common.added(saved.name));
     setBusy(false);
     if (ok) onClose();
@@ -202,7 +215,17 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
         <DialogDescription>{it.description}</DialogDescription>
       </DialogHeader>
 
-      <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+      <div className="grid grid-cols-[auto_1fr_auto] items-end gap-3">
+        <IconPicker
+          value={iconStyle}
+          onChange={setIconStyle}
+          inherited={categoryStyle(data, category)}
+          {...autoOf(kind, group, rule)}
+          label={name.trim() || it.name}
+          hint={t.simge.autoItem}
+          className="size-10 rounded-lg"
+          data-testid="item-icon"
+        />
         <Field label={it.name} id="item-name">
           <Input
             id="item-name"
@@ -526,6 +549,13 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       </DialogFooter>
     </form>
   );
+}
+
+/** Formdaki kalemin otomatik simgesi: kayıtlı kalemle aynı kural (`groupOf`). */
+function autoOf(kind: ItemKind, group: ItemGroup | "none", rule: RecurrenceRule) {
+  const draft = { kind, rule, group: group === "none" ? undefined : group } as RuleItem;
+  const { icon, color } = autoAppearance(groupOf(draft));
+  return { autoIcon: icon, autoColor: color };
 }
 
 function DayChip({

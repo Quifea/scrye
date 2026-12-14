@@ -46,6 +46,8 @@ hatadır (`ad` ve `name`).
 | işlem klasörü                     | `islemler/`                    | `transactions/`                       |
 | kategori bütçeleri (`scrye.yaml`) | `butceler`                     | `budgets`                             |
 | kalem grubu (`kurallar/<id>.md`)  | `grup`                         | `group`                               |
+| kategori simgeleri (`scrye.yaml`) | `kategori_simgeleri`           | `category_icons`                      |
+| simge, renk (kalem ve kategori)   | `simge`, `renk`                | `icon`, `color`                       |
 | grup değerleri                    | `abonelik`, `fatura`, `taksit` | `subscription`, `bill`, `installment` |
 
 ## scrye.yaml
@@ -60,6 +62,9 @@ kategoriler: [Maaş, Ev, Market, Sağlık] # categories, isteğe bağlı
 butceler: # budgets, isteğe bağlı: kategori başına aylık harcama sınırı
   Market: "4000.00"
   Dışarıda yemek: "1500.00" # kategori adı olduğu gibi; Türkçe harf ve boşluk olabilir
+kategori_simgeleri: # category_icons, isteğe bağlı: kategori başına simge ve renk
+  Market: { simge: 🛒, renk: yesil }
+  Ev: { simge: ev } # hazır simge adı; renk yazılmazsa otomatik
 ```
 
 `kategoriler` yoksa uygulama hazır bir liste önerir; listede olmayan ama bir kalemde ya da işlemde
@@ -72,6 +77,23 @@ alan dosyaya yazılır.
 gerekmez. Geçersiz tutar satırıyla hata verir; aynı kategori (büyük/küçük harf farkı dahil) iki kez
 yazılmışsa ikincisi uyarıyla atlanır. Hiç sınır yoksa alan yazılmaz. Alan isteğe bağlıdır, şema
 sürümünü değiştirmez: onsuz dosyalar aynen okunur.
+
+`kategori_simgeleri` her satırda bir kategori adı ve `{simge, renk}` taşır; ikisi de isteğe
+bağlıdır. **Simge** ya tek bir emoji (`🛒`) ya da hazır simge adlarından biridir: `market`, `ev`,
+`kira`, `fatura`, `elektrik`, `su`, `dogalgaz`, `internet`, `telefon`, `ulasim`, `araba`, `yakit`,
+`seyahat`, `maas`, `gelir`, `birikim`, `yatirim`, `banka`, `kart`, `nakit`, `cuzdan`, `kredi`,
+`vergi`, `abonelik`, `yemek`, `kahve`, `saglik`, `eczane`, `spor`, `egitim`, `kitap`, `eglence`,
+`muzik`, `oyun`, `giyim`, `hediye`, `bagis`, `evcil`, `cocuk`, `tamir`, `diger` (İngilizce:
+`groceries`, `home`, `rent`, `bill`, `power`, `water`, `gas`, `internet`, `phone`, `transport`,
+`car`, `fuel`, `travel`, `salary`, `income`, `savings`, `investment`, `bank`, `card`, `cash`,
+`wallet`, `loan`, `tax`, `subscription`, `food`, `coffee`, `health`, `pharmacy`, `sport`,
+`education`, `book`, `entertainment`, `music`, `game`, `clothing`, `gift`, `donation`, `pet`,
+`child`, `repair`, `other`). **Renk** temanın grafik paletinden bir addır: `mavi`, `turuncu`,
+`turkuaz`, `sari`, `pembe`, `yesil`, `mor`, `kirmizi`, `gri` (`blue`, `orange`, `teal`, `amber`,
+`pink`, `green`, `purple`, `red`, `gray`); serbest renk kodu yoktur, üç temada da okunur kalsın
+diye. Seçilmeyen simge kategorinin adından tahmin edilir, seçilmeyen renk listedeki sırasından
+gelir. Yalnız görünüş olduğundan tanınmayan değer hata değil uyarıdır: otomatik simgeye düşülür
+ve satır dosyada korunur. Hiç seçim yoksa alan yazılmaz; alan şema sürümünü değiştirmez.
 
 Sürüm, uygulamanın bildiğinden büyükse klasör **salt okunur** açılır (daha yeni bir Scrye ile
 yazılmış). Küçükse klasör güncellenmeden yazılmaz, önce göç yapılır (açılışta "Klasörü güncelle" düğmesi); göç değişen her dosyanın eski hâlini
@@ -121,6 +143,8 @@ adet: 12 # count: en çok bu kadar tekrar, atlananlar da sayılır
 hafta_sonu: sonra # yok | once | sonra (weekend): cumartesi/pazar ödemesini cumaya ya da pazartesiye kaydır
 olmayan_gun: son_gun # son_gun | atla (missing_day): 31'i olmayan ayda son güne kaydır ya da o ayı atla
 grup: fatura # abonelik | fatura | taksit (group: subscription | bill | installment), isteğe bağlı
+simge: 🏠 # icon, isteğe bağlı: tek emoji ya da hazır simge adı (bkz. scrye.yaml)
+renk: mavi # color, isteğe bağlı: grafik paletinden ad
 istisnalar: # exceptions: tek bir tekrarı değiştir
   - tarih: 2026-03-05 # date: tekrarın kendi takvimindeki tarihi
     atla: evet # skip
@@ -137,6 +161,11 @@ Serbest not; uygulama dokunmaz.
 `grup` kalemin listede hangi grupta görüneceğini söyler; yazılmazsa uygulama grubu kalemin
 kendisinden çıkarır. Tanınmayan değer satırıyla hatadır. Alan isteğe bağlıdır, şema sürümünü
 değiştirmez.
+
+`simge` ve `renk` kalemin kendi görünüşüdür ve kategorinin seçimini (`kategori_simgeleri`) ezer;
+ikisi ayrı ayrı düşer (yalnız renk seçilmişse simge kategoriden gelir), hiçbiri yoksa kalem
+grubunun simgesi kullanılır. Tek seferlik işlem (`islemler/`) simge tutmaz: kalemine, yoksa
+kategorisine bakar. Değerler `kategori_simgeleri` ile aynıdır; tanınmayan değer uyarıdır.
 
 ## islemler/YYYY/YYYY-AA.csv
 

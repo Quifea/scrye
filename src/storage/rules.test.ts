@@ -161,7 +161,7 @@ describe("decodeRule", () => {
 
   it("dosya adı ASCII olmalı; bilinmeyen alan uyarıdır", () => {
     const ok =
-      '---\nad: X\ntur: gider\ntutar: "1"\ntekrar: tek\nbaslangic: 2026-01-01\nrenk: mor\n---\n';
+      '---\nad: X\ntur: gider\ntutar: "1"\ntekrar: tek\nbaslangic: 2026-01-01\netiket: mor\n---\n';
     expect(errors(ok, "kurallar/Kira Ödemesi.md")[0]!.message).toMatch(/Dosya adı/);
     const { item, issues } = decodeRule(ok, "kurallar/x.md", "tr");
     expect(item).not.toBeNull();
@@ -169,7 +169,7 @@ describe("decodeRule", () => {
       expect.objectContaining({
         severity: "warning",
         line: 7,
-        message: expect.stringContaining("renk"),
+        message: expect.stringContaining("etiket"),
       }),
     ]);
   });

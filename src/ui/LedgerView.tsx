@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { ArrowRight } from "lucide-react";
 import type { IsoDate, Kurus } from "@/core";
 import { diffDays, weekday } from "@/core";
-import type { ScryeConfig, ScryeData, Transaction } from "@/storage";
+import type { IconStyle, ScryeConfig, ScryeData, Transaction } from "@/storage";
 import { cn } from "@/lib/utils";
 import { MonthStepper } from "./PageHead";
 import { useT } from "@/i18n/react";
@@ -49,6 +49,7 @@ import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
 import { LedgerKpis } from "./KpiCards";
 import { QuickEntry } from "./QuickEntry";
 import { categoryColors } from "./monthSummary";
+import { categoryStyle, chosenColors } from "./iconStyle";
 import { Card, CardHead, CategoryBadge, Segmented } from "./ledgerUi";
 
 interface Store {
@@ -342,6 +343,7 @@ function MonthTable({
       categoryColors(
         categoriesOf(data),
         [...ledger.income, ...ledger.expense].map((r) => r.category),
+        chosenColors(data),
       ),
     [data, ledger],
   );
@@ -398,6 +400,7 @@ function MonthTable({
             row={row}
             kind={kind}
             color={colors.get(row.category.toLocaleLowerCase("tr")) ?? -1}
+            style={categoryStyle(data, row.category)}
             expanded={expanded}
             onToggle={() => setOpen(expanded ? null : id)}
             entries={entries}
@@ -477,6 +480,7 @@ function LedgerLine({
   row,
   kind,
   color,
+  style,
   expanded,
   onToggle,
   entries,
@@ -487,6 +491,7 @@ function LedgerLine({
   row: LedgerRow;
   kind: "income" | "expense";
   color: number;
+  style?: IconStyle;
   expanded: boolean;
   onToggle: () => void;
   entries: MonthEntry[];
@@ -511,7 +516,7 @@ function LedgerLine({
             aria-expanded={expanded}
             className="flex w-full min-w-0 cursor-pointer items-center gap-3 text-left focus-visible:outline-2"
           >
-            <CategoryBadge category={row.category} color={color} size="sm" />
+            <CategoryBadge category={row.category} color={color} style={style} size="sm" />
             <span className="min-w-0">
               <span className="block truncate text-[14.5px] font-semibold">
                 {categoryLabel(row.category)}

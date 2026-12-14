@@ -1,7 +1,8 @@
 /**
  * Kalem simgesi: satırın solundaki yuvarlak köşeli kare (Takvim, gün paneli, Düzenli). Renk
  * kalemin grubundan gelir ve temanın grafik renklerini (`--chart-*`) kullanır; zemin aynı rengin
- * hafif tonu, simge rengin kendisi. Gelir her zaman artı rengindedir.
+ * hafif tonu, simge rengin kendisi. Gelir artı rengindedir. Kullanıcı kalem ya da kategori için
+ * simge/renk seçtiyse (`style`, bkz. iconStyle.ts `resolveIcon`) o kazanır.
  */
 import {
   ArrowDownLeft,
@@ -13,8 +14,10 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { ScryeData } from "@/storage";
+import type { IconStyle, ScryeData } from "@/storage";
 import { cn } from "@/lib/utils";
+import { Glyph } from "./Glyph";
+import { colorVar } from "./iconStyle";
 import { groupOf, type Group } from "./ledger";
 
 /** Grup dışı iki tür: kart ekstresi ve kayıtlı (kaleme bağlı olmayan) işlem. */
@@ -31,6 +34,11 @@ const ICONS: Record<IconKind, { icon: LucideIcon; color: string }> = {
   tx: { icon: Receipt, color: "var(--soluk)" },
 };
 
+/** Türün otomatik simgesi ve CSS rengi (seçim yokken). */
+export function autoAppearance(kind: IconKind): { icon: LucideIcon; color: string } {
+  return ICONS[kind];
+}
+
 /** Olayın ya da işlemin simge türü: kaleme bağlıysa kalemin grubu. */
 export function iconKindOf(
   data: ScryeData,
@@ -44,14 +52,18 @@ export function iconKindOf(
 
 export function ItemIcon({
   kind,
+  style,
   size = "md",
   className,
 }: {
   kind: IconKind;
+  /** Kullanıcının seçimi; yoksa türün simgesi ve rengi. */
+  style?: IconStyle;
   size?: "sm" | "md";
   className?: string;
 }) {
-  const { icon: Icon, color } = ICONS[kind];
+  const auto = ICONS[kind];
+  const color = style?.color ? colorVar(style.color) : auto.color;
   return (
     <span
       aria-hidden="true"
@@ -62,7 +74,12 @@ export function ItemIcon({
       )}
       style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)` }}
     >
-      <Icon className={size === "md" ? "size-[17px]" : "size-3.5"} strokeWidth={2.2} />
+      <Glyph
+        icon={style?.icon}
+        fallback={auto.icon}
+        size={size === "md" ? 17 : 14}
+        strokeWidth={2.2}
+      />
     </span>
   );
 }

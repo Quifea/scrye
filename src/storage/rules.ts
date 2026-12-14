@@ -21,6 +21,7 @@ import {
   readString,
   requireField,
 } from "./fieldparse";
+import { readIconStyle, writeIconStyle } from "./iconstyle";
 import { IssueList } from "./issues";
 import { ID_PATTERN, type RuleItem } from "./schema";
 import {
@@ -144,6 +145,9 @@ export function decodeRule(text: string, file: string, lang: Lang): DecodedRule 
   const account = readString(f, "account");
   if (account !== undefined) item.accountId = account;
   if (group !== undefined) item.group = group;
+  const style = readIconStyle(f);
+  if (style.icon !== undefined) item.icon = style.icon;
+  if (style.color !== undefined) item.color = style.color;
   return { item, issues };
 }
 
@@ -279,6 +283,7 @@ export function encodeRule(item: RuleItem, lang: Lang, previous?: string): strin
       : undefined,
   );
   writeField(map, F.group, lang, item.group ? plain(GROUP_VALUES[item.group][lang]) : undefined);
+  writeIconStyle(map, F, lang, { icon: item.icon, color: item.color });
   writeField(
     map,
     F.exceptions,

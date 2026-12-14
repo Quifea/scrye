@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
 import { iconKindOf, ItemIcon } from "./ItemIcon";
+import { resolveIcon } from "./iconStyle";
 import { dayMonth, dayMonthShort, dayMonthWeekday, money, quickPayable } from "./model";
 
 const LIMIT = 9;
@@ -155,7 +156,7 @@ export function Upcoming({
                 key={e.itemId + e.nominal}
                 className={cn(ROW, "row-pay", gone ? "row-leaving" : "max-h-16 py-2")}
               >
-                <ItemIcon kind={iconKindOf(data, e)} />
+                <ItemIcon kind={iconKindOf(data, e)} style={resolveIcon(e, data)} />
                 <span className="flex min-w-0 flex-col">
                   <span className="flex min-w-0">
                     <button
@@ -297,7 +298,7 @@ function StatementRow({
           className={cn(ROW, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}
           title={t.takvim2.showLines}
         >
-          <ItemIcon kind={iconKindOf(data, event)} />
+          <ItemIcon kind={iconKindOf(data, event)} style={resolveIcon(event, data)} />
           <span className="flex min-w-0 flex-col">
             <span className="truncate font-semibold group-hover:underline">{event.name}</span>
             <SubLine

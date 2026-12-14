@@ -3,12 +3,14 @@
  * kategori simgesi rozeti, ödeme yolu çipi. Yalnız tema değişkenleriyle çizilir; üç temada da
  * aynı düzen.
  */
-import { createElement, type ReactNode } from "react";
-import type { Account } from "@/storage";
+import type { ReactNode } from "react";
+import type { Account, IconStyle } from "@/storage";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import { categoryIcon } from "./categoryIcon";
+import { Glyph } from "./Glyph";
+import { colorVar } from "./iconStyle";
 import { methodOfType } from "./payMethod";
 
 export const CARD = "bg-card rounded-xl border p-5 shadow-(--golge)";
@@ -117,19 +119,24 @@ export function chartColor(index: number): string {
   return index < 0 ? "var(--chart-other)" : `var(--chart-${(index % 8) + 1})`;
 }
 
-/** Yuvarlatılmış kare kategori simgesi; zemin kategorinin grafik renginin hafif tonu. */
+/**
+ * Yuvarlatılmış kare kategori simgesi; zemin kategorinin grafik renginin hafif tonu. Kullanıcı
+ * simge/renk seçtiyse (`style`, bkz. iconStyle.ts `resolveIcon`) o kazanır.
+ */
 export function CategoryBadge({
   category,
   color,
+  style,
   muted,
   size = "md",
 }: {
   category: string;
   color: number;
+  style?: IconStyle;
   muted?: boolean;
   size?: "sm" | "md";
 }) {
-  const c = chartColor(color);
+  const c = style?.color ? colorVar(style.color) : chartColor(color);
   return (
     <span
       aria-hidden
@@ -140,10 +147,7 @@ export function CategoryBadge({
       )}
       style={{ background: `color-mix(in srgb, ${c} 17%, transparent)`, color: c }}
     >
-      {createElement(categoryIcon(category), {
-        className: size === "md" ? "size-[18px]" : "size-4",
-        strokeWidth: 2,
-      })}
+      <Glyph icon={style?.icon} fallback={categoryIcon(category)} size={size === "md" ? 18 : 16} />
     </span>
   );
 }

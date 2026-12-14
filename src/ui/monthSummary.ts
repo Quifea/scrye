@@ -21,13 +21,14 @@
  *   - Kategorisiz kayıtlar `UNCATEGORIZED` adlı sıradan bir kategoridir.
  *   - Yüzdeler tam sayıdır ve en büyük kalan yöntemiyle toplamları tam 100'dür.
  *   - Renk kategoriye bağlıdır, büyüklük sırasına değil (ay ay aynı kategori aynı renk):
- *     kategori listesindeki (`categoriesOf`) ilk 8 kategori sırasıyla 8 grafik rengini alır;
- *     listede sonra gelen ya da listede olmayan kategori, o halkada başka dilimin kullanmadığı
- *     ilk rengi alır. "Diğer" (katlama dilimi ve veride "Diğer" adlı kategori) hep nötr (-1).
+ *     kullanıcının Ayarlar'da seçtiği renk önce gelir; seçilmemişse kategori listesindeki
+ *     (`categoriesOf`) ilk 8 kategori sırasıyla 8 grafik rengini alır; listede sonra gelen ya
+ *     da listede olmayan kategori, o halkada başka dilimin kullanmadığı ilk rengi alır. "Diğer" (katlama dilimi ve veride "Diğer" adlı kategori) hep nötr (-1).
  */
 import { sumMoney, type IsoDate, type Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
 import { t as dictOf } from "@/i18n";
+import { chosenColors } from "./iconStyle";
 import { monthTense, type MonthTense } from "./dashboard";
 import { monthLedger, type Cell, type LedgerRow, type MonthLedger } from "./ledger";
 import { categoriesOf } from "./model";
@@ -133,14 +134,16 @@ export function isOtherCategory(name: string): boolean {
 }
 
 /**
- * Kategorilere kararlı renk: `order` (kategori listesi) içindeki ilk 8 kategori sırasıyla 0…7;
- * ötekiler `visible` sırasıyla, görünen başka bir kategorinin kullanmadığı ilk rengi alır (8'den
- * çok görünen kategori varsa renkler yeniden kullanılır). "Diğer" adlı kategori -1. Anahtar:
- * kategori adının küçük harfi.
+ * Kategorilere kararlı renk: kullanıcının seçtiği renk (`chosen`, bkz. iconStyle.ts
+ * `chosenColors`) önce gelir; sonra `order` (kategori listesi) içindeki ilk 8 kategori sırasıyla
+ * 0…7 (seçilmiş bir renge denk gelirse boştaki renge geçer); ötekiler `visible` sırasıyla, görünen
+ * başka bir kategorinin kullanmadığı ilk rengi alır (8'den çok görünen kategori varsa renkler
+ * yeniden kullanılır). "Diğer" adlı kategori -1. Anahtar: kategori adının küçük harfi.
  */
 export function categoryColors(
   order: readonly string[],
   visible: readonly string[],
+  chosen: ReadonlyMap<string, number> = new Map(),
 ): Map<string, number> {
   const fixed = new Map<string, number>();
   order.slice(0, CHART_COLORS).forEach((c, i) => {
@@ -148,12 +151,19 @@ export function categoryColors(
   });
   const out = new Map<string, number>();
   const used = new Set<number>();
+  for (const c of visible) {
+    const key = lower(c);
+    const pick = chosen.get(key);
+    if (out.has(key) || pick === undefined) continue;
+    out.set(key, pick);
+    if (pick >= 0) used.add(pick);
+  }
   const rest: string[] = [];
   for (const c of visible) {
     const key = lower(c);
     if (out.has(key)) continue;
     if (isOtherCategory(c)) out.set(key, -1);
-    else if (fixed.has(key)) {
+    else if (fixed.has(key) && !used.has(fixed.get(key)!)) {
       out.set(key, fixed.get(key)!);
       used.add(fixed.get(key)!);
     } else rest.push(key);
@@ -191,6 +201,7 @@ export function sliceSide(
   rows: readonly LedgerRow[],
   basis: SummaryBasis,
   order: readonly string[] = [],
+  chosen?: ReadonlyMap<string, number>,
 ): SummarySide {
   const parts = partsOf(rows, basis);
   const total = sumMoney(parts.map((p) => p.value));
@@ -215,6 +226,7 @@ export function sliceSide(
   const colors = categoryColors(
     order,
     keep.map((p) => p.category),
+    chosen,
   );
   const slices: Omit<SummarySlice, "percent">[] = keep.map((p) => ({
     key: lower(p.category),
@@ -256,11 +268,12 @@ export function summaryFromLedger(
   month: string,
   today: IsoDate,
   order: readonly string[] = [],
+  chosen?: ReadonlyMap<string, number>,
 ): MonthSummary {
   const tense = monthTense(month, today);
   const basis: SummaryBasis = tense === "past" ? "actual" : "expected";
-  const income = sliceSide(ledger.income, basis, order);
-  const expense = sliceSide(ledger.expense, basis, order);
+  const income = sliceSide(ledger.income, basis, order, chosen);
+  const expense = sliceSide(ledger.expense, basis, order, chosen);
   const { totals } = ledger;
   return {
     month,
@@ -279,10 +292,11 @@ export function summaryFromLedger(
 
 /**
  * Ayın özeti; `ym`: "2026-12". Defter'deki `monthLedger` ile aynı sayım; renkler kategori
- * listesine (`categoriesOf`) bağlı.
+ * listesine (`categoriesOf`) ve kullanıcının seçtiği renklere (`chosenColors`) bağlı.
  */
 export function monthSummary(data: ScryeData, ym: string, today: IsoDate): MonthSummary {
-  return summaryFromLedger(monthLedger(data, ym, today), ym, today, categoriesOf(data));
+  const ledger = monthLedger(data, ym, today);
+  return summaryFromLedger(ledger, ym, today, categoriesOf(data), chosenColors(data));
 }
 
 /** Özetin değeri: kapanmış ayda gerçekleşen, diğerlerinde ay toplamı. */
