@@ -8,4 +8,5 @@ tekrar: aylik
 baslangic: 2026-03-14
 gunler: [14]
 grup: abonelik
+simge: 🎧
 ---

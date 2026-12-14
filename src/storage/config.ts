@@ -4,12 +4,14 @@
  */
 import { formatMoneyText, type Kurus } from "../core";
 import { moneyFromText, readInt, readMoney, readString } from "./fieldparse";
+import { isEmptyStyle, readIconStyle, writeIconStyle } from "./iconstyle";
 import { IssueList } from "./issues";
-import { SCHEMA_VERSION, type ScryeConfig } from "./schema";
+import { SCHEMA_VERSION, type IconStyle, type ScryeConfig } from "./schema";
 import {
   CONFIG_FIELDS,
   CONFIG_FILE,
   DEFAULT_LANG,
+  ICON_STYLE_FIELDS,
   LANGS,
   normalizeWord,
   type Lang,
@@ -101,6 +103,8 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
 
   const budgets = readBudgets(f);
   if (budgets) config.budgets = budgets;
+  const icons = readCategoryIcons(f);
+  if (icons) config.categoryIcons = icons;
 
   return { config, issues, tooNew };
 }
@@ -153,6 +157,101 @@ function readBudgets(f: MapFields<keyof typeof CONFIG_FIELDS>): Record<string, K
     out[name] = amount;
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * `kategori_simgeleri:` eşlemi: kategori adı → `{ simge, renk }`. Yalnız görünüş olduğu için
+ * yanlış yazım hata değil uyarıdır (bkz. iconstyle.ts); aynı kategori iki kez (büyük/küçük harf
+ * farkıyla) uyarıyla atlanır. Hiç geçerli seçim yoksa undefined.
+ */
+function readCategoryIcons(
+  f: MapFields<keyof typeof CONFIG_FIELDS>,
+): Record<string, IconStyle> | undefined {
+  const node = f.node("categoryIcons");
+  if (node === undefined) return undefined;
+  const label = f.key("categoryIcons");
+  if (!isMap(node)) {
+    f.issues.warning(
+      `"${label}" kategori: { simge, renk } satırlarından oluşmalı (ör. Market: { simge: 🛒, renk: yesil }); yok sayıldı`,
+      f.line("categoryIcons"),
+    );
+    return undefined;
+  }
+  const out: Record<string, IconStyle> = {};
+  const seen = new Set<string>();
+  for (const pair of (node as YAMLMap<Node, Node | null>).items) {
+    const keyNode = pair.key as Node;
+    const line = f.yaml.lineOf(keyNode) ?? f.line("categoryIcons");
+    const name = isScalar(keyNode) ? String(keyNode.value).trim() : "";
+    const value = pair.value;
+    if (!name || !value || (isScalar(value) && String(value.value).trim() === "")) continue;
+    if (!isMap(value)) {
+      f.issues.warning(`"${label}" içinde "${name}" { simge, renk } biçiminde olmalı`, line);
+      continue;
+    }
+    const style = readIconStyle(
+      new MapFields(
+        value as YAMLMap<Node, Node | null>,
+        ICON_STYLE_FIELDS,
+        f.yaml,
+        f.issues,
+        `${label}: ${name}`,
+      ),
+    );
+    const key = name.toLocaleLowerCase("tr");
+    if (seen.has(key)) {
+      f.issues.warning(`"${label}" içinde "${name}" iki kez var`, line);
+      continue;
+    }
+    seen.add(key);
+    if (!isEmptyStyle(style)) out[name] = style;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Simge eşlemini yazılacak düğüme çevirir. Eski eşlem yerinde güncellenir: satır sırası,
+ * yorumlar ve kategorinin bilinmeyen alt alanları korunur; seçimi kalkan kategori silinir (elle
+ * yazılmış, uygulamanın tanımadığı değerler kalır), yenisi sona eklenir. Her kategori tek satır:
+ * `Market: { simge: 🛒, renk: yesil }`.
+ */
+function categoryIconsNode(
+  map: YAMLMap<Node, Node | null>,
+  yaml: ParsedYaml,
+  icons: Record<string, IconStyle>,
+  lang: Lang,
+): YAMLMap<Node, Node | null> {
+  const f = new MapFields(map, CONFIG_FIELDS, yaml, new IssueList(CONFIG_FILE));
+  const old = f.node("categoryIcons");
+  const node =
+    old && isMap(old) ? (old as YAMLMap<Node, Node | null>) : new YAMLMap<Node, Node | null>();
+  const wanted = new Map(Object.entries(icons).filter(([, style]) => !isEmptyStyle(style)));
+  node.items = node.items.filter((pair) => {
+    const name = isScalar(pair.key) ? String(pair.key.value).trim() : "";
+    const style = wanted.get(name);
+    wanted.delete(name);
+    if (style === undefined && !(pair.value && isMap(pair.value))) {
+      // Elle yazılmış ama okunamayan değer kalır; boş satır (`Market:`) atılır.
+      const value = pair.value;
+      return !!name && !!value && !(isScalar(value) && String(value.value).trim() === "");
+    }
+    const inner = pair.value && isMap(pair.value) ? pair.value : flowMap();
+    writeIconStyle(inner as YAMLMap<Node, Node | null>, ICON_STYLE_FIELDS, lang, style ?? {});
+    pair.value = inner;
+    return (inner as YAMLMap).items.length > 0;
+  });
+  for (const [name, style] of wanted) {
+    const inner = flowMap();
+    writeIconStyle(inner, ICON_STYLE_FIELDS, lang, style);
+    node.add({ key: new Scalar(name), value: inner });
+  }
+  return node;
+}
+
+function flowMap(): YAMLMap<Node, Node | null> {
+  const m = new YAMLMap<Node, Node | null>();
+  m.flow = true;
+  return m;
 }
 
 /**
@@ -264,5 +363,7 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
     }
     writeField(map, F.budgets, lang, empty);
   }
+  const icons = categoryIconsNode(map, yaml, config.categoryIcons ?? {}, lang);
+  writeField(map, F.categoryIcons, lang, icons.items.length ? { node: icons } : undefined);
   return stringifyYaml(yaml.doc);
 }

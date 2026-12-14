@@ -2,7 +2,22 @@
  * Veri klasörünün kanonik modeli. Dosya biçiminin ayrıntısı: docs/veri-formati.md.
  */
 import type { IsoDate, ItemKind, Kurus, PlannedItem } from "../core";
-import type { Lang } from "./vocabulary";
+import type { COLOR_VALUES, ICON_VALUES, Lang } from "./vocabulary";
+
+/** Hazır ikon listesindeki ad (kanonik, İngilizce). */
+export type IconName = keyof typeof ICON_VALUES;
+
+/** Simge rengi: grafik paletinden ad (bkz. COLOR_VALUES). */
+export type IconColor = keyof typeof COLOR_VALUES;
+
+/**
+ * Kullanıcının seçtiği simge ve renk; ikisi de isteğe bağlı, olmayan otomatik kalır.
+ * `icon`: tek bir emoji ("🛒") ya da hazır listeden ad ("groceries").
+ */
+export interface IconStyle {
+  icon?: string;
+  color?: IconColor;
+}
 
 /** Bu sürümün yazdığı şema. Daha yeni sürümlü klasör salt okunur açılır. */
 export const SCHEMA_VERSION = 1;
@@ -19,6 +34,8 @@ export interface ScryeConfig {
   categories?: string[];
   /** Kategori başına aylık harcama sınırı (pozitif kuruş); `butceler:` eşlemi. */
   budgets?: Record<string, Kurus>;
+  /** Kategori başına simge ve renk; `kategori_simgeleri:` eşlemi. */
+  categoryIcons?: Record<string, IconStyle>;
 }
 
 /**
@@ -48,6 +65,10 @@ export interface RuleItem extends PlannedItem {
   note: string;
   /** Abonelik, fatura ya da taksit; yoksa kuraldan çıkarılır. */
   group?: ItemGroup;
+  /** Kalemin kendi simgesi; yoksa kategorininki, o da yoksa otomatik. */
+  icon?: string;
+  /** Kalemin kendi rengi; yoksa kategorininki. */
+  color?: IconColor;
 }
 
 /** Gerçekleşen işlem; `islemler/YYYY/YYYY-MM.csv` içinde bir satır. */
