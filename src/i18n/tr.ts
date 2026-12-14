@@ -700,6 +700,31 @@ export const tr = {
     description: (amount: string, date: string, income: boolean) =>
       `Planlanan: ${amount}, ${date}. Günü henüz gelmedi; erken ${income ? "geldiyse geldiği" : "ödediysen ödediğin"} günle kaydet, bu tekrar tahminden çıkar.`,
   },
+  /** Sağ tık menüsü (src/ui/AppContextMenu.tsx). */
+  sagtik: {
+    label: "Bağlam menüsü",
+    cut: "Kes",
+    copy: "Kopyala",
+    paste: "Yapıştır",
+    selectAll: "Tümünü seç",
+    editTx: "Düzenle",
+    deleteTx: "Sil",
+    pay: (income: boolean): string => (income ? "Geldi olarak işaretle" : "Ödendi olarak işaretle"),
+    payEarly: (income: boolean): string =>
+      income ? "Erken geldi olarak işaretle…" : "Erken ödendi olarak işaretle…",
+    editItem: "Düzenli kalemi düzenle",
+    editRecurring: "Düzenle",
+    deleteItem: "Sil",
+    confirmDelete: "Silmek için tekrar tıkla",
+    copyAmount: "Tutarı kopyala",
+    addExpense: "Gider ekle",
+    addIncome: "Gelir ekle",
+    addExpenseOn: "Bu güne gider ekle",
+    addIncomeOn: "Bu güne gelir ekle",
+    copied: "Panoya kopyalandı.",
+    copyFailed: "Panoya yazılamadı.",
+    pasteFailed: "Pano okunamadı; Ctrl V ile yapıştır.",
+  },
   giris: {
     /** Hızlı girişte ödeme yolu; hesap adı değil, nasıl ödendiği. */
     payMethod: "Ödeme yolu",
