@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Scrye uygulama simgesi: koyu zeminde ayna (halka); içinde yükselen basamaklı nakit akışı
+       çizgisi ve altında soluk dolgu; sağ üstte küçük parıltı. Kaynak dosya; PNG/ICO/ICNS
+       `npx tauri icon design/icon/scrye-icon.svg` ile üretilir. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24331a"/>
+      <stop offset=".55" stop-color="#121410"/>
+      <stop offset="1" stop-color="#0c0d0f"/>
+    </linearGradient>
+    <radialGradient id="glass" cx=".38" cy=".3" r=".8">
+      <stop offset="0" stop-color="#c8f25a" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#c8f25a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c8f25a" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#c8f25a" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="mirror"><circle cx="512" cy="512" r="262"/></clipPath>
+  </defs>
+  <rect x="64" y="64" width="896" height="896" rx="212" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="212" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="4"/>
+  <circle cx="512" cy="512" r="262" fill="url(#glass)"/>
+  <g clip-path="url(#mirror)">
+    <path d="M240 640 H360 V590 H470 V615 H560 V500 H660 V430 H790 V800 H240 Z" fill="url(#fill)"/>
+    <path d="M240 640 H360 V590 H470 V615 H560 V500 H660 V430 H790" fill="none" stroke="#c8f25a" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
+  </g>
+  <circle cx="512" cy="512" r="262" fill="none" stroke="#c8f25a" stroke-width="44"/>
+  <path d="M742 236 l14 40 40 14 -40 14 -14 40 -14 -40 -40 -14 40 -14 z" fill="#f2f3f5"/>
+</svg>
