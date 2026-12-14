@@ -15,9 +15,11 @@ import { useT } from "@/i18n/react";
 import {
   categoryLabel,
   FEED_FILTERS,
+  feedEvent,
   monthEntries,
   monthLedger,
   yearGrid,
+  type FeedEntry,
   type FeedFilter,
   type LedgerRow,
   type MonthEntry,
@@ -36,6 +38,8 @@ import {
   monthName,
   monthTitle,
   parseAmount,
+  paymentFor,
+  quickPayable,
   shiftMonth,
   weekdayName,
 } from "./model";
@@ -122,6 +126,23 @@ export function LedgerView({
   const ledger = useMemo(() => monthLedger(data, month, today), [data, month, today]);
   const kpis = monthKpis(ledger, month, today);
   const balance = balanceKpi(data, forecast, month, today);
+
+  /**
+   * Hareketlerdeki planlı satırı "Ödendi/Geldi" yapar: Takvim'deki tek tık akışıyla aynı
+   * (`quickPayable` + `paymentFor`, bildirimde "Geri al"). Yalnız günü gelmiş tekrar.
+   */
+  const payEntry = async (e: FeedEntry) => {
+    const event = feedEvent(e, today);
+    if (!event || !quickPayable(event, today)) return;
+    const tx = paymentFor(event, data, today, new Set(data.transactions.map((x) => x.id)));
+    if (!(await run(() => store.saveTransaction(tx)))) return;
+    toast.success(t.shell.paidOne(event.name, event.kind === "income", money(tx.amount)), {
+      action: {
+        label: t.common.undo,
+        onClick: () => void run(() => store.deleteTransaction(tx.id), t.common.undone),
+      },
+    });
+  };
 
   const subtitle = isYear
     ? d.yearLine
@@ -254,6 +275,7 @@ export function LedgerView({
                       today={today}
                       filter={filter}
                       onEditTx={onEditTx}
+                      onPay={data.readOnly ? undefined : payEntry}
                     />
                   ) : (
                     <MonthTable

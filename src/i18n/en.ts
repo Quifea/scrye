@@ -181,7 +181,6 @@ export const en: Dict = {
       nick
         ? `Welcome, ${nick}. Your ledger is still empty.`
         : "Welcome. Your ledger is still empty.",
-    ledgerFirst: "Write your first expense up there.",
     ledgerFirstHelp:
       "Type the amount, pick a category, press Enter. Today's and this month's totals build up here.",
     ledgerSecond: "Add your salary and rent in Recurring",
@@ -481,20 +480,10 @@ export const en: Dict = {
     writeExpense: "Write an expense",
     today: "Today",
     yesterday: "Yesterday",
-    thatDay: "That day",
     otherDay: "Other day",
     day: "Day",
-    notePlaceholder: "what for? (optional)",
-    write: "Write it down",
-    todayLabel: "Today's spending",
-    spent: (today: string, week: string, month: string) =>
-      `You spent ${today} today, ${week} this week, ${month} this month.`,
     installmentsElsewhere: " Instalment purchases are on the Recurring page.",
-    allowance: (amount: string) =>
-      `By your budget you can spend ${amount} a day until the end of the month.`,
     budgetGone: "This month's variable budget is used up.",
-    deleteEntry: (name: string) => `Delete ${name}`,
-    deletedEntry: (name: string) => `Deleted: ${name}`,
     limitRemoved: (cat: string) => `${cat} limit removed.`,
     limitSaved: (cat: string) => `Monthly limit saved for ${cat}.`,
     noIncome: "No income this month.",
@@ -526,8 +515,6 @@ export const en: Dict = {
     openMonth: (title: string) => `Open the ${title} table`,
     yearTotal: "Year",
     cumulative: "Running total",
-    yearNote:
-      "Past months show actual amounts; this month and later show expected amounts from planned items (italic). Estimated variable spending is not included. Click a month to open its table.",
     budgetPrompt: "Enter your monthly spending budget and I'll show how much you can spend a day",
     budgetSaved: "Monthly spending budget saved.",
     budgetLabel: "Monthly spending budget",
@@ -853,6 +840,7 @@ export const en: Dict = {
     opening: "Month start",
     openingForecast: "Expected month start",
     outOfRange: "The forecast doesn't reach this month",
+    beforeOpening: "Your accounts weren't open yet",
     accounts: (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`,
     income: "Income",
     expense: "Expenses",

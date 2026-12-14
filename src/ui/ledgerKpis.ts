@@ -7,7 +7,9 @@
  *   - Bu ay: gelir ve gider şu ana kadar gerçekleşen; "kalan" hâlâ bekleyen planlı tutar. Bakiye
  *     bugünkü bakiye, altında tahminin ay sonu kapanışı (Takvim'deki "ay sonu" ile aynı sayı).
  *   - Kapanmış ay: gelir ve gider gerçekleşen; "kalan" ödenmemiş (işaretlenmemiş) planlı tutar.
- *     Bakiye ayın son günündeki bakiye, altında ayın açılışı (önceki ayın son günü).
+ *     Bakiye ayın son günündeki bakiye, altında ayın açılışı (önceki ayın son günü). Hesabın
+ *     açılış bakiyesi yalnız açılış tarihinden itibaren sayılır; o gün hiçbir hesap açılmamışsa
+ *     bakiye bilinmez (null, bkz. `balanceKnown`).
  *   - Gelecek ay: gelir ve gider planlanan (ay toplamı). Bakiye tahminin ay sonu, altında ay
  *     başı; ay tahmin penceresinde değilse ikisi de null.
  *   - Oran: gider / gelir, tam sayı yüzde (yarım yukarı); gelir 0 ise null.
@@ -16,7 +18,7 @@ import { addDays, diffDays, endOfMonth, type Forecast, type IsoDate, type Kurus 
 import type { ScryeData } from "@/storage";
 import { monthTense, type MonthTense } from "./dashboard";
 import type { MonthLedger } from "./ledger";
-import { currentBalance } from "./model";
+import { currentBalance, openedBy } from "./model";
 
 export interface MonthKpis {
   tense: MonthTense;
@@ -65,6 +67,18 @@ export interface BalanceKpi {
   daysLeft: number;
 }
 
+/**
+ * O günün bakiyesi biliniyor mu: açılış bakiyesi yazılı bir hesap o güne kadar açılmışsa.
+ * Hesaplar açılmadan önceki bir ayın bakiyesi "–" gösterilir; 0 ya da yalnız o tarihten önceki
+ * birkaç kaydın toplamı yanıltır. Hiçbir hesapta açılış bakiyesi yoksa (bakiye yalnız işlemlerden)
+ * o güne kadar bir işlem olması yeter.
+ */
+export function balanceKnown(data: ScryeData, date: IsoDate): boolean {
+  const opened = data.accounts.filter((a) => a.openingBalance !== undefined);
+  if (opened.length > 0) return opened.some((a) => openedBy(a, date));
+  return data.transactions.some((t) => t.date <= date);
+}
+
 /** Ayın son gününü de kapsayan tahmin için gereken gün sayısı (en az `min`). */
 export function forecastDaysFor(month: string, today: IsoDate, min = 120): number {
   const last = endOfMonth(`${month}-01`);
@@ -87,12 +101,8 @@ export function balanceKpi(
   const tense = monthTense(month, today);
   const first = `${month}-01`;
   if (tense === "past") {
-    return {
-      tense,
-      main: currentBalance(data, endOfMonth(first)),
-      sub: currentBalance(data, addDays(first, -1)),
-      daysLeft: 0,
-    };
+    const on = (date: IsoDate) => (balanceKnown(data, date) ? currentBalance(data, date) : null);
+    return { tense, main: on(endOfMonth(first)), sub: on(addDays(first, -1)), daysLeft: 0 };
   }
   if (tense === "current") {
     return {

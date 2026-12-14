@@ -31,13 +31,14 @@ import {
   splitInstallments,
   sumMoney,
   weekday,
+  type ForecastEvent,
   type IsoDate,
   type Kurus,
   type Occurrence,
 } from "@/core";
 import type { ItemGroup, RuleItem, ScryeData, Transaction } from "@/storage";
 import { getLang, t as dictOf, type Lang } from "@/i18n";
-import { cardCycleOf, variableSpent } from "./model";
+import { cardCycleOf, quickPayable, variableSpent } from "./model";
 import { methodOfAccount, type PayMethod } from "./payMethod";
 
 /**
@@ -678,6 +679,8 @@ export interface FeedEntry {
   tx?: Transaction;
   /** Planlı tekrarsa kalemin kimliği. */
   itemId?: string;
+  /** Planlı tekrarsa tekrarın kayma öncesi (nominal) tarihi; ödeme işareti buna bağlanır. */
+  nominal?: IsoDate;
   /** Taksit payıysa "2/6". */
   part?: string;
 }
@@ -753,6 +756,7 @@ export function monthFeed(data: ScryeData, ym: string, today: IsoDate): MonthFee
         // Kart kalemi günü gelince kendiliğinden çekilir.
         status: onCard && o.date <= today ? "done" : o.date < today ? "overdue" : "planned",
         itemId: item.id,
+        nominal: o.nominal,
       };
       if (item.accountId) entry.accountId = item.accountId;
       all.push(entry);
@@ -773,6 +777,32 @@ export function monthFeed(data: ScryeData, ym: string, today: IsoDate): MonthFee
   }
   for (const d of days) d.net = sumMoney(d.entries.map((e) => e.amount));
   return { planned, plannedNet: sumMoney(planned.map((e) => e.amount)), days };
+}
+
+/**
+ * Akıştaki planlı tekrarın tahmin olayı (Takvim'deki "Ödendi" ile aynı `paymentFor` akışına
+ * verilir). Kayıtlı işlem ya da kart kalemi değilse, ya da zaten gerçekleşmişse `undefined`.
+ */
+export function feedEvent(e: FeedEntry, today: IsoDate): ForecastEvent | undefined {
+  if (e.tx || !e.itemId || !e.nominal || e.status === "done") return undefined;
+  return {
+    itemId: e.itemId,
+    name: e.name,
+    kind: e.kind,
+    amount: e.amount,
+    nominal: e.nominal,
+    date: e.date,
+    overdue: e.date < today,
+  };
+}
+
+/**
+ * Satırda tek tıkla "Ödendi/Geldi" çıkar mı: Takvim'deki kuralla aynı (`quickPayable`), yalnız
+ * günü gelmiş ya da geçmiş tekrar. İleri tarihli tekrar burada bugünün tarihiyle işaretlenmez.
+ */
+export function feedPayable(e: FeedEntry, today: IsoDate): boolean {
+  const event = feedEvent(e, today);
+  return event !== undefined && quickPayable(event, today);
 }
 
 /** Hareket süzgeci: tümü, yalnız gelir, yalnız gider ya da yalnız gerçekleşmemiş (planlı). */
