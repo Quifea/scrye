@@ -5,6 +5,8 @@ import { categoryBreakdown } from "./dashboard";
 import {
   cardInstallments,
   dailySpending,
+  feedEvent,
+  feedPayable,
   filterFeed,
   groupOf,
   groupTotals,
@@ -16,7 +18,7 @@ import {
   recurringList,
   yearGrid,
 } from "./ledger";
-import { buildForecast } from "./model";
+import { buildForecast, paymentFor } from "./model";
 
 const TODAY = "2026-12-12"; // cumartesi
 
@@ -171,7 +173,7 @@ describe("recurringList", () => {
     ]);
   });
 
-  it("aktif abonelik: sonraki tekrar, 12 aylık gerçek toplam, hesap adı", () => {
+  it("aktif abonelik: sonraki tekrar, 12 aylık gerçek toplam, ödeme yolu", () => {
     expect(byId("netflix")).toMatchObject({
       group: "subscription",
       status: "active",
@@ -179,7 +181,7 @@ describe("recurringList", () => {
       nextAmount: 19_999,
       monthly: 19_999,
       yearly: 239_988, // 2027-01-05 … 2027-12-05
-      accountName: "Kart",
+      method: "credit",
     });
     expect(byId("netflix").remaining).toBeUndefined();
     expect(byId("netflix").paidCount).toBeUndefined();
@@ -199,7 +201,7 @@ describe("recurringList", () => {
       remaining: { count: 4, amount: 210_000, last: "2027-03-15" },
       paidCount: 2, // 6 − 4
     });
-    expect(r.accountName).toBeUndefined();
+    expect(r.method).toBeUndefined();
   });
 
   it("bitmiş kalem: sıfırlar; ödenmemiş geçmiş tekrarlar kalan sayılır", () => {
@@ -325,7 +327,7 @@ describe("cardInstallments", () => {
       remainingAmount: 300_000,
       nextDue: "2026-12-21", // 20 Aralık pazar → pazartesi
       lastDue: "2027-02-22", // 20 Şubat cumartesi → pazartesi
-      accountName: "Kart",
+      method: "credit",
     });
   });
 
@@ -339,7 +341,7 @@ describe("cardInstallments", () => {
       nextDue: "2026-12-31",
       lastDue: "2027-01-31",
     });
-    expect(list[1]!.accountName).toBeUndefined();
+    expect(list[1]!.method).toBeUndefined();
   });
 
   it("bugün ödenen taksit ödenmiş sayılır; bitmiş alım", () => {
@@ -876,6 +878,51 @@ describe("monthFeed", () => {
     const expense = filterFeed(f, "expense");
     expect(expense.days.map((d) => d.net)).toEqual([-50_000, -19_999, -1_500_000]);
     expect(expense.plannedNet).toBe(-180_000);
+  });
+
+  it("ödendi: yalnız günü gelmiş planlı tekrar; kayıtlı işlem ve ileri tarih değil", () => {
+    const f = monthFeed(data, "2026-12", TODAY);
+    const byKey = Object.fromEntries(f.planned.map((e) => [e.key, e]));
+    expect(feedPayable(byKey["item:su|2026-12-08"]!, TODAY)).toBe(true);
+    expect(feedPayable(byKey["item:maas|2026-12-15"]!, TODAY)).toBe(false); // ileri tarih
+    expect(feedPayable(byKey["tx:ileri"]!, TODAY)).toBe(false);
+    expect(feedPayable(byKey["tx:taksit:2"]!, TODAY)).toBe(false);
+    // Aynı gün de tek tıkla işaretlenir.
+    expect(feedPayable(byKey["item:maas|2026-12-15"]!, "2026-12-15")).toBe(true);
+    // Gerçekleşmiş kart kalemi ödenmez.
+    const netflix = f.days.flatMap((d) => d.entries).find((e) => e.itemId === "netflix")!;
+    expect(feedEvent(netflix, TODAY)).toBeUndefined();
+  });
+
+  it("ödendi: olay Takvim'dekiyle aynı ödeme kaydını üretir; işaretlenince satır düşer", () => {
+    const f = monthFeed(data, "2026-12", TODAY);
+    const su = f.planned.find((e) => e.key === "item:su|2026-12-08")!;
+    const event = feedEvent(su, TODAY)!;
+    expect(event).toEqual({
+      itemId: "su",
+      name: "su",
+      kind: "expense",
+      amount: -20_000,
+      nominal: "2026-12-08",
+      date: "2026-12-08",
+      overdue: true,
+    });
+    const tx = paymentFor(event, data, TODAY, new Set(data.transactions.map((t) => t.id)));
+    expect(tx).toMatchObject({
+      date: "2026-12-08", // gecikmiş: kendi günü
+      kind: "expense",
+      amount: 20_000,
+      itemId: "su",
+      planned: "2026-12-08",
+      category: "Fatura",
+    });
+    const after = monthFeed(
+      { ...data, transactions: [...data.transactions, tx] },
+      "2026-12",
+      TODAY,
+    );
+    expect(after.planned.some((e) => e.key === "item:su|2026-12-08")).toBe(false);
+    expect(after.days.find((d) => d.date === "2026-12-08")?.entries[0]?.tx).toEqual(tx);
   });
 
   it("boş ay", () => {

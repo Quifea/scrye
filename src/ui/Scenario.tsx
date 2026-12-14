@@ -1,7 +1,8 @@
 /**
  * Senaryo: "Bunu 12 taksitle alırsam?" Ufkun altında açılan kısa satır. Hiçbir şey kaydedilmez;
  * geçerli bir tutar yazılınca ufukta ikinci (kesik, pirinç) çizgi belirir ve tek cümle farkı
- * söyler. Kart seçilirse taksitler ekstrelere, değilse ayda bir bugünden itibaren düşer.
+ * söyler. Ödeme yolu Nakit / Kart / Kredi: Kredi seçilirse taksitler (kesim günü yazılmış ilk
+ * kartın) ekstrelerine, değilse ayda bir bugünden itibaren düşer.
  */
 import { useState } from "react";
 import type { Forecast, IsoDate } from "@/core";
@@ -19,13 +20,14 @@ import { dateLocative } from "./dashboard";
 import { getLang, t as dictOf, type Lang } from "@/i18n";
 import { useT } from "@/i18n/react";
 import { cardCycleOf, dayMonth, moneyShort, parseAmount, type Scenario } from "./model";
+import { availableMethods, type PayMethod } from "./payMethod";
+import { PayMethodPicker } from "./PayMethodPicker";
 
 const CHOICES = [1, 2, 3, 4, 6, 9, 12, 18, 24];
-const NO_CARD = "-";
 
 /** Form metninden senaryo; tutar geçersizse null. */
 export function scenarioFrom(
-  input: { name: string; amount: string; installments: number; accountId: string },
+  input: { name: string; amount: string; installments: number; accountId?: string },
   today: IsoDate,
   lang: Lang = getLang(),
 ): Scenario | null {
@@ -37,7 +39,7 @@ export function scenarioFrom(
     installments: input.installments,
     date: today,
   };
-  if (input.accountId !== NO_CARD) s.accountId = input.accountId;
+  if (input.accountId) s.accountId = input.accountId;
   return s;
 }
 
@@ -52,18 +54,28 @@ export function ScenarioBar({
 }) {
   const t = useT();
   const sc = t.scenario;
-  const cards = data.accounts.filter((a) => cardCycleOf(a));
+  // Kredi: kesim/son ödeme günü yazılmış ilk kart (taksitler ekstrelere düşer). Nakit ve Kart
+  // ayda bir bugünden itibaren düşer. Hesabı olmayan yol gösterilmez.
+  const card = data.accounts.find((a) => cardCycleOf(a))?.id;
+  const methods = availableMethods(data.accounts).filter((m) => m !== "credit" || card);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<{
+    name: string;
+    amount: string;
+    installments: number;
+    method: PayMethod | undefined;
+  }>({
     name: "",
     amount: "",
     installments: 12,
-    accountId: cards[0]?.id ?? NO_CARD,
+    method: card ? "credit" : methods[0],
   });
   const update = (patch: Partial<typeof form>) => {
     const next = { ...form, ...patch };
     setForm(next);
-    onChange(scenarioFrom(next, today));
+    onChange(
+      scenarioFrom({ ...next, accountId: next.method === "credit" ? card : undefined }, today),
+    );
   };
   const close = () => {
     setOpen(false);
@@ -127,26 +139,16 @@ export function ScenarioBar({
           ))}
         </SelectContent>
       </Select>
-      <Select
-        value={form.accountId}
-        onValueChange={(v) => update({ accountId: String(v ?? NO_CARD) })}
-      >
-        <SelectTrigger aria-label={sc.how} className="bg-card h-8 w-40">
-          <SelectValue>
-            {(v: string) =>
-              v === NO_CARD ? sc.notCard : (cards.find((c) => c.id === v)?.name ?? v)
-            }
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {cards.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              {c.name}
-            </SelectItem>
-          ))}
-          <SelectItem value={NO_CARD}>{sc.notCardLong}</SelectItem>
-        </SelectContent>
-      </Select>
+      {methods.length > 1 && (
+        <PayMethodPicker
+          methods={methods}
+          value={form.method}
+          onChange={(method) => update({ method })}
+          label={sc.how}
+          size="sm"
+          data-testid="scenario-method"
+        />
+      )}
       <Button variant="ghost" size="sm" className="ml-auto rounded-full" onClick={close}>
         {t.common.close}
       </Button>

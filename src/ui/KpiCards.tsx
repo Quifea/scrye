@@ -137,7 +137,11 @@ export function LedgerKpis({
         value={balance.main === null ? "–" : money(balance.main)}
         sub={
           balance.sub === null ? (
-            d.outOfRange
+            tense === "past" ? (
+              d.beforeOpening
+            ) : (
+              d.outOfRange
+            )
           ) : (
             <>
               {subLabel} <b className="font-bold">{money(balance.sub)}</b>

@@ -296,14 +296,23 @@ export function forecastCards(
 }
 
 /**
- * Bugünkü toplam bakiye: hesapların açılış bakiyesi + bugüne kadarki işlemler. Döngüsü olan
- * kartın harcaması, son ödeme günü gelmemiş taksitleri kadar geri eklenir: o para henüz
- * hesaptan çıkmadı, tahminde ekstre gününde çıkar.
+ * Hesabın açılış bakiyesi o gün sayılır mı: açılış tarihi yoksa her gün, varsa o günden
+ * itibaren. Açılış bakiyesi açılış günündeki bakiyedir; daha önceki bir günün bakiyesine
+ * (geçmiş ay) katılmaz.
+ */
+export function openedBy(account: Account, date: IsoDate): boolean {
+  return account.openingDate === undefined || account.openingDate <= date;
+}
+
+/**
+ * O günün sonundaki toplam bakiye: o güne kadar açılmış hesapların açılış bakiyesi + o güne
+ * kadarki işlemler. Döngüsü olan kartın harcaması, son ödeme günü gelmemiş taksitleri kadar geri
+ * eklenir: o para henüz hesaptan çıkmadı, tahminde ekstre gününde çıkar.
  */
 export function currentBalance(data: ScryeData, today: IsoDate): Kurus {
   const notYetDue = forecastCards(data, today).map((c) => debtDueFrom(c.cycle, c.charges, today));
   return sumMoney([
-    ...data.accounts.map((a) => a.openingBalance ?? 0),
+    ...data.accounts.map((a) => (openedBy(a, today) ? (a.openingBalance ?? 0) : 0)),
     ...data.transactions
       .filter((t) => t.date <= today)
       .map((t) => (t.kind === "income" ? t.amount : -t.amount)),

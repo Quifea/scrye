@@ -31,13 +31,15 @@ import {
   splitInstallments,
   sumMoney,
   weekday,
+  type ForecastEvent,
   type IsoDate,
   type Kurus,
   type Occurrence,
 } from "@/core";
 import type { ItemGroup, RuleItem, ScryeData, Transaction } from "@/storage";
 import { getLang, t as dictOf, type Lang } from "@/i18n";
-import { cardCycleOf, variableSpent } from "./model";
+import { cardCycleOf, quickPayable, variableSpent } from "./model";
+import { methodOfAccount, type PayMethod } from "./payMethod";
 
 /**
  * Kategorisi olmayan kayıtların satırı. Hesaplarda sabit bir anahtardır (dil değişince satırlar
@@ -63,8 +65,9 @@ function settledKeys(data: ScryeData): Set<string> {
   );
 }
 
-function accountName(data: ScryeData, id: string | undefined): string | undefined {
-  return id ? data.accounts.find((a) => a.id === id)?.name : undefined;
+/** Satırda hesap adı değil ödeme yolu (Nakit / Kart / Kredi) gösterilir. */
+function payMethodOf(data: ScryeData, id: string | undefined): PayMethod | undefined {
+  return methodOfAccount(data.accounts, id);
 }
 
 function categoryKey(name: string): string {
@@ -149,7 +152,8 @@ export interface RecurringRow {
   remaining?: { count: number; amount: Kurus; last: IsoDate };
   /** Yalnız `count` varsa: ödenmiş ya da tarihi geçmiş tekrar sayısı. */
   paidCount?: number;
-  accountName?: string;
+  /** Kalemin ödeme yolu (hesabın türünden); hesapsızsa yok. */
+  method?: PayMethod;
 }
 
 const STATUS_ORDER: Record<RecurringStatus, number> = { active: 0, upcoming: 1, ended: 2 };
@@ -167,8 +171,8 @@ function recurringRow(
     monthly: 0,
     yearly: 0,
   };
-  const account = accountName(data, item.accountId);
-  if (account !== undefined) base.accountName = account;
+  const method = payMethodOf(data, item.accountId);
+  if (method !== undefined) base.method = method;
   // Karta bağlı kalem kendiliğinden çekilir (Faz 5 kararı): günü gelen tekrar ödenmiş sayılır.
   const onCard = item.accountId !== undefined && cardIds(data).has(item.accountId);
   const isPaid = (o: Occurrence) =>
@@ -266,7 +270,8 @@ export interface InstallmentPurchase {
   remainingAmount: Kurus;
   nextDue?: IsoDate;
   lastDue: IsoDate;
-  accountName?: string;
+  /** Alımın ödeme yolu (hesabın türünden); hesapsızsa yok. */
+  method?: PayMethod;
 }
 
 /** Taksitlerin son ödeme günleri: kart döngüsü varsa ekstrelerden, yoksa harcama gününden aylık. */
@@ -314,8 +319,8 @@ export function cardInstallments(
     };
     const nextDue = dues.find((d) => d > today);
     if (nextDue !== undefined) p.nextDue = nextDue;
-    const account = accountName(data, t.accountId);
-    if (account !== undefined) p.accountName = account;
+    const method = payMethodOf(data, t.accountId);
+    if (method !== undefined) p.method = method;
     list.push(p);
   }
   return list.sort((a, b) => {
@@ -674,6 +679,8 @@ export interface FeedEntry {
   tx?: Transaction;
   /** Planlı tekrarsa kalemin kimliği. */
   itemId?: string;
+  /** Planlı tekrarsa tekrarın kayma öncesi (nominal) tarihi; ödeme işareti buna bağlanır. */
+  nominal?: IsoDate;
   /** Taksit payıysa "2/6". */
   part?: string;
 }
@@ -749,6 +756,7 @@ export function monthFeed(data: ScryeData, ym: string, today: IsoDate): MonthFee
         // Kart kalemi günü gelince kendiliğinden çekilir.
         status: onCard && o.date <= today ? "done" : o.date < today ? "overdue" : "planned",
         itemId: item.id,
+        nominal: o.nominal,
       };
       if (item.accountId) entry.accountId = item.accountId;
       all.push(entry);
@@ -769,6 +777,32 @@ export function monthFeed(data: ScryeData, ym: string, today: IsoDate): MonthFee
   }
   for (const d of days) d.net = sumMoney(d.entries.map((e) => e.amount));
   return { planned, plannedNet: sumMoney(planned.map((e) => e.amount)), days };
+}
+
+/**
+ * Akıştaki planlı tekrarın tahmin olayı (Takvim'deki "Ödendi" ile aynı `paymentFor` akışına
+ * verilir). Kayıtlı işlem ya da kart kalemi değilse, ya da zaten gerçekleşmişse `undefined`.
+ */
+export function feedEvent(e: FeedEntry, today: IsoDate): ForecastEvent | undefined {
+  if (e.tx || !e.itemId || !e.nominal || e.status === "done") return undefined;
+  return {
+    itemId: e.itemId,
+    name: e.name,
+    kind: e.kind,
+    amount: e.amount,
+    nominal: e.nominal,
+    date: e.date,
+    overdue: e.date < today,
+  };
+}
+
+/**
+ * Satırda tek tıkla "Ödendi/Geldi" çıkar mı: Takvim'deki kuralla aynı (`quickPayable`), yalnız
+ * günü gelmiş ya da geçmiş tekrar. İleri tarihli tekrar burada bugünün tarihiyle işaretlenmez.
+ */
+export function feedPayable(e: FeedEntry, today: IsoDate): boolean {
+  const event = feedEvent(e, today);
+  return event !== undefined && quickPayable(event, today);
 }
 
 /** Hareket süzgeci: tümü, yalnız gelir, yalnız gider ya da yalnız gerçekleşmemiş (planlı). */

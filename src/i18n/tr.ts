@@ -124,7 +124,6 @@ export const tr = {
     expenses: "Giderler",
     payment: "Ödeme",
     category: "Kategori",
-    account: "Hesap",
     amount: "Tutar (₺)",
     date: "Tarih",
     note: "Not",
@@ -191,7 +190,6 @@ export const tr = {
     back: "Geri",
     ledgerHello: (nick?: string) =>
       nick ? `Hoş geldin, ${nick}. Defterin henüz boş.` : "Hoş geldin. Defterin henüz boş.",
-    ledgerFirst: "İlk harcamanı yukarıya yaz.",
     ledgerFirstHelp:
       "Tutarı gir, türünü seç, Enter'a bas. Bugünün ve bu ayın toplamı burada birikir.",
     ledgerSecond: "Maaşını ve kiranı Düzenli'ye ekle",
@@ -336,8 +334,6 @@ export const tr = {
     totalPlaceholder: "24.000",
     installments: "Taksit",
     how: "Nasıl ödenecek",
-    notCard: "Karttan değil",
-    notCardLong: "Karttan değil (ayda bir)",
     low: (date: string, amount: string, now: string) =>
       `en düşük nokta ${date}: ${amount} (şimdi ${now})`,
     goesNegative: (on: string, low: string) => `Alırsan ${on} eksiye düşüyorsun; ${low}.`,
@@ -502,19 +498,10 @@ export const tr = {
     writeExpense: "Harcama yaz",
     today: "Bugün",
     yesterday: "Dün",
-    thatDay: "O gün",
     otherDay: "Başka gün",
     day: "Gün",
-    notePlaceholder: "ne için? (isteğe bağlı)",
-    write: "Deftere yaz",
-    todayLabel: "Bugünün harcaması",
-    spent: (today: string, week: string, month: string) =>
-      `Bugün ${today}, bu hafta ${week}, bu ay ${month} harcadın.`,
     installmentsElsewhere: " Taksitli alımlar Düzenli sayfasında.",
-    allowance: (amount: string) => `Bütçene göre ay sonuna kadar günde ${amount} harcayabilirsin.`,
     budgetGone: "Bu ayın değişken bütçesi bitti.",
-    deleteEntry: (name: string) => `${name} kaydını sil`,
-    deletedEntry: (name: string) => `Silindi: ${name}`,
     limitRemoved: (cat: string) => `${cat} sınırı kaldırıldı.`,
     limitSaved: (cat: string) => `${cat} için aylık sınır kaydedildi.`,
     noIncome: "Bu ay gelir yok.",
@@ -546,8 +533,6 @@ export const tr = {
     openMonth: (title: string) => `${title} tablosunu aç`,
     yearTotal: "Yıl",
     cumulative: "Yıl içi toplam",
-    yearNote:
-      "Geçen aylar gerçekleşen, bu ay ve sonrası planlı kalemlerle beklenen tutardır (eğik yazı). Değişken harcama tahmini dahil değil. Bir aya tıklayınca o ayın tablosu açılır.",
     budgetPrompt: "Aylık harcama bütçeni yaz, günde ne kadar harcayabileceğini göstereyim",
     budgetSaved: "Aylık harcama bütçesi kaydedildi.",
     budgetLabel: "Aylık harcama bütçesi",
@@ -735,13 +720,20 @@ export const tr = {
     pasteFailed: "Pano okunamadı; Ctrl V ile yapıştır.",
   },
   giris: {
-    /** Hızlı girişte ödeme yolu; hesap adı değil, nasıl ödendiği. */
+    /** Ödeme yolu (hızlı giriş, pencereler, senaryo); hesap adı değil, nasıl ödendiği. */
     payMethod: "Ödeme yolu",
+    /** Gelirde aynı üçlü: paranın nereye geldiği. */
+    incomeMethod: "Geliş yolu",
     methods: { cash: "Nakit", debit: "Kart", credit: "Kredi" },
     methodTitles: {
       cash: "Nakit",
       debit: "Banka kartı: para banka hesabından çıkar",
       credit: "Kredi kartı: ekstreyle ödenir",
+    },
+    incomeTitles: {
+      cash: "Nakit: eline geçer",
+      debit: "Kart: banka hesabına yatar",
+      credit: "Kredi: kredi kartına yatar (ör. iade)",
     },
     noAccount: {
       cash: "Nakit hesabı yok. Ayarlar › Hesaplar'dan ekleyebilirsin.",
@@ -947,7 +939,7 @@ export const tr = {
       item: "Kalem",
       rhythm: "Tekrar",
       next: "Sıradaki",
-      account: "Hesap",
+      method: "Ödeme yolu",
       amount: "Tutar",
     },
     kpiExpense: "Aylık düzenli gider",
@@ -960,7 +952,7 @@ export const tr = {
     kpiSubsNone: "abonelik yok",
     perMonth: (amount: string) => `ayda ${amount}`,
     next12: (amount: string) => `12 ayda ${amount}`,
-    noAccount: "Hesap yok",
+    noMethod: "Seçilmedi",
   },
   /** Defter (Faz 10 görünümü): başlık, üst kartlar, hareket akışı, hızlı giriş. */
   defter2: {
@@ -984,6 +976,7 @@ export const tr = {
     opening: "Ay başı",
     openingForecast: "Ay başı tahmini",
     outOfRange: "Tahmin bu aya uzanmıyor",
+    beforeOpening: "Hesaplar henüz açılmamıştı",
     accounts: (n: number) => `${n} hesap`,
     income: "Gelir",
     expense: "Gider",

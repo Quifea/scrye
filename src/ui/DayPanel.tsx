@@ -380,7 +380,7 @@ function Row({
       <span
         className={cn(
           "shrink-0 font-bold whitespace-nowrap",
-          amount > 0 && !muted && "text-yosun",
+          !muted && (amount > 0 ? "text-yosun" : amount < 0 && "text-muhur-acik"),
           muted && "text-soluk font-semibold",
           struck && "line-through",
         )}

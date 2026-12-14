@@ -57,7 +57,8 @@ export interface SegOption<T extends string> {
 
 /**
  * Yuvarlak bölmeli seçici (Base UI ToggleGroup): seçili bölme kart içi yüzeyde, ince çizgili.
- * `full` tüm genişliği eşit bölmelerle doldurur.
+ * `full` tüm genişliği eşit bölmelerle doldurur. `value` boşsa hiçbir bölme seçili değildir
+ * (ör. hesabı silinmiş kaydın ödeme yolu).
  */
 export function Segmented<T extends string>({
   value,
@@ -67,20 +68,23 @@ export function Segmented<T extends string>({
   full,
   size = "md",
   className,
+  id,
   "data-testid": testId,
 }: {
-  value: T;
+  value: T | undefined;
   onChange: (v: T) => void;
   options: readonly SegOption<T>[];
   label: string;
   full?: boolean;
   size?: "sm" | "md";
   className?: string;
+  id?: string;
   "data-testid"?: string;
 }) {
   return (
     <ToggleGroup
-      value={[value]}
+      id={id}
+      value={value === undefined ? [] : [value]}
       onValueChange={(v: string[]) => v[0] && onChange(v[0] as T)}
       aria-label={label}
       spacing={0}

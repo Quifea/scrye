@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import type { Account, Transaction } from "@/storage";
 import {
   accountForMethod,
+  accountOnMethod,
   availableMethods,
   defaultMethod,
+  initialAccount,
+  methodOfAccount,
   methodOfType,
   methodType,
   PAY_METHODS,
+  pickerMethods,
   resolveMethod,
 } from "./payMethod";
 
@@ -104,5 +108,54 @@ describe("resolveMethod", () => {
   it("hesabı kalmayan yol varsayılana döner", () => {
     expect(resolveMethod(data, "credit")).toBe("cash");
     expect(resolveMethod(data, undefined)).toBe("cash");
+  });
+});
+
+describe("pencere seçicisi", () => {
+  const accounts = [NAKIT, MAAS, ORTAK, KREDI];
+
+  it("methodOfAccount: hesabın türünden yol; boş ya da silinmiş hesapta undefined", () => {
+    expect(methodOfAccount(accounts, "ortak")).toBe("debit");
+    expect(methodOfAccount(accounts, "kredi")).toBe("credit");
+    expect(methodOfAccount(accounts, undefined)).toBeUndefined();
+    expect(methodOfAccount(accounts, "silinen")).toBeUndefined();
+  });
+
+  it("accountOnMethod: hesap seçilen yolun türündeyse korunur (ikinci banka hesabı)", () => {
+    expect(accountOnMethod(accounts, "ortak", "debit")).toBe("ortak");
+    expect(accountOnMethod(accounts, "kredi", "credit")).toBe("kredi");
+  });
+
+  it("accountOnMethod: yol değişince o türün ilk hesabı; o türde hesap yoksa undefined", () => {
+    expect(accountOnMethod(accounts, "ortak", "cash")).toBe("nakit");
+    expect(accountOnMethod(accounts, "nakit", "debit")).toBe("maas");
+    expect(accountOnMethod(accounts, undefined, "credit")).toBe("kredi");
+    expect(accountOnMethod(accounts, "silinen", "debit")).toBe("maas");
+    expect(accountOnMethod([NAKIT], "nakit", "credit")).toBeUndefined();
+  });
+
+  it("pickerMethods: hesabı olmayan yol gizli; hiç hesap yoksa seçici yok", () => {
+    expect(pickerMethods(accounts, "maas")).toEqual(["cash", "debit", "credit"]);
+    expect(pickerMethods([NAKIT, KREDI], "nakit")).toEqual(["cash", "credit"]);
+    expect(pickerMethods([], undefined)).toEqual([]);
+  });
+
+  it("pickerMethods: tek yol ve kayıt o yolda ise seçici yok; kayıt hesapsızsa tek yol görünür", () => {
+    expect(pickerMethods([MAAS, ORTAK], "ortak")).toEqual([]);
+    expect(pickerMethods([MAAS], undefined)).toEqual(["debit"]);
+    expect(pickerMethods([MAAS], "silinen")).toEqual(["debit"]);
+  });
+
+  it("initialAccount: elle gider hızlı girişle aynı varsayılan", () => {
+    expect(initialAccount({ accounts, transactions: [] }, "expense")).toBe("nakit");
+    const transactions = [tx("2026-12-05", "kredi")];
+    expect(initialAccount({ accounts, transactions }, "expense")).toBe("kredi");
+  });
+
+  it("initialAccount: gelir ve planlı kalem Kart (ilk banka hesabı); banka yoksa varsayılan", () => {
+    expect(initialAccount({ accounts, transactions: [] }, "income")).toBe("maas");
+    expect(initialAccount({ accounts, transactions: [] }, "expense", true)).toBe("maas");
+    expect(initialAccount({ accounts: [KREDI, NAKIT], transactions: [] }, "income")).toBe("nakit");
+    expect(initialAccount({ accounts: [], transactions: [] }, "income")).toBeUndefined();
   });
 });

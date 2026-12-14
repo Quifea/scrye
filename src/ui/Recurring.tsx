@@ -19,6 +19,7 @@ import {
 } from "./ledger";
 import { dayMonth, describeRule, fullDate, money, moneyShort } from "./model";
 import { useT } from "@/i18n/react";
+import type { PayMethod } from "./payMethod";
 import { recurringIsEmpty } from "./firstRun";
 import { useFeatures } from "./features";
 import { ItemIcon } from "./ItemIcon";
@@ -316,7 +317,7 @@ function TableHead() {
       <span>{c.item}</span>
       <span className={WIDE}>{c.rhythm}</span>
       <span className={WIDE}>{c.next}</span>
-      <span className={WIDE}>{c.account}</span>
+      <span className={WIDE}>{c.method}</span>
       <span className="text-right">{c.amount}</span>
     </div>
   );
@@ -352,16 +353,16 @@ function Pips({ paid, count }: { paid: number; count: number }) {
   );
 }
 
-/** Hesap hapı: kalemin ödendiği hesap. */
-function AccountChip({ name }: { name?: string }) {
-  const k = useT().takvim2;
-  if (!name) return <span className="text-soluk-2 text-xs">{k.noAccount}</span>;
+/** Ödeme yolu hapı: Nakit / Kart / Kredi (hesap adı değil). */
+function MethodChip({ method, income }: { method?: PayMethod; income?: boolean }) {
+  const t = useT();
+  if (!method) return <span className="text-soluk-2 text-xs">{t.takvim2.noMethod}</span>;
   return (
     <span
       className="text-soluk max-w-full truncate rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-      title={name}
+      title={(income ? t.giris.incomeTitles : t.giris.methodTitles)[method]}
     >
-      {name}
+      {t.giris.methods[method]}
     </span>
   );
 }
@@ -475,7 +476,7 @@ function ItemLine({
           {next}
         </span>
         <span className={cn("flex min-w-0", WIDE)}>
-          <AccountChip name={row.accountName} />
+          <MethodChip method={row.method} income={income} />
         </span>
         <span className="flex flex-col items-end">
           <span className={cn("text-[14.5px] font-bold whitespace-nowrap", income && "text-yosun")}>
@@ -517,7 +518,7 @@ function PurchaseLine({ p, style }: { p: InstallmentPurchase; style: IconStyle }
       </span>
       <span className={cn("text-soluk text-[13px]", WIDE)}>{next}</span>
       <span className={cn("flex min-w-0", WIDE)}>
-        <AccountChip name={p.accountName} />
+        <MethodChip method={p.method} />
       </span>
       <span className="flex flex-col items-end">
         <span className="text-[14.5px] font-bold whitespace-nowrap">{money(-p.per)}</span>

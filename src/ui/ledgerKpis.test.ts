@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Kurus } from "@/core";
 import type { Account, RuleItem, ScryeData, Transaction } from "@/storage";
 import { monthLedger } from "./ledger";
-import { balanceKpi, forecastDaysFor, monthKpis, percentOf } from "./ledgerKpis";
+import { balanceKnown, balanceKpi, forecastDaysFor, monthKpis, percentOf } from "./ledgerKpis";
 import { buildForecast, currentBalance } from "./model";
 
 const TODAY = "2026-12-13";
@@ -140,6 +140,56 @@ describe("balanceKpi", () => {
       main: 1_000_000 + 3_000_000,
       sub: 1_000_000,
       daysLeft: 0,
+    });
+  });
+
+  it("kapanmış ay: hesabın açılış bakiyesi açılış tarihinden önce sayılmaz", () => {
+    // Banka 10 Kasım açıldı; nakit tarihsiz (her gün sayılır). Kasım 20 harcaması.
+    const BANKA: Account = {
+      id: "banka",
+      name: "Banka",
+      type: "bank",
+      openingBalance: 500_000,
+      openingDate: "2026-11-10",
+    };
+    const spend: Transaction = { id: "s", date: "2026-11-20", kind: "expense", amount: 50_000 };
+    const d = { ...makeData([], [spend]), accounts: [NAKIT, BANKA] };
+    expect(balanceKpi(d, null, "2026-11", TODAY)).toMatchObject({
+      main: 1_000_000 + 500_000 - 50_000,
+      sub: 1_000_000, // 31 Ekim: banka henüz yok
+    });
+    expect(balanceKpi(d, null, "2026-10", TODAY)).toMatchObject({
+      main: 1_000_000,
+      sub: 1_000_000,
+    });
+    // Açılış günü sayılır.
+    expect(currentBalance(d, "2026-11-10")).toBe(1_500_000);
+    expect(currentBalance(d, "2026-11-09")).toBe(1_000_000);
+  });
+
+  it("kapanmış ay: hiçbir hesap açılmamış ve işlem yoksa bakiye bilinmez (null)", () => {
+    const BANKA: Account = {
+      id: "banka",
+      name: "Banka",
+      type: "bank",
+      openingBalance: 500_000,
+      openingDate: "2026-12-01",
+    };
+    const d = { ...makeData([], []), accounts: [BANKA] };
+    expect(balanceKpi(d, null, "2026-10", TODAY)).toMatchObject({ main: null, sub: null });
+    // Kasım: ay sonu hâlâ açılıştan önce; Aralık açılışı yalnız bu ayda.
+    expect(balanceKpi(d, null, "2026-11", TODAY)).toMatchObject({ main: null, sub: null });
+    expect(balanceKnown(d, "2026-12-01")).toBe(true);
+    expect(balanceKnown(d, "2026-11-30")).toBe(false);
+    // Açılıştan önce kayıtlı işlem (ör. sonradan işaretlenen kira) bilinmeyeni bilinir kılmaz.
+    const early: Transaction = { id: "e", date: "2026-11-05", kind: "expense", amount: 10_000 };
+    const withTx = { ...d, transactions: [early] };
+    expect(balanceKpi(withTx, null, "2026-11", TODAY)).toMatchObject({ main: null, sub: null });
+    // Açılış bakiyesi hiç yoksa bakiye işlemlerden: ilk işlemden itibaren bilinir.
+    const noOpening = { ...withTx, accounts: [{ id: "n", name: "Nakit", type: "cash" as const }] };
+    expect(balanceKpi(noOpening, null, "2026-11", TODAY)).toMatchObject({
+      main: -10_000,
+      sub: null,
     });
   });
 

@@ -1,17 +1,20 @@
 /**
  * Defter > Hareketler: seçili ayın kayıtlı işlemleri ve ödenmemiş planlı kalemleri, güne göre.
  * Bekleyenler en üstte ("Önümüzdeki günler"), sonra gerçekleşenler en yeni gün önce; her günün
- * neti sağda. Kayıtlı işleme tıklayınca düzenleme penceresi açılır; sağ tık menüsü düzenle, sil,
- * "ödendi" ve tutarı kopyala (AppContextMenu). Hesap `ledger.ts`
- * `monthFeed` (Defter'in ay tablosuyla aynı sayım); renkler `monthSummary.ts` `categoryColors`.
+ * neti sağda. Kayıtlı işleme tıklayınca düzenleme penceresi açılır; günü gelmiş planlı tekrarda
+ * Takvim'deki gibi "Ödendi/Geldi" düğmesi durur; sağ tık menüsü düzenle, sil, "ödendi" ve tutarı
+ * kopyala (AppContextMenu). Hesap `ledger.ts` `monthFeed` (Defter'in ay tablosuyla aynı sayım);
+ * renkler `monthSummary.ts` `categoryColors`.
  */
 import { useMemo } from "react";
 import { addDays, type IsoDate, type Kurus } from "@/core";
 import type { ScryeData, Transaction } from "@/storage";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
+import { Check } from "lucide-react";
 import {
   categoryLabel,
+  feedPayable,
   filterFeed,
   monthFeed,
   UNCATEGORIZED,
@@ -31,12 +34,15 @@ export function MonthMovements({
   today,
   filter,
   onEditTx,
+  onPay,
 }: {
   data: ScryeData;
   month: string;
   today: IsoDate;
   filter: FeedFilter;
   onEditTx: (t: Transaction) => void;
+  /** Günü gelmiş planlı tekrarı tek tıkla "Ödendi/Geldi" yapar; yoksa (salt okunur) düğme yok. */
+  onPay?: (e: FeedEntry) => void;
 }) {
   const t = useT();
   const d = t.defter2;
@@ -79,6 +85,7 @@ export function MonthMovements({
       .filter(Boolean)
       .join(" · ");
     const amount = money(e.amount, { signed: true });
+    const payable = onPay !== undefined && feedPayable(e, today);
     const body = (
       <>
         <CategoryBadge
@@ -109,10 +116,23 @@ export function MonthMovements({
           <span className="text-soluk block truncate text-[12.5px]">{sub}</span>
         </span>
         <PayChip accounts={data.accounts} accountId={e.accountId} />
+        {payable && (
+          <button
+            type="button"
+            onClick={() => onPay!(e)}
+            className="bg-pirinc text-vurgu-yazi inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-opacity hover:opacity-90 focus-visible:outline-2"
+            aria-label={t.takvim2.payAria(title, e.kind === "income")}
+            data-testid="ledger-pay"
+          >
+            <Check className="size-3.5" strokeWidth={2.6} />
+            {t.takvim2.pay(e.kind === "income")}
+          </button>
+        )}
         <span
           className={cn(
             "min-w-26 text-right text-[15px] font-bold whitespace-nowrap",
-            isPlanned ? "text-soluk" : e.amount > 0 && "text-yosun",
+            // Gerçekleşen gider kırmızı, gelir yeşil; bekleyen satır soluk kalır.
+            isPlanned ? "text-soluk" : e.amount > 0 ? "text-yosun" : "text-muhur-acik",
           )}
         >
           {amount}
@@ -130,8 +150,12 @@ export function MonthMovements({
           nominal: e.status !== "done" ? e.key.slice(e.key.indexOf("|") + 1) : undefined,
           title,
         };
-    const cls =
-      "-mx-2 grid w-[calc(100%+1rem)] grid-cols-[38px_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-lg px-2 py-2 text-left";
+    const cls = cn(
+      "-mx-2 grid w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 py-2 text-left",
+      payable
+        ? "grid-cols-[38px_minmax(0,1fr)_auto_auto_auto]"
+        : "grid-cols-[38px_minmax(0,1fr)_auto_auto]",
+    );
     return (
       <li key={e.key} onContextMenu={menu(target)}>
         {e.tx ? (
