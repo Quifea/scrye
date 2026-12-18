@@ -2,6 +2,10 @@
  * Scrye arayüzünün girişi: klasör yoksa seçim, veri yoksa ilk kurulum, sonra Almanak.
  */
 import { Toaster } from "sonner";
+// Sonner stilini çalışma anında <style> ile ekler; Tauri release CSP'sine nonce koyduğu için
+// 'unsafe-inline' yok sayılır ve o etiket engellenir (bildirimler görünmez, 12-18). Dosya olarak
+// pakete girince 'self' kaynağından yüklenir.
+import "sonner/dist/styles.css";
 import { Button } from "@/components/ui/button";
 import { ChooseFolder, Setup } from "./ui/Onboarding";
 import { Shell } from "./ui/Shell";
