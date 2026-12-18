@@ -87,31 +87,59 @@ pub fn ai_key_delete() -> Result<(), String> {
     }
 }
 
+/// Lucide'den uygun hazır simge adları: modelin ham metni (ör. "pizza, slice, utensils").
+/// Arayüz adları kendi Lucide listesiyle doğrular; bilinmeyen ad atılır. Hata kodları `ai_icon` gibi.
+const NAMES_INSTRUCTION: &str = "You pick icons from the Lucide icon set (lucide.dev) for a \
+personal finance app category. The user describes the category, possibly in Turkish. Reply \
+with ONLY up to 5 existing Lucide icon names in kebab-case, best match first, separated by \
+commas, nothing else. Prefer the literal object (\"pizza\" -> pizza), then close alternatives.";
+
+#[tauri::command]
+pub async fn ai_icon_names(prompt: String) -> Result<String, String> {
+    let prompt = clean_prompt(prompt)?;
+    let body = json!({
+        "systemInstruction": { "parts": [{ "text": NAMES_INSTRUCTION }] },
+        "contents": [{ "role": "user", "parts": [{ "text": prompt }] }],
+        "generationConfig": { "temperature": 0.2, "maxOutputTokens": 1024 },
+    });
+    generate(&body).await
+}
+
 /// Tariften simge ister; modelin ham metnini döner (arayüz temizler). Hata kodları:
 /// `key_missing`, `prompt`, `key_invalid`, `quota`, `network`, `empty`, `http:<durum>`.
 #[tauri::command]
 pub async fn ai_icon(prompt: String) -> Result<String, String> {
+    let prompt = clean_prompt(prompt)?;
+    let body = json!({
+        "systemInstruction": { "parts": [{ "text": INSTRUCTION }] },
+        "contents": contents(&prompt),
+        // Arayüz aynı tarifi birkaç kez ister (aday seçimi): çeşitlilik için sıcaklık yüksek.
+        "generationConfig": { "temperature": 0.9, "maxOutputTokens": 4096 },
+    });
+    generate(&body).await
+}
+
+fn clean_prompt(prompt: String) -> Result<String, String> {
     let prompt = prompt.trim().to_string();
     if prompt.is_empty() || prompt.chars().count() > 200 {
         return Err("prompt".into());
     }
+    Ok(prompt)
+}
+
+/// Gemini'ye tek istek; model bulunamazsa (404) sıradakini dener.
+async fn generate(body: &Value) -> Result<String, String> {
     let key = read_key()?.ok_or("key_missing")?;
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .build()
         .map_err(|_| "network")?;
-    let body = json!({
-        "systemInstruction": { "parts": [{ "text": INSTRUCTION }] },
-        "contents": contents(&prompt),
-        // Arayüz aynı tarifi üç kez ister (aday seçimi): çeşitlilik için sıcaklık yüksek.
-        "generationConfig": { "temperature": 0.9, "maxOutputTokens": 4096 },
-    });
     let mut last = String::from("network");
     for model in MODELS {
         let res = client
             .post(format!("{ENDPOINT}/{model}:generateContent"))
             .header("x-goog-api-key", &key)
-            .json(&body)
+            .json(body)
             .send()
             .await
             .map_err(|_| "network")?;

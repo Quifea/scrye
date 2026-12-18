@@ -10,14 +10,38 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { AI_AVAILABLE, AiError, aiIcon, aiKeyDelete, aiKeySet, aiKeyStatus } from "./aiBridge";
+import {
+  AI_AVAILABLE,
+  AiError,
+  aiIcon,
+  aiIconNames,
+  aiKeyDelete,
+  aiKeySet,
+  aiKeyStatus,
+} from "./aiBridge";
 import { customIconSvg } from "./customIcons";
 import { sanitizeIconSvg } from "./iconSvg";
+import { iconNodeToSvg, parseIconNames } from "./lucidePick";
 
 type Dict = ReturnType<typeof useT>;
 
-/** Bir "Çiz"de istenen aday sayısı (ücretsiz kotada dakikada ~15 istek; 3 rahat). */
-const CANDIDATES = 3;
+/**
+ * Bir "Çiz"de: model önce hazır Lucide simgelerinden en çok 3 tanesini önerir (tanınırlık
+ * yüksek, stil uygulamayla aynı), yanında DRAWN kez de kendisi çizer. Toplam istek 1 + DRAWN
+ * (ücretsiz kotada dakikada ~15 istek; rahat).
+ */
+const DRAWN = 2;
+
+/** Hazır simge adayları; Lucide verisi ilk kullanımda tek parça olarak yüklenir. */
+async function lucideCandidates(prompt: string): Promise<string[]> {
+  const [text, { default: icons }] = await Promise.all([
+    aiIconNames(prompt),
+    import("virtual:lucide-icons"),
+  ]);
+  return parseIconNames(text, (n) => Object.hasOwn(icons, n)).map((n) =>
+    sanitizeIconSvg(iconNodeToSvg(icons[n]!)),
+  );
+}
 
 function errorText(t: Dict, err: unknown): string {
   const e = t.ai.errors;
@@ -144,13 +168,12 @@ export function AiIconGroup({
     setBusy(true);
     setError(null);
     try {
-      // Aynı tarif CANDIDATES kez, paralel: model her seferinde farklı çizer, kullanıcı seçer.
-      const results = await Promise.allSettled(
-        Array.from({ length: CANDIDATES }, async () => sanitizeIconSvg(await aiIcon(p))),
-      );
-      const svgs = [
-        ...new Set(results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))),
-      ];
+      // Paralel: hazır simgeler önce, sonra modelin çizimleri; kullanıcı seçer.
+      const results = await Promise.allSettled([
+        lucideCandidates(p),
+        ...Array.from({ length: DRAWN }, async () => [sanitizeIconSvg(await aiIcon(p))]),
+      ]);
+      const svgs = [...new Set(results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])))];
       if (svgs.length === 0) throw (results[0] as PromiseRejectedResult).reason;
       setPreview({ prompt: p, svgs });
       setPicked(0);

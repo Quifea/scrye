@@ -506,8 +506,24 @@ async function main() {
   await page.getByTestId("ai-key").waitFor({ timeout: STEP_TIMEOUT });
   await page.getByTestId("ai-key").scrollIntoViewIfNeeded();
   await page.screenshot({ path: join(OUT, "17-yapay-zeka.png") });
+  // Yapay zekâ komutlarının pencere izni var mı: boş tarif ağa çıkmadan "prompt" döner;
+  // izin eksikse Tauri başka bir hata verir (12-18 dersi).
+  for (const cmd of ["ai_icon", "ai_icon_names"]) {
+    const err = await page.evaluate(async (c) => {
+      const w = window as unknown as {
+        __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> };
+      };
+      try {
+        await w.__TAURI_INTERNALS__.invoke(c, { prompt: " " });
+        return "ok";
+      } catch (e) {
+        return String(e);
+      }
+    }, cmd);
+    if (err !== "prompt") throw new Error(`${cmd} izni/doğrulaması beklenmedik: ${err}`);
+  }
   ok(
-    "12 ay tablosu Maaş dönemi'ne göre 15 → 14 satırlarıyla açıldı, ay başına döndü; Ayarlar'da yapay zekâ anahtarı bölümü",
+    "12 ay tablosu Maaş dönemi'ne göre 15 → 14 satırlarıyla açıldı, ay başına döndü; Ayarlar'da yapay zekâ anahtarı bölümü, ai_icon ve ai_icon_names çağrılabiliyor",
   );
 
   await browser.close().catch(() => {});

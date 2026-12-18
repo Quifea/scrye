@@ -28,6 +28,7 @@ pub fn run() {
             ai::ai_key_set,
             ai::ai_key_delete,
             ai::ai_icon,
+            ai::ai_icon_names,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

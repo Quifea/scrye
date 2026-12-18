@@ -55,3 +55,5 @@ export const aiKeySet = (key: string) => call<void>("ai_key_set", { key });
 export const aiKeyDelete = () => call<void>("ai_key_delete");
 /** Modelin ham metni; çağıran `sanitizeIconSvg` ile temizler. */
 export const aiIcon = (prompt: string) => call<string>("ai_icon", { prompt });
+/** Tarife uyan Lucide adları, modelin ham metni; çağıran `parseIconNames` ile doğrular. */
+export const aiIconNames = (prompt: string) => call<string>("ai_icon_names", { prompt });

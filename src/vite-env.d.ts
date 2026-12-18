@@ -8,3 +8,9 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+declare module "virtual:lucide-icons" {
+  /** Lucide simge adı → çizim düğümleri (`vite.config.ts` `lucideIcons`). */
+  const icons: Record<string, [string, Record<string, string>][]>;
+  export default icons;
+}

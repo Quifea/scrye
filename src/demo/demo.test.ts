@@ -88,8 +88,9 @@ describe("masaüstü paketi", () => {
     if (!existsSync(dir)) return;
     for (const name of readdirSync(dir).filter((n) => n.endsWith(".js"))) {
       const js = readFileSync(join(dir, name), "utf8");
-      expect(js).not.toContain("Veriler sahte");
-      expect(js).not.toContain("Demo (tarayıcı");
+      // Demo metinleri ortak TR/EN sözlüğünde durur (her pakette); bu yüzden yalnız demoya
+      // özgü koda bakılır: şerit bileşeni.
+      expect(js).not.toContain("demo-banner");
     }
   });
 });
