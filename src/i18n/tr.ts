@@ -343,17 +343,25 @@ export const tr = {
     sectionLabel: "Dönem takvimleri",
     calendarLabel: (name: string, range: string) => `${name}, ${range}`,
     autoName: {
-      monthly: (day: number) => `${day}-${day} dönemi`,
+      monthly: (day: number) => (day === 1 ? "Takvim ayı" : `${day}-${day - 1} dönemi`),
       biweekly: "2 haftalık dönem",
       custom: "Özel aralık",
     },
     kind: { monthly: "Aylık dönem", biweekly: "2 hafta", custom: "Özel aralık" },
+    kindDesc: {
+      monthly: "Her ay seçtiğin günden başlar, sonraki ayın bir önceki gününde biter.",
+      biweekly: "Seçtiğin tarihten başlayan 14 günlük bloklar; sürekli tekrar eder.",
+      custom: "Bir kerelik: belirli iki tarih arası, tekrar etmez.",
+    },
     kindLabel: "Dönem türü",
+    preview: (range: string) => `Bu dönem: ${range}`,
     name: "Ad",
     namePlaceholder: "Ör. Maaş dönemi",
     day: "Başlangıç günü",
     dayHint: (day: number) =>
-      `Ayın ${day}. günü ile sonraki ayın ${day}. günü arası, iki gün de dahil.`,
+      day === 1
+        ? "Ayın 1'i ile son günü arası, iki gün de dahil."
+        : `Ayın ${day}. günü ile sonraki ayın ${day - 1}. günü arası, iki gün de dahil.`,
     dayInvalid: "1 ile 31 arasında bir gün yaz.",
     anchor: "İlk dönemin başlangıcı",
     anchorHint: "14 günlük dönemler bu günden başlayarak ileri geri sayılır.",

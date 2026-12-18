@@ -60,10 +60,8 @@ export interface AheadSummary {
 export function aheadPeriods(today: IsoDate, startDay = 1): Period[] {
   const spec = { kind: "monthly", day: startDay } as const;
   const first = periodAt(spec, today);
-  return Array.from({ length: AHEAD_MONTHS }, (_, i) => {
-    const p = shiftPeriod(spec, first, i);
-    return { start: p.start, end: addDays(p.end, -1) };
-  });
+  // Aylık dönem takvimiyle aynı kural (`periods.ts`): bitiş sonraki dönemin bir önceki günü.
+  return Array.from({ length: AHEAD_MONTHS }, (_, i) => shiftPeriod(spec, first, i));
 }
 
 /** 12 dönemi kapsayan tahmin için gün sayısı: bugünden son dönemin son gününe kadar. */

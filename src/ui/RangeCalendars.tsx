@@ -402,6 +402,7 @@ function RangeDialog({
         : start <= end
           ? { kind, start, end }
           : { kind, start: end, end: start };
+  const preview = spec && spec.kind !== "custom" ? periodText(periodAt(spec, today), today) : null;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -443,6 +444,13 @@ function RangeDialog({
             }))}
             data-testid="range-kind"
           />
+          <p
+            id="range-kind-desc"
+            className="text-soluk -mt-2 text-[12.5px]"
+            data-testid="range-kind-desc"
+          >
+            {tr.kindDesc[kind]}
+          </p>
           {kind === "monthly" && (
             <Field label={tr.day} id="range-day">
               <Input
@@ -461,6 +469,11 @@ function RangeDialog({
               >
                 {dayOk ? tr.dayHint(day) : tr.dayInvalid}
               </p>
+              {preview && (
+                <p className="text-[12.5px] font-medium" data-testid="range-preview">
+                  {tr.preview(preview)}
+                </p>
+              )}
             </Field>
           )}
           {kind === "biweekly" && (
@@ -473,6 +486,11 @@ function RangeDialog({
                 today={today}
               />
               <p className="text-soluk text-[12.5px]">{tr.anchorHint}</p>
+              {preview && (
+                <p className="text-[12.5px] font-medium" data-testid="range-preview">
+                  {tr.preview(preview)}
+                </p>
+              )}
             </Field>
           )}
           {kind === "custom" && (

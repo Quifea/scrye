@@ -1,5 +1,5 @@
 /**
- * Dönem takvimi ve dönem özeti: aylık (gün D'den sonraki ayın D'sine, iki uç dahil),
+ * Dönem takvimi ve dönem özeti: aylık (gün D'den sonraki dönemin başlangıcından bir gün öncesine, iki uç dahil),
  * iki haftalık (14 günlük çakışmasız bloklar) ve özel tarih aralıkları.
  *
  * Saf modüldür: React, DOM ya da JS Date bilmez; tüm tarih işlemleri `@/core` üstündendir.
@@ -86,7 +86,7 @@ function clampedMonthDate(year: number, month: number, day: number): IsoDate {
 function monthlyPeriod(year: number, month: number, day: number): Period {
   const start = clampedMonthDate(year, month, day);
   const next = addMonthsToYearMonth(year, month, 1);
-  const end = clampedMonthDate(next.year, next.month, day);
+  const end = addDays(clampedMonthDate(next.year, next.month, day), -1);
   return { start, end };
 }
 

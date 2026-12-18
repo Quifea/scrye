@@ -320,17 +320,25 @@ export const en: Dict = {
     sectionLabel: "Period calendars",
     calendarLabel: (name: string, range: string) => `${name}, ${range}`,
     autoName: {
-      monthly: (day: number) => `${day}–${day} period`,
+      monthly: (day: number) => (day === 1 ? "Calendar month" : `${day}–${day - 1} period`),
       biweekly: "Two-week period",
       custom: "Custom range",
     },
     kind: { monthly: "Monthly period", biweekly: "2 weeks", custom: "Custom range" },
+    kindDesc: {
+      monthly: "Starts on your chosen day every month and ends the day before it next month.",
+      biweekly: "Back-to-back 14-day blocks from your chosen date; repeats.",
+      custom: "One-off: a fixed range between two dates, does not repeat.",
+    },
     kindLabel: "Period type",
+    preview: (range: string) => `This period: ${range}`,
     name: "Name",
     namePlaceholder: "e.g. Pay period",
     day: "Start day",
     dayHint: (day: number) =>
-      `From day ${day} of a month to day ${day} of the next, both included.`,
+      day === 1
+        ? "From the 1st to the last day of the month, both included."
+        : `From day ${day} of a month to day ${day - 1} of the next, both included.`,
     dayInvalid: "Enter a day from 1 to 31.",
     anchor: "First period starts",
     anchorHint: "Two-week periods are counted forwards and backwards from this day.",

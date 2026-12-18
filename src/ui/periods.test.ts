@@ -27,29 +27,29 @@ describe("aylık dönem (D=15)", () => {
   const spec: RangeSpec = { kind: "monthly", day: 15 };
 
   it("periodAt: 14, 15 ve 16. günler ile sonraki ayın 15'i", () => {
-    expect(periodAt(spec, "2026-12-14")).toEqual({ start: "2026-11-15", end: "2026-12-15" });
-    expect(periodAt(spec, "2026-12-15")).toEqual({ start: "2026-12-15", end: "2027-01-15" });
-    expect(periodAt(spec, "2026-12-16")).toEqual({ start: "2026-12-15", end: "2027-01-15" });
-    expect(periodAt(spec, "2027-01-15")).toEqual({ start: "2027-01-15", end: "2027-02-15" });
+    expect(periodAt(spec, "2026-12-14")).toEqual({ start: "2026-11-15", end: "2026-12-14" });
+    expect(periodAt(spec, "2026-12-15")).toEqual({ start: "2026-12-15", end: "2027-01-14" });
+    expect(periodAt(spec, "2026-12-16")).toEqual({ start: "2026-12-15", end: "2027-01-14" });
+    expect(periodAt(spec, "2027-01-15")).toEqual({ start: "2027-01-15", end: "2027-02-14" });
   });
 
   it("shiftPeriod: +1, -1, 0 ve yıl geçişinde +12", () => {
     const dec = periodAt(spec, "2026-12-15");
-    expect(shiftPeriod(spec, dec, 0)).toEqual({ start: "2026-12-15", end: "2027-01-15" });
-    expect(shiftPeriod(spec, dec, 1)).toEqual({ start: "2027-01-15", end: "2027-02-15" });
-    expect(shiftPeriod(spec, dec, -1)).toEqual({ start: "2026-11-15", end: "2026-12-15" });
-    expect(shiftPeriod(spec, dec, 12)).toEqual({ start: "2027-12-15", end: "2028-01-15" });
-    expect(shiftPeriod(spec, dec, -12)).toEqual({ start: "2025-12-15", end: "2026-01-15" });
+    expect(shiftPeriod(spec, dec, 0)).toEqual({ start: "2026-12-15", end: "2027-01-14" });
+    expect(shiftPeriod(spec, dec, 1)).toEqual({ start: "2027-01-15", end: "2027-02-14" });
+    expect(shiftPeriod(spec, dec, -1)).toEqual({ start: "2026-11-15", end: "2026-12-14" });
+    expect(shiftPeriod(spec, dec, 12)).toEqual({ start: "2027-12-15", end: "2028-01-14" });
+    expect(shiftPeriod(spec, dec, -12)).toEqual({ start: "2025-12-15", end: "2026-01-14" });
   });
 
-  it("ardışık aylık dönemler tam bir gün paylaşır", () => {
+  it("ardışık aylık dönemler gün paylaşmaz", () => {
     let current = periodAt(spec, "2026-12-15");
     for (let i = 0; i < 12; i++) {
       const next = shiftPeriod(spec, current, 1);
       const currentDays = new Set(periodDays(current));
       const shared = periodDays(next).filter((d) => currentDays.has(d));
-      expect(shared).toEqual([current.end]);
-      expect(current.end).toBe(next.start);
+      expect(shared).toEqual([]);
+      expect(next.start).toBe(addDays(current.end, 1));
       current = next;
     }
   });
@@ -59,33 +59,33 @@ describe("aylık dönem (D=31 sıkıştırma)", () => {
   const spec: RangeSpec = { kind: "monthly", day: 31 };
 
   it("Şubat ve artık yıl 2028-02-29 sıkıştırması", () => {
-    expect(periodAt(spec, "2027-01-31")).toEqual({ start: "2027-01-31", end: "2027-02-28" });
-    expect(periodAt(spec, "2027-02-27")).toEqual({ start: "2027-01-31", end: "2027-02-28" });
-    expect(periodAt(spec, "2027-02-28")).toEqual({ start: "2027-02-28", end: "2027-03-31" });
+    expect(periodAt(spec, "2027-01-31")).toEqual({ start: "2027-01-31", end: "2027-02-27" });
+    expect(periodAt(spec, "2027-02-27")).toEqual({ start: "2027-01-31", end: "2027-02-27" });
+    expect(periodAt(spec, "2027-02-28")).toEqual({ start: "2027-02-28", end: "2027-03-30" });
 
-    expect(periodAt(spec, "2028-01-31")).toEqual({ start: "2028-01-31", end: "2028-02-29" });
-    expect(periodAt(spec, "2028-02-28")).toEqual({ start: "2028-01-31", end: "2028-02-29" });
-    expect(periodAt(spec, "2028-02-29")).toEqual({ start: "2028-02-29", end: "2028-03-31" });
+    expect(periodAt(spec, "2028-01-31")).toEqual({ start: "2028-01-31", end: "2028-02-28" });
+    expect(periodAt(spec, "2028-02-28")).toEqual({ start: "2028-01-31", end: "2028-02-28" });
+    expect(periodAt(spec, "2028-02-29")).toEqual({ start: "2028-02-29", end: "2028-03-30" });
   });
 
   it("Mart'tan geri ve Şubat'tan ileri kaydırınca D=31 korunur", () => {
     const mar = periodAt(spec, "2027-03-31");
-    expect(mar).toEqual({ start: "2027-03-31", end: "2027-04-30" });
+    expect(mar).toEqual({ start: "2027-03-31", end: "2027-04-29" });
 
     const feb = shiftPeriod(spec, mar, -1);
-    expect(feb).toEqual({ start: "2027-02-28", end: "2027-03-31" });
-    expect(shiftPeriod(spec, feb, 1)).toEqual({ start: "2027-03-31", end: "2027-04-30" });
-    expect(shiftPeriod(spec, feb, -1)).toEqual({ start: "2027-01-31", end: "2027-02-28" });
-    expect(shiftPeriod(spec, feb, 12)).toEqual({ start: "2028-02-29", end: "2028-03-31" });
+    expect(feb).toEqual({ start: "2027-02-28", end: "2027-03-30" });
+    expect(shiftPeriod(spec, feb, 1)).toEqual({ start: "2027-03-31", end: "2027-04-29" });
+    expect(shiftPeriod(spec, feb, -1)).toEqual({ start: "2027-01-31", end: "2027-02-27" });
+    expect(shiftPeriod(spec, feb, 12)).toEqual({ start: "2028-02-29", end: "2028-03-30" });
   });
 
-  it("D=31 ile ardışık dönemler de tam bir gün paylaşır", () => {
+  it("D=31 ile ardışık dönemler gün paylaşmaz", () => {
     let current = periodAt(spec, "2027-01-31");
     for (let i = 0; i < 15; i++) {
       const next = shiftPeriod(spec, current, 1);
       const currentSet = new Set(periodDays(current));
       const shared = periodDays(next).filter((d) => currentSet.has(d));
-      expect(shared).toEqual([current.end]);
+      expect(shared).toEqual([]);
       current = next;
     }
   });
@@ -94,13 +94,56 @@ describe("aylık dönem (D=31 sıkıştırma)", () => {
 describe("aylık dönem (D=1)", () => {
   const spec: RangeSpec = { kind: "monthly", day: 1 };
 
-  it("ayın 1'inden sonraki ayın 1'ine", () => {
+  it("ayın 1'inden son gününe", () => {
     const jan = periodAt(spec, "2027-01-01");
-    expect(jan).toEqual({ start: "2027-01-01", end: "2027-02-01" });
+    expect(jan).toEqual({ start: "2027-01-01", end: "2027-01-31" });
     expect(periodAt(spec, "2027-01-31")).toEqual(jan);
-    expect(periodAt(spec, "2027-02-01")).toEqual({ start: "2027-02-01", end: "2027-03-01" });
-    expect(shiftPeriod(spec, jan, -1)).toEqual({ start: "2026-12-01", end: "2027-01-01" });
-    expect(periodLength(jan)).toBe(32);
+    expect(periodAt(spec, "2027-02-01")).toEqual({ start: "2027-02-01", end: "2027-02-28" });
+    expect(shiftPeriod(spec, jan, -1)).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+    expect(periodLength(jan)).toBe(31);
+  });
+});
+
+describe("aylık dönem sınırları", () => {
+  it("D=15 ile 14 Ocak dönemin sonu, 15 Ocak yeni dönemin başlangıcıdır", () => {
+    const spec: RangeSpec = { kind: "monthly", day: 15 };
+    expect(periodAt(spec, "2026-12-18")).toEqual({ start: "2026-12-15", end: "2027-01-14" });
+    expect(periodAt(spec, "2027-01-14")).toEqual({ start: "2026-12-15", end: "2027-01-14" });
+    expect(periodAt(spec, "2027-01-15")).toEqual({ start: "2027-01-15", end: "2027-02-14" });
+  });
+
+  it("D=1 ile Aralık dönemi takvim ayını kapsar", () => {
+    const spec: RangeSpec = { kind: "monthly", day: 1 };
+    expect(periodAt(spec, "2026-12-18")).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+  });
+
+  it("D=31 ile Şubat dönemi 28 Şubat'ta başlar", () => {
+    const spec: RangeSpec = { kind: "monthly", day: 31 };
+    expect(periodAt(spec, "2027-01-31")).toEqual({ start: "2027-01-31", end: "2027-02-27" });
+    expect(periodAt(spec, "2027-02-28")).toEqual({ start: "2027-02-28", end: "2027-03-30" });
+  });
+
+  it("D=30 ile Ocak dönemi 27 Şubat'ta biter", () => {
+    const spec: RangeSpec = { kind: "monthly", day: 30 };
+    expect(periodAt(spec, "2027-02-10")).toEqual({ start: "2027-01-30", end: "2027-02-27" });
+  });
+
+  it("D=29 ile artık yılda Şubat dönemi 29 Şubat'ta başlar", () => {
+    const spec: RangeSpec = { kind: "monthly", day: 29 };
+    expect(periodAt(spec, "2028-02-10")).toEqual({ start: "2028-01-29", end: "2028-02-28" });
+    expect(periodAt(spec, "2028-02-29")).toEqual({ start: "2028-02-29", end: "2028-03-28" });
+  });
+
+  it("ardışık aylık dönemler boşluk bırakmaz ve çakışmaz", () => {
+    for (const day of [1, 15, 28, 29, 30, 31]) {
+      const spec: RangeSpec = { kind: "monthly", day };
+      let previous = periodAt(spec, "2026-01-01");
+      for (let i = 0; i < 36; i++) {
+        const next = shiftPeriod(spec, previous, 1);
+        expect(next.start).toBe(addDays(previous.end, 1));
+        previous = next;
+      }
+    }
   });
 });
 

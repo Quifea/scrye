@@ -466,7 +466,7 @@ async function main() {
     "Defter: hızlı giriş CSV'ye yazdı ve bugün listesinde; ☆ şablonu scrye.yaml'a, çipe tek tık CSV'ye; Market sınırı scrye.yaml'a; yıl tablosu açıldı; Düzenli'de abonelikler ve kart taksiti",
   );
 
-  // 13. Faz 12: tampon eşiği, dönem takvimi (15-15), bakiye eşitleme.
+  // 13. Faz 12: tampon eşiği, dönem takvimi (15-14), bakiye eşitleme.
   const yamlText = () => readFileSync(join(dataDir, "scrye.yaml"), "utf8");
   await page.getByTestId("nav-settings").click();
   await page.getByTestId("set-buffer").fill("2.000");
@@ -505,7 +505,7 @@ async function main() {
   await until("eşitleme CSV", async () => /Bakiye eşitleme/.test(readFileSync(monthCsv(), "utf8")));
   await page.getByTestId("mirror").getByText("123.456,78").waitFor({ timeout: STEP_TIMEOUT });
   ok(
-    "tampon scrye.yaml'a yazıldı; 15-15 dönem takvimi eklendi, gezildi, özeti çizildi; bakiye eşitleme farkı CSV'ye yazdı ve Takvim bakiyesi 123.456,78 oldu",
+    "tampon scrye.yaml'a yazıldı; 15-14 dönem takvimi eklendi, gezildi, özeti çizildi; bakiye eşitleme farkı CSV'ye yazdı ve Takvim bakiyesi 123.456,78 oldu",
   );
 
   // 14. Faz 13: 12 ay tablosu dönem bazında (15 → 14), Ayarlar'da Yapay zekâ bölümü.
