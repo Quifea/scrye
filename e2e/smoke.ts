@@ -144,6 +144,26 @@ async function main() {
 
   // 1. Örnek klasör hatasız yüklendi: açılış ekranı Defter; Takvim ve 5 kalem.
   await page.getByTestId("ledger").waitFor({ timeout: 60_000 });
+  // Faz 12: Defter > 12 ay tablosu ve kenar çubuğu tutamacı.
+  await page.getByTestId("mode-ahead").click();
+  await until("12 ay satırı", async () => (await count(page, '[data-testid="ahead-row"]')) === 12);
+  await page.screenshot({ path: join(OUT, "0-12-ay.png"), fullPage: true });
+  await page.getByTestId("ahead-row").nth(1).click();
+  await page.getByTestId("ledger-period").waitFor();
+  const grip = await page.getByTestId("sidebar-resize").boundingBox();
+  if (!grip) throw new Error("Kenar çubuğu tutamacı yok");
+  const sideBefore = (await page.getByTestId("sidebar").boundingBox())!.width;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 60, grip.y + 200, { steps: 6 });
+  await page.mouse.up();
+  const sideAfter = (await page.getByTestId("sidebar").boundingBox())!.width;
+  if (sideAfter <= sideBefore)
+    throw new Error(`Kenar çubuğu genişlemedi (${sideBefore} → ${sideAfter})`);
+  await page.getByTestId("sidebar-resize").dblclick();
+  ok(
+    `12 ay tablosu 12 satır, satırdan aya geçti; kenar çubuğu sürüklenince ${sideBefore}→${sideAfter} px`,
+  );
   await page.getByTestId("nav-almanac").click();
   await page.getByTestId("calendar").waitFor({ timeout: STEP_TIMEOUT });
   if (await page.getByTestId("issues").isVisible()) throw new Error("Örnek veride sorun görünüyor");
