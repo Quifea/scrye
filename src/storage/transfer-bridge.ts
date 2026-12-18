@@ -5,7 +5,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { DataDirInfo } from "./tauri-adapter";
 
-export type TransferExt = "zip" | "scrye" | "json" | "csv";
+export type TransferExt = "zip" | "scrye" | "json" | "csv" | "ics";
 
 const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -14,6 +14,7 @@ const MIME: Record<TransferExt, string> = {
   scrye: "application/octet-stream",
   json: "application/json",
   csv: "text/csv",
+  ics: "text/calendar",
 };
 
 /** Kaydeder; vazgeçilirse null, yoksa yol (tarayıcıda dosya adı). */

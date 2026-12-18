@@ -228,6 +228,8 @@ export const tr = {
     search: "Ara ya da komut ver",
     collapse: "Kenar çubuğunu daralt",
     expand: "Kenar çubuğunu genişlet",
+    resize: "Kenar çubuğu genişliği",
+    resizeHint: "Sürükle: genişlet ya da daralt · çift tık: varsayılan",
     mirror: "Önümüzdeki 30 gün",
     mirrorLabel: "Önümüzdeki 30 günün bakiyesi; takvimi aç",
     low: (date: string, amount: string) => `En düşük ${date}: ${amount}`,
@@ -605,6 +607,7 @@ export const tr = {
     pwWarning: "Parolayı unutursan yedek açılamaz; Scrye parolayı hiçbir yerde saklamaz.",
     exportJson: "JSON olarak dışa aktar",
     exportCsv: "Excel için CSV",
+    exportIcs: "Ödemeleri takvime aktar (.ics)",
     restore: "Yedekten geri yükle",
     bank: "Banka ekstresi (CSV)",
     wrongPw: "Parola yanlış ya da yedek dosyası bozulmuş.",
@@ -652,6 +655,7 @@ export const tr = {
     bankFresh: (n: number) => `${n} yeni`,
     bankDup: (n: number) => `, ${n} zaten var`,
     bankErrors: (n: number) => `, ${n} satır okunamadı`,
+    bankLearned: (n: number) => `${n} satıra, aynı satıcıya önceden verdiğin kategori önerildi.`,
     addN: (n: number) => `${n} işlemi ekle`,
   },
   settingsPage: {
@@ -917,7 +921,8 @@ export const tr = {
     backupTitle: "Tam yedek",
     backupHint: "Klasörün tamamı tek dosyada; istersen parolayla şifrelenir.",
     exportTitle: "Dışa aktar",
-    exportHint: "Başka bir uygulamada açmak ya da Excel'de incelemek için.",
+    exportHint:
+      "Başka bir uygulamada açmak ya da Excel'de incelemek için. Takvim dosyası önümüzdeki 12 ayın ödemelerini, bir gün önceden hatırlatmayla Google/Outlook takvimine ekler.",
     importTitle: "İçe al",
     importHint: "Yedekten geri yükle ya da bankanın CSV ekstresini ekle; önce önizlenir.",
     step: (n: number, total: number) => `${n}/${total}`,
@@ -955,6 +960,24 @@ export const tr = {
     noMethod: "Seçilmedi",
   },
   /** Defter (Faz 10 görünümü): başlık, üst kartlar, hareket akışı, hızlı giriş. */
+  /** Defter > 12 ay (Faz 12): bu ay ve sonraki 11 ay. */
+  ahead: {
+    tab: "12 ay",
+    title: "Önümüzdeki 12 ay",
+    line: "Bu ay ve sonraki 11 ay · bir aya tıklayınca o ayın defteri açılır",
+    month: "Ay",
+    expense: "Gider",
+    closing: "Ay sonu",
+    bar: "Ay sonu bakiyesi çubuğu",
+    soFar: "şu ana kadar + kalan",
+    total: (n: number) => `${n} ay toplamı`,
+    allPositive: (n: number, date: string, amount: string) =>
+      `${n} ayın hepsi artıda. En düşük gün ${date}: ${amount}.`,
+    negativeMonth: (month: string) => `${month} sonunda bakiye eksiye düşüyor.`,
+    negativeDay: (date: string) => `Ay sonları artıda ama ${date} günü bakiye eksiye iniyor.`,
+    dip: (date: string, amount: string) => `${date}: ${amount}`,
+    note: "Gider; planlı ödemeleri, o aya düşen kart ekstrelerini ve serbest harcama payını içerir. Ay sonu, Takvim'deki gün sonu bakiyesiyle aynıdır.",
+  },
   defter2: {
     /** "13 Aralık Pazar · ay bitimine 18 gün" */
     todayLine: (date: string, weekday: string, daysLeft: number) =>

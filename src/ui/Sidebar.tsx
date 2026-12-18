@@ -1,9 +1,11 @@
 /**
  * Sol kenar çubuğu (Faz 11): işaret, arama/komut, harcama ekle, bölümler, "ayna" (önümüzdeki
  * 30 günün bakiye şeridi) ve altta ayarlar, gizlilik, tema, daralt. Daraltılınca yalnız
- * simgeler kalır; seçim bu bilgisayarda (`scrye.kenar`) tutulur.
+ * simgeler kalır; seçim bu bilgisayarda (`scrye.kenar`) tutulur. Sağ kenardaki tutamaçla genişlik
+ * fareyle (ya da odaklanıp ok tuşlarıyla) değişir; çok daraltınca simge moduna geçer, çift tık
+ * varsayılana döner. Genişlik `scrye.kenarGenislik` anahtarında.
  */
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import {
   BookOpen,
   CalendarDays,
@@ -23,10 +25,18 @@ import { Mark } from "./Mark";
 import { mirrorOf, mirrorPath } from "./mirror";
 import { dayMonthShort, money } from "./model";
 import { ThemeButton } from "./ThemePicker";
+import {
+  SIDEBAR_DEFAULT,
+  SIDEBAR_NARROW,
+  readSidebarWidth,
+  resizeSidebar,
+  stepSidebar,
+} from "./sidebarWidth";
 
 export type Page = "ledger" | "almanac" | "items" | "settings";
 
 const COLLAPSE_KEY = "scrye.kenar";
+const WIDTH_KEY = "scrye.kenarGenislik";
 
 const NAV: { page: Page; icon: typeof BookOpen }[] = [
   { page: "ledger", icon: BookOpen },
@@ -50,24 +60,92 @@ export function Sidebar(props: Props) {
   const { page, onPage, onSearch, onAdd, readOnly, hidden, onPrivacy } = props;
   const t = useT();
   const k = t.kenar;
-  const [narrow, setNarrow] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "dar");
-  const toggle = () =>
-    setNarrow((n) => {
-      localStorage.setItem(COLLAPSE_KEY, n ? "genis" : "dar");
-      return !n;
-    });
+  const [narrow, setNarrowState] = useState(() => localStorage.getItem(COLLAPSE_KEY) === "dar");
+  const [width, setWidthState] = useState(() => readSidebarWidth(localStorage.getItem(WIDTH_KEY)));
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<{ startX: number; startWidth: number } | null>(null);
+  const setNarrow = (n: boolean) => {
+    localStorage.setItem(COLLAPSE_KEY, n ? "dar" : "genis");
+    setNarrowState(n);
+  };
+  const setWidth = (w: number) => {
+    localStorage.setItem(WIDTH_KEY, String(w));
+    setWidthState(w);
+  };
+  const toggle = () => setNarrow(!narrow);
+  const apply = (next: { narrow: boolean; width: number }) => {
+    if (next.narrow !== narrow) setNarrow(next.narrow);
+    if (!next.narrow && next.width !== width) setWidth(next.width);
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { startX: e.clientX, startWidth: narrow ? SIDEBAR_NARROW : width };
+    setDragging(true);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    apply(resizeSidebar(d.startWidth + e.clientX - d.startX, width));
+  };
+  const endDrag = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    drag.current = null;
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+  };
+  const onHandleKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const next = stepSidebar(e.key, { narrow, width });
+    if (!next) return;
+    e.preventDefault();
+    apply(next);
+  };
+  const reset = () => {
+    setNarrow(false);
+    setWidth(SIDEBAR_DEFAULT);
+  };
   const mirror = props.forecast ? mirrorOf(props.forecast, 30) : null;
   const warn = mirror?.firstNegative ?? null;
 
   return (
     <aside
       className={cn(
-        "sticky top-(--ust,0px) flex h-[calc(100dvh-var(--ust,0px))] shrink-0 flex-col gap-1 border-r px-3 py-4 transition-[width] duration-200 ease-out motion-reduce:transition-none",
-        narrow ? "w-[72px] items-center" : "w-[248px]",
+        "sticky top-(--ust,0px) flex h-[calc(100dvh-var(--ust,0px))] shrink-0 flex-col gap-1 border-r px-3 py-4",
+        !dragging && "transition-[width] duration-200 ease-out motion-reduce:transition-none",
+        narrow && "items-center",
       )}
+      style={{ width: narrow ? SIDEBAR_NARROW : width }}
       data-testid="sidebar"
       data-narrow={narrow || undefined}
     >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={k.resize}
+        aria-valuemin={SIDEBAR_NARROW}
+        aria-valuemax={360}
+        aria-valuenow={narrow ? SIDEBAR_NARROW : width}
+        tabIndex={0}
+        title={k.resizeHint}
+        data-testid="sidebar-resize"
+        data-dragging={dragging || undefined}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onDoubleClick={reset}
+        onKeyDown={onHandleKey}
+        className="group absolute inset-y-0 -right-[5px] z-20 w-[9px] cursor-col-resize touch-none outline-none"
+      >
+        <span
+          aria-hidden
+          className="bg-pirinc/0 group-hover:bg-pirinc/50 group-focus-visible:bg-pirinc group-data-dragging:bg-pirinc absolute inset-y-0 left-[3px] w-[3px] rounded-full transition-colors"
+        />
+      </div>
       <div className={cn("mb-3 flex items-center gap-2", narrow ? "justify-center" : "px-2")}>
         <Mark compact={narrow} />
         {readOnly && !narrow && (

@@ -221,3 +221,24 @@ describe("cleanRules", () => {
     expect(dropped).toBe(4);
   });
 });
+
+describe("assignIds ile kategori", () => {
+  it("önerilen kategori işleme geçer", async () => {
+    const { assignIds } = await import("./bankcsv");
+    const [tx] = assignIds(
+      [
+        {
+          row: 2,
+          date: "2026-12-01",
+          kind: "expense",
+          amount: 100,
+          note: "MIGROS",
+          category: "Market",
+        },
+      ],
+      [],
+      () => 0.5,
+    );
+    expect(tx!.category).toBe("Market");
+  });
+});

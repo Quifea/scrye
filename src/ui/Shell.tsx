@@ -31,6 +31,7 @@ import { useLang, useT } from "@/i18n/react";
 import type { ItemDraft } from "./ItemDialog";
 import { useFeatures } from "./features";
 import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
+import { aheadHorizonDays } from "./ahead";
 import { Sidebar, type Page } from "./Sidebar";
 import {
   buildForecast,
@@ -70,7 +71,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const balance = useMemo(() => currentBalance(data, today), [data, today]);
   const forecastResult = useMemo((): { ok: Forecast } | { error: string } => {
     try {
-      return { ok: buildForecast(data, today, 120) };
+      return { ok: buildForecast(data, today, aheadHorizonDays(today)) };
     } catch (err) {
       return { error: String(err) };
     }

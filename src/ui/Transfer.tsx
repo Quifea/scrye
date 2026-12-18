@@ -4,7 +4,14 @@
  * eşleme, tekrar eden işlemi eleme). Saf iş `src/io/` içinde; burası yalnız akış ve görünüm.
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Archive, ArchiveRestore, FileJson, FileSpreadsheet, Landmark } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  CalendarPlus,
+  FileJson,
+  FileSpreadsheet,
+  Landmark,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   assignIds,
@@ -14,6 +21,10 @@ import {
   decryptBackup,
   dedupe,
   encryptBackup,
+  applyImportRules,
+  buildIcs,
+  learnFromHistory,
+  type CategorizedDraft,
   exportCsvForExcel,
   exportJson,
   guessMapping,
@@ -53,7 +64,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { dayMonth, dayMonthYear, money } from "./model";
+import { buildForecast, dayMonth, dayMonthYear, money } from "./model";
+import { aheadHorizonDays } from "./ahead";
+import { calendarEvents } from "./calendarExport";
 import { useT } from "@/i18n/react";
 import { Field } from "./TxDialogs";
 
@@ -211,6 +224,25 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
               }
             >
               <FileSpreadsheet /> {tf.exportCsv}
+            </Button>
+            <Button
+              variant="outline"
+              data-testid="export-ics"
+              onClick={() =>
+                run(async () => {
+                  const forecast = buildForecast(data, today, aheadHorizonDays(today));
+                  const ics = buildIcs(calendarEvents(forecast), {
+                    calendarName: "Scrye",
+                    stamp: new Date(),
+                    alarmDaysBefore: 1,
+                  });
+                  saved(
+                    await saveFile(`scrye-odemeler-${stamp(today)}.ics`, "ics", enc.encode(ics)),
+                  );
+                })
+              }
+            >
+              <CalendarPlus /> {tf.exportIcs}
             </Button>
           </div>
         </Block>
@@ -534,7 +566,16 @@ function BankDialog({
     const parsed = parseBankRows(file.sniff, mapping, {
       accountId: account === NONE ? undefined : account,
     });
-    return { ...parsed, ...dedupe(parsed.drafts, data.transactions) };
+    // Geçmişte aynı satıcıya verilen kategori önerilir (ör. "MIGROS ..." → Market).
+    const drafts = applyImportRules(parsed.drafts, [], learnFromHistory(data.transactions));
+    const split = dedupe(drafts, data.transactions);
+    return {
+      ...parsed,
+      drafts,
+      fresh: split.fresh as CategorizedDraft[],
+      duplicates: split.duplicates,
+      learned: split.fresh.filter((d) => (d as CategorizedDraft).category).length,
+    };
   }, [file, mapping, account, data.transactions]);
 
   const columns = file?.sniff.columns ?? [];
@@ -667,6 +708,11 @@ function BankDialog({
               <b>{tf.bankFresh(result.fresh.length)}</b>
               {tf.bankDup(result.duplicates.length)}
               {result.errors.length > 0 && tf.bankErrors(result.errors.length)}.
+              {result.learned > 0 && (
+                <span className="text-soluk block text-[12.5px]" data-testid="bank-learned">
+                  {tf.bankLearned(result.learned)}
+                </span>
+              )}
             </p>
             <ul className="m-0 max-h-56 list-none divide-y overflow-auto rounded-lg border p-0 text-sm">
               {preview.map((d) => (
@@ -679,6 +725,11 @@ function BankDialog({
                 >
                   <span className="text-soluk w-20 shrink-0">{dayMonth(d.date)}</span>
                   <span className="min-w-0 flex-1 truncate">{d.note ?? ""}</span>
+                  {d.category && (
+                    <span className="bg-yuzey-2 text-soluk shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">
+                      {d.category}
+                    </span>
+                  )}
                   <span
                     className={cn(
                       "font-semibold tabular-nums",

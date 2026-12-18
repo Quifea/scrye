@@ -50,6 +50,8 @@ import { MonthSummary } from "./MonthSummaryPanel";
 import type { Run } from "./useScrye";
 import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
+import { aheadHorizonDays, aheadMonths } from "./ahead";
+import { AheadTable } from "./AheadTable";
 import { LedgerKpis } from "./KpiCards";
 import { QuickEntry } from "./QuickEntry";
 import { categoryColors } from "./monthSummary";
@@ -72,7 +74,7 @@ interface Props {
   onGoItems?: () => void;
 }
 
-type Mode = "month" | "year";
+type Mode = "month" | "ahead" | "year";
 
 /** Ay kipinde soldaki kartın görünümü: ayın hareketleri ya da kategori tablosu. */
 export type LedgerTab = "categories" | "movements";
@@ -112,10 +114,11 @@ export function LedgerView({
   }
   const empty = ledgerIsEmpty(data);
   const isYear = mode === "year";
+  const isAhead = mode === "ahead";
   const atHome = isYear ? year === Number(today.slice(0, 4)) : month === thisMonth;
 
-  // Ay sonu tahmini için tahmin, bakılan ayın son gününe kadar uzatılır.
-  const horizon = forecastDaysFor(month, today);
+  // Ay sonu tahmini için tahmin, bakılan ayın son gününe kadar uzatılır; en az 12 ay.
+  const horizon = Math.max(forecastDaysFor(month, today), aheadHorizonDays(today));
   const forecast = useMemo(() => {
     try {
       return buildForecast(data, today, Math.min(horizon, 800));
@@ -144,17 +147,24 @@ export function LedgerView({
     });
   };
 
-  const subtitle = isYear
-    ? d.yearLine
-    : balance.tense === "current"
-      ? d.todayLine(dayMonth(today), weekdayName(weekday(today), "long"), balance.daysLeft)
-      : balance.tense === "past"
-        ? d.pastLine(
-            (Number(thisMonth.slice(0, 4)) - year) * 12 +
-              Number(thisMonth.slice(5, 7)) -
-              Number(month.slice(5, 7)),
-          )
-        : d.futureLine(diffDays(today, `${month}-01`));
+  const ahead = useMemo(
+    () => (isAhead && forecast ? aheadMonths(data, forecast, today) : null),
+    [isAhead, data, forecast, today],
+  );
+
+  const subtitle = isAhead
+    ? t.ahead.line
+    : isYear
+      ? d.yearLine
+      : balance.tense === "current"
+        ? d.todayLine(dayMonth(today), weekdayName(weekday(today), "long"), balance.daysLeft)
+        : balance.tense === "past"
+          ? d.pastLine(
+              (Number(thisMonth.slice(0, 4)) - year) * 12 +
+                Number(thisMonth.slice(5, 7)) -
+                Number(month.slice(5, 7)),
+            )
+          : d.futureLine(diffDays(today, `${month}-01`));
 
   return (
     <div className="px-8 pt-3 pb-12" data-testid="ledger">
@@ -166,22 +176,26 @@ export function LedgerView({
         <div className="min-w-0">
           <h1 className="m-0 text-[30px] leading-tight font-bold tracking-[-0.02em]">
             <span className="sr-only">{l.title}: </span>
-            <span data-testid="ledger-period">{isYear ? year : monthTitle(month)}</span>
+            <span data-testid="ledger-period">
+              {isAhead ? t.ahead.title : isYear ? year : monthTitle(month)}
+            </span>
           </h1>
           <p className="text-soluk m-0 mt-1 text-sm">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <MonthStepper
-            label={isYear ? l.year : l.month}
-            onPrev={() => setMonth(shiftMonth(month, isYear ? -12 : -1))}
-            onNext={() => setMonth(shiftMonth(month, isYear ? 12 : 1))}
-            onHome={() => setMonth(isYear ? `${today.slice(0, 4)}${month.slice(4)}` : thisMonth)}
-            atHome={atHome}
-            homeLabel={isYear ? d.backToYear : d.backToMonth}
-            prevLabel={isYear ? l.prevYear : t.common.prevMonth}
-            nextLabel={isYear ? l.nextYear : t.common.nextMonth}
-            testId="ledger-home"
-          />
+          {!isAhead && (
+            <MonthStepper
+              label={isYear ? l.year : l.month}
+              onPrev={() => setMonth(shiftMonth(month, isYear ? -12 : -1))}
+              onNext={() => setMonth(shiftMonth(month, isYear ? 12 : 1))}
+              onHome={() => setMonth(isYear ? `${today.slice(0, 4)}${month.slice(4)}` : thisMonth)}
+              atHome={atHome}
+              homeLabel={isYear ? d.backToYear : d.backToMonth}
+              prevLabel={isYear ? l.prevYear : t.common.prevMonth}
+              nextLabel={isYear ? l.nextYear : t.common.nextMonth}
+              testId="ledger-home"
+            />
+          )}
           <Segmented<Mode>
             value={mode}
             onChange={setMode}
@@ -189,13 +203,24 @@ export function LedgerView({
             data-testid="ledger-mode"
             options={[
               { value: "month", label: l.month },
+              { value: "ahead", label: t.ahead.tab, testId: "mode-ahead" },
               { value: "year", label: l.year },
             ]}
           />
         </div>
       </div>
 
-      {isYear ? (
+      {isAhead ? (
+        ahead && (
+          <AheadTable
+            summary={ahead}
+            onPick={(ym) => {
+              setMonth(ym);
+              setMode("month");
+            }}
+          />
+        )
+      ) : isYear ? (
         <YearTable
           grid={yearGrid(data, year, today)}
           onPick={(ym) => {

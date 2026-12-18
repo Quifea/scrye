@@ -520,7 +520,7 @@ export function newBankTransactionId(
 
 /** Taslakları id'li işleme çevirir; verilen id'lerle ve birbirleriyle çakışmaz. */
 export function assignIds(
-  drafts: readonly BankDraft[],
+  drafts: readonly (BankDraft & { category?: string })[],
   takenIds: Iterable<string>,
   random: () => number = Math.random,
 ): Transaction[] {
@@ -531,6 +531,7 @@ export function assignIds(
     const tx: Transaction = { id, date: d.date, kind: d.kind, amount: d.amount };
     if (d.accountId) tx.accountId = d.accountId;
     if (d.note) tx.note = d.note;
+    if (d.category) tx.category = d.category;
     return tx;
   });
 }

@@ -45,6 +45,7 @@ fn filter_name(ext: &str) -> Result<&'static str, String> {
         "scrye" => Ok("Şifreli Scrye yedeği"),
         "json" => Ok("JSON"),
         "csv" => Ok("CSV"),
+        "ics" => Ok("Takvim (iCalendar)"),
         _ => Err(format!("Desteklenmeyen uzantı: {ext}")),
     }
 }

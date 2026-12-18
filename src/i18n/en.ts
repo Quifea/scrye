@@ -221,6 +221,8 @@ export const en: Dict = {
     search: "Search or run a command",
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
+    resize: "Sidebar width",
+    resizeHint: "Drag to resize · double-click: default",
     mirror: "Next 30 days",
     mirrorLabel: "Balance for the next 30 days; open the calendar",
     low: (date: string, amount: string) => `Lowest ${date}: ${amount}`,
@@ -596,6 +598,7 @@ export const en: Dict = {
     pwWarning: "If you forget the password the backup cannot be opened; Scrye stores it nowhere.",
     exportJson: "Export as JSON",
     exportCsv: "CSV for Excel",
+    exportIcs: "Add payments to calendar (.ics)",
     restore: "Restore from backup",
     bank: "Bank statement (CSV)",
     wrongPw: "Wrong password, or the backup file is damaged.",
@@ -647,6 +650,8 @@ export const en: Dict = {
     bankFresh: (n: number) => `${n} new`,
     bankDup: (n: number) => `, ${n} already there`,
     bankErrors: (n: number) => `, ${n} ${plural(n, "row", "rows")} unreadable`,
+    bankLearned: (n: number) =>
+      `${n} ${n === 1 ? "row got" : "rows got"} the category you used before for the same merchant.`,
     addN: (n: number) => `Add ${n} ${plural(n, "transaction", "transactions")}`,
   },
   settingsPage: {
@@ -905,7 +910,8 @@ export const en: Dict = {
     backupTitle: "Full backup",
     backupHint: "The whole folder in one file; optionally encrypted with a password.",
     exportTitle: "Export",
-    exportHint: "To open in another app or look through in Excel.",
+    exportHint:
+      "To open in another app or look through in Excel. The calendar file adds the next 12 months of payments to Google/Outlook, with a reminder one day before.",
     importTitle: "Import",
     importHint: "Restore from a backup or add your bank's CSV statement; previewed first.",
     step: (n: number, total: number) => `${n}/${total}`,
@@ -940,6 +946,24 @@ export const en: Dict = {
     perMonth: (amount: string) => `${amount} a month`,
     next12: (amount: string) => `${amount} in 12 months`,
     noMethod: "Not set",
+  },
+  ahead: {
+    tab: "12 months",
+    title: "Next 12 months",
+    line: "This month and the next 11 · click a month to open its ledger",
+    month: "Month",
+    expense: "Expenses",
+    closing: "Month end",
+    bar: "Month-end balance bar",
+    soFar: "so far + rest",
+    total: (n: number) => `${n}-month total`,
+    allPositive: (n: number, date: string, amount: string) =>
+      `All ${n} months stay positive. Lowest day ${date}: ${amount}.`,
+    negativeMonth: (month: string) => `The balance goes negative by the end of ${month}.`,
+    negativeDay: (date: string) =>
+      `Month ends stay positive, but the balance dips below zero on ${date}.`,
+    dip: (date: string, amount: string) => `${date}: ${amount}`,
+    note: "Expenses include planned payments, card statements due that month and the free-spending allowance. Month end matches the day-end balance in the Calendar.",
   },
   defter2: {
     todayLine: (date: string, weekday: string, daysLeft: number) =>
