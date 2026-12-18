@@ -18,7 +18,9 @@ type Dict = ReturnType<typeof useT>;
 
 function errorText(t: Dict, err: unknown): string {
   const e = t.ai.errors;
-  if (err instanceof AiError) return e[err.code];
+  if (err instanceof AiError) {
+    return err.code === "other" && err.detail ? `${e.other} (${err.detail})` : e[err.code];
+  }
   return e.empty; // temizleyici reddetti: çizilecek bir şey çıkmadı
 }
 

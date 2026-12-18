@@ -16,6 +16,10 @@
     "allow-storage-remove",
     "allow-export-save",
     "allow-import-pick",
-    "allow-restore-new-folder"
+    "allow-restore-new-folder",
+    "allow-ai-key-status",
+    "allow-ai-key-set",
+    "allow-ai-key-delete",
+    "allow-ai-icon"
   ]
 }

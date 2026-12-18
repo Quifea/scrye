@@ -262,7 +262,7 @@ export const en: Dict = {
     removed: "Key removed.",
     remove: "Remove key",
     privacy:
-      "The key is never written to your data folder; it lives in Windows Credential Manager (Keychain on macOS). Only the short description you type for an icon goes to Google, never your money data.",
+      "The key is never written to your data folder; it lives in the system credential store (Windows Credential Manager, macOS Keychain, GNOME Keyring or KWallet on Linux). Only the short description you type for an icon goes to Google, never your money data.",
     desktopOnly: "AI icons work only in the desktop app.",
     group: "Draw with AI",
     needKey: "To draw icons with AI, add a Gemini key in Settings > AI.",
@@ -282,7 +282,8 @@ export const en: Dict = {
       network: "Couldn't reach Google; check your internet connection.",
       empty: "No usable icon came back; tweak the description and try again.",
       prompt: "The description must be 1-200 characters.",
-      store: "Couldn't access this computer's credential store.",
+      store:
+        "Couldn't access this computer's credential store (on Linux, GNOME Keyring or KWallet must be running).",
       other: "Something unexpected went wrong.",
     },
   },

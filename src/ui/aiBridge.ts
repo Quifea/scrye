@@ -18,7 +18,11 @@ export type AiErrorCode =
   | "other";
 
 export class AiError extends Error {
-  constructor(readonly code: AiErrorCode) {
+  constructor(
+    readonly code: AiErrorCode,
+    /** Ham hata metni; yalnız beklenmeyen hatada kullanıcıya gösterilir. */
+    readonly detail = "",
+  ) {
     super(code);
   }
 }
@@ -35,7 +39,7 @@ function toAiError(err: unknown): AiError {
     "prompt",
   ];
   const code = known.find((c) => text === c) ?? (text.startsWith("store:") ? "store" : "other");
-  return new AiError(code);
+  return new AiError(code, text.slice(0, 200));
 }
 
 async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

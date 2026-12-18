@@ -284,7 +284,7 @@ export const tr = {
     removed: "Anahtar silindi.",
     remove: "Anahtarı sil",
     privacy:
-      "Anahtar veri klasörüne yazılmaz; Windows Kimlik Bilgisi Yöneticisi'nde (macOS'ta Anahtar Zinciri) durur. Google'a yalnız simge için yazdığın kısa tarif gider, para verilerin gitmez.",
+      "Anahtar veri klasörüne yazılmaz; işletim sisteminin kimlik deposunda durur (Windows Kimlik Bilgisi Yöneticisi, macOS Anahtar Zinciri, Linux'ta GNOME Anahtarlık ya da KWallet). Google'a yalnız simge için yazdığın kısa tarif gider, para verilerin gitmez.",
     desktopOnly: "Yapay zekâ simgeleri yalnız masaüstü uygulamasında çalışır.",
     group: "Yapay zekâyla çiz",
     needKey: "Yapay zekâyla simge çizmek için Ayarlar > Yapay zekâ'dan Gemini anahtarını ekle.",
@@ -304,7 +304,8 @@ export const tr = {
       network: "Google'a ulaşılamadı; internet bağlantını kontrol et.",
       empty: "Kullanılabilir bir simge gelmedi; tarifi biraz değiştirip yeniden dene.",
       prompt: "Tarif 1-200 karakter olmalı.",
-      store: "Bu bilgisayarın kimlik deposuna erişilemedi.",
+      store:
+        "Bu bilgisayarın kimlik deposuna erişilemedi (Linux'ta GNOME Anahtarlık ya da KWallet açık olmalı).",
       other: "Beklenmeyen bir hata oldu.",
     },
   },

@@ -14,6 +14,10 @@ const COMMANDS: &[&str] = &[
     "export_save",
     "import_pick",
     "restore_new_folder",
+    "ai_key_status",
+    "ai_key_set",
+    "ai_key_delete",
+    "ai_icon",
 ];
 
 fn main() {
