@@ -1,13 +1,31 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { coverRadius, DEFAULT_THEME, parseTheme, SWATCHES, THEMES } from "./theme";
 
 describe("tema", () => {
   it("varsayılan Gece; bilinmeyen değer varsayılana düşer", () => {
+    expect(THEMES).toEqual(["gece", "gun", "deniz", "alacakaranlik"]);
     expect(DEFAULT_THEME).toBe("gece");
     expect(parseTheme(null)).toBe("gece");
     expect(parseTheme("almanak")).toBe("gece");
     expect(parseTheme(42)).toBe("gece");
     for (const th of THEMES) expect(parseTheme(th)).toBe(th);
+  });
+
+  it.each([
+    ["lacivert", "deniz"],
+    ["alacakaranlik", "alacakaranlik"],
+    ["gece", "gece"],
+    ["yok", "gece"],
+  ])("tema degerini cozumler (%s -> %s)", (raw, expected) => {
+    expect(parseTheme(raw)).toBe(expected);
+  });
+
+  it("CSS'te her teman\u0131n se\u00e7icisi var", () => {
+    const css = readFileSync(join(import.meta.dirname, "../index.css"), "utf8");
+    for (const theme of THEMES) expect(css).toContain(`[data-theme="${theme}"]`);
+    expect(css).not.toMatch(/\[data-theme\s*=\s*["']?lacivert\b/);
   });
 
   it("her temanın seçici örneği var", () => {

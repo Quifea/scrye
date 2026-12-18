@@ -1,7 +1,8 @@
 /**
- * Tema (Faz 10). Üç tema: Gece (varsayılan), Gün, Lacivert. Tercih cihazda (`localStorage`)
- * tutulur, veri klasörüne yazılmaz. Tema `<html data-theme>` ile uygulanır; renkler ve yazı
- * tipi yalnız `index.css` içindeki değişkenlerden gelir.
+ * Tema (Faz 10). Dört tema: Monokrom gece (varsayılan), Monokrom gün, Derin deniz,
+ * Alacakaranlık. Tercih cihazda (`localStorage`) tutulur, veri klasörüne yazılmaz. Eski
+ * `lacivert` tercihi okunurken `deniz` olarak yorumlanır. Tema `<html data-theme>` ile
+ * uygulanır; renkler ve yazı tipi yalnız `index.css` içindeki değişkenlerden gelir.
  *
  * Geçiş: View Transitions API ile eski ekranın üstünde yeni tema açılır; varsayılan biçim
  * tıklanan noktadan büyüyen yumuşak kenarlı daire (Hyprland/swww "grow"). Diğer biçimler
@@ -17,20 +18,22 @@ import {
   type Origin,
 } from "./themeTransition";
 
-export const THEMES = ["gece", "gun", "lacivert"] as const;
+export const THEMES = ["gece", "gun", "deniz", "alacakaranlik"] as const;
 export type Theme = (typeof THEMES)[number];
 export const DEFAULT_THEME: Theme = "gece";
 
 /** Önizleme renkleri (seçicideki küçük örnekler): zemin, yüzey, vurgu. `index.css` ile aynı. */
 export const SWATCHES: Record<Theme, { bg: string; surface: string; accent: string }> = {
-  gece: { bg: "#0c0d0f", surface: "#16171b", accent: "#c8f25a" },
-  gun: { bg: "#f3f4f1", surface: "#ffffff", accent: "#1f6b5c" },
-  lacivert: { bg: "#0e1024", surface: "#161933", accent: "#8b6cff" },
+  gece: { bg: "#131416", surface: "#1c1d20", accent: "#dddbd4" },
+  gun: { bg: "#ecebe6", surface: "#f8f7f3", accent: "#26282c" },
+  deniz: { bg: "#0e1b22", surface: "#14262f", accent: "#e9a84a" },
+  alacakaranlik: { bg: "#1d1726", surface: "#272033", accent: "#f0a07a" },
 };
 
 const KEY = "scrye.tema";
 
 export function parseTheme(raw: unknown): Theme {
+  if (raw === "lacivert") return "deniz";
   return typeof raw === "string" && (THEMES as readonly string[]).includes(raw)
     ? (raw as Theme)
     : DEFAULT_THEME;

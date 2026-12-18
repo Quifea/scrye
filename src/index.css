@@ -1,9 +1,10 @@
 /*
- * Scrye temaları (Faz 10). Üç tema, aynı düzen; yalnız bu değişkenler değişir.
- *   gece     (varsayılan) siyaha yakın zemin, limon vurgu, Manrope
- *   gun      açık zemin, beyaz kartlar, çam yeşili vurgu, Inter
- *   lacivert gece mavisi zemin, mor vurgu, Plus Jakarta Sans
- * Tema `<html data-theme>` ile seçilir (src/ui/theme.ts). Bileşenler renk kodu yazmaz; eski
+ * Scrye temaları (Faz 10). Dört tema, aynı düzen; yalnız bu değişkenler değişir.
+ *   gece           (varsayılan) monokrom gece: grafit zemin, kemik beyazı, Inter
+ *   gun            monokrom gün: kırık beyaz, mürekkep siyahı, Inter
+ *   deniz          derin deniz: petrol mavisi, kehribar, Manrope
+ *   alacakaranlik  alacakaranlık: mürdüm, şeftali, Plus Jakarta Sans
+ * Temayı `<html>` üzerindeki öznitelik seçer (src/ui/theme.ts). Bileşenler renk kodu yazmaz; eski
  * Almanak adları (pirinc, muhur, yosun, soluk, sayfa, cizgi, kemik, murekkep) anlamsal ad olarak
  * kaldı: pirinc = vurgu, muhur = eksi, yosun = artı, soluk = ikincil metin, sayfa = kart yüzeyi.
  * Fontlar pakete gömülü (Fontsource); dış istek yok.
@@ -16,27 +17,85 @@
 
 :root,
 [data-theme="gece"] {
-  --murekkep: #0c0d0f; /* zemin */
-  --sayfa: #16171b; /* kart yüzeyi */
-  --yuzey-2: #1d1f24; /* kart içi alan, seçili düğme */
-  --cizgi: #272a30;
-  --kemik: #f2f3f5; /* metin */
-  --soluk: #8d929c; /* ikincil metin */
-  --soluk-2: #60656f; /* üçüncül metin, gün başlıkları */
-  --pirinc: #c8f25a; /* vurgu */
-  --vurgu-yazi: #111407; /* vurgu zemin üstündeki metin */
-  --muhur: #e5534b; /* eksi: dolgu, çerçeve */
-  --muhur-acik: #ff7b6b; /* eksi: metin */
-  --yosun: #5fe0a2; /* artı */
-  --uyari: #f5c04a; /* planlı, yaklaşan */
-  --hero: linear-gradient(135deg, #1d2c12, #16171b 62%);
+  --murekkep: #131416; /* zemin */
+  --sayfa: #1c1d20; /* kart yüzeyi */
+  --yuzey-2: #232427; /* kart içi alan, seçili düğme */
+  --cizgi: #2c2d31;
+  --kemik: #dddbd4; /* metin */
+  --soluk: #96958f; /* ikincil metin */
+  --soluk-2: #6c6b67; /* üçüncül metin, gün başlıkları */
+  --pirinc: #dddbd4; /* vurgu: monokromda metin rengi */
+  --vurgu-yazi: #131416; /* vurgu zemin üstündeki metin */
+  --muhur: #c9574e; /* eksi / uyarı: dolgu, çerçeve */
+  --muhur-acik: #e0857b; /* eksi / uyarı: metin */
+  --yosun: #dddbd4; /* artı: tema vurgusu (kırmızı-yeşil yok) */
+  --uyari: #c8b07a; /* planlı, yaklaşan */
+  --hero: linear-gradient(135deg, #26272b, #1c1d20 62%);
   --hero-yazi: var(--kemik);
   --golge: none;
   --karartma: rgb(0 0 0 / 0.55); /* pencere arkası */
+  --app-font: "Inter Variable", system-ui, sans-serif;
+  --radius: 0.75rem;
+  --popover: #232427;
+  --accent: #26272b;
+  --halka-koyu: 0.3;
+  --halka-isik: 0.14;
+  --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
+  --halka-zemin: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+[data-theme="gun"] {
+  --murekkep: #ecebe6;
+  --sayfa: #f8f7f3;
+  --yuzey-2: #f0efea;
+  --cizgi: #dcdad3;
+  --kemik: #26282c;
+  --soluk: #66655f;
+  --soluk-2: #8b8a84;
+  --pirinc: #26282c;
+  --vurgu-yazi: #f8f7f3;
+  --muhur: #b84a3f;
+  --muhur-acik: #a8402f;
+  --yosun: #26282c;
+  --uyari: #8a6a1f;
+  --hero: linear-gradient(135deg, #26282c, #3a3c41);
+  --hero-yazi: #f1f0ec;
+  --golge: 0 1px 2px rgb(20 20 22 / 0.05), 0 4px 14px rgb(20 20 22 / 0.04);
+  --karartma: rgb(20 20 22 / 0.6);
+  --app-font: "Inter Variable", system-ui, sans-serif;
+  --radius: 0.625rem;
+  --popover: #f8f7f3;
+  --accent: #e8e7e1;
+  --halka-koyu: 0.15;
+  --halka-isik: 0.3;
+  --halka-golge: 0 1px 1.5px rgb(20 20 22 / 0.14);
+  --halka-zemin: rgb(20 20 22 / 0.13);
+  color-scheme: light;
+}
+
+[data-theme="deniz"] {
+  --murekkep: #0e1b22;
+  --sayfa: #14262f;
+  --yuzey-2: #1a2e38;
+  --cizgi: #223a46;
+  --kemik: #dbe5e8;
+  --soluk: #86a0a8;
+  --soluk-2: #5d7780;
+  --pirinc: #e9a84a;
+  --vurgu-yazi: #0e1b22;
+  --muhur: #d9645a;
+  --muhur-acik: #ef8a7f;
+  --yosun: #e9a84a;
+  --uyari: #8cc7c9;
+  --hero: linear-gradient(135deg, #1d3a45, #14262f 62%);
+  --hero-yazi: var(--kemik);
+  --golge: none;
+  --karartma: rgb(3 10 14 / 0.6);
   --app-font: "Manrope Variable", system-ui, sans-serif;
   --radius: 0.75rem;
-  --popover: #1d1f24;
-  --accent: #23262c;
+  --popover: #1a2e38;
+  --accent: #1f3540;
   --halka-koyu: 0.3;
   --halka-isik: 0.16;
   --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
@@ -44,62 +103,33 @@
   color-scheme: dark;
 }
 
-[data-theme="gun"] {
-  --murekkep: #f3f4f1;
-  --sayfa: #ffffff;
-  --yuzey-2: #f5f6f3;
-  --cizgi: #e2e5df;
-  --kemik: #18201c;
-  --soluk: #5f6964;
-  --soluk-2: #8e9792;
-  --pirinc: #1f6b5c;
-  --vurgu-yazi: #ffffff;
-  --muhur: #cf4a3f;
-  --muhur-acik: #c23c32;
-  --yosun: #18794e;
-  --uyari: #a86b12;
-  --hero: linear-gradient(135deg, #1f6b5c, #2c7f6d);
-  --hero-yazi: #ffffff;
-  --golge: 0 1px 2px rgb(20 30 25 / 0.05), 0 4px 14px rgb(20 30 25 / 0.04);
-  /* Açık zeminde siyahın yarısı gri durur: temanın koyu mürekkebiyle, daha yoğun. */
-  --karartma: rgb(16 22 19 / 0.66);
-  --app-font: "Inter Variable", system-ui, sans-serif;
-  --radius: 0.625rem;
-  --popover: #ffffff;
-  --accent: #eef0ec;
-  --halka-koyu: 0.15;
-  --halka-isik: 0.3;
-  --halka-golge: 0 1px 1.5px rgb(20 30 25 / 0.14);
-  --halka-zemin: rgb(20 40 30 / 0.13);
-  color-scheme: light;
-}
-
-[data-theme="lacivert"] {
-  --murekkep: #0e1024;
-  --sayfa: #161933;
-  --yuzey-2: #1d2142;
-  --cizgi: #2a2f55;
-  --kemik: #eef0ff;
-  --soluk: #979dc5;
-  --soluk-2: #636995;
-  --pirinc: #9a80ff;
-  --vurgu-yazi: #0e1024;
-  --muhur: #f0607f;
-  --muhur-acik: #ff7f9b;
-  --yosun: #4fd6a3;
-  --uyari: #f5b94a;
-  --hero: linear-gradient(135deg, #6a4ff0, #8b6cff 45%, #5b8cff);
-  --hero-yazi: #ffffff;
-  --golge: 0 10px 30px rgb(5 6 20 / 0.35);
-  --karartma: rgb(5 6 20 / 0.6);
+[data-theme="alacakaranlik"] {
+  --murekkep: #1d1726;
+  --sayfa: #272033;
+  --yuzey-2: #2e263c;
+  --cizgi: #3a3049;
+  --kemik: #e6dde9;
+  --soluk: #a395ae;
+  --soluk-2: #76698a;
+  --pirinc: #f0a07a;
+  --vurgu-yazi: #1d1726;
+  --muhur: #e0627a;
+  --muhur-acik: #f28da0;
+  --yosun: #f0a07a;
+  --uyari: #b7a3d9;
+  --ikon-yansima: #b7a3d9; /* simgedeki yansıma çubukları (Mark.tsx); diğer temalarda vurgu */
+  --hero: linear-gradient(135deg, #3a2a4a, #272033 62%);
+  --hero-yazi: var(--kemik);
+  --golge: 0 10px 30px rgb(8 4 14 / 0.35);
+  --karartma: rgb(8 4 14 / 0.6);
   --app-font: "Plus Jakarta Sans Variable", system-ui, sans-serif;
   --radius: 0.875rem;
-  --popover: #1d2142;
-  --accent: #232849;
+  --popover: #2e263c;
+  --accent: #322a40;
   --halka-koyu: 0.28;
   --halka-isik: 0.18;
-  --halka-golge: 0 1.5px 2.5px rgb(3 4 18 / 0.5);
-  --halka-zemin: rgb(3 4 20 / 0.6);
+  --halka-golge: 0 1.5px 2.5px rgb(8 4 14 / 0.5);
+  --halka-zemin: rgb(8 4 14 / 0.6);
   color-scheme: dark;
 }
 
@@ -124,7 +154,8 @@
 
   /*
    * Grafik renkleri (Defter > Ay özeti). Kategorik sıra; renk kategoriye sabit bağlanır, ay ay
-   * değişmez. Sıra üç temanın yüzeyinde (#16171b, #ffffff, #161933) dataviz doğrulayıcısıyla
+   * değişmez. Sıra dört temanın yüzeyinde (#1c1d20, #f8f7f3, #14262f, #272033)
+   * dataviz doğrulayıcısıyla
    * geçti: L bandı, kroma ≥ 0.10, komşu çiftlerde CVD ΔE ≥ 10.9, normal görüş ΔE ≥ 18.6.
    * Değiştirirken sırayı yeniden doğrulayın.
    */

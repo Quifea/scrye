@@ -266,7 +266,7 @@ export function RecurringView({ data, today, onNew, onEdit }: Props) {
   );
 }
 
-/** Özet kartı; `hero` temanın vurgu geçişli zemini (Gece'de sayı vurgu renginde). */
+/** Özet kartı; `hero` temanın vurgu geçişli zemini (Monokrom gece'de sayı vurgu renginde). */
 function Kpi({
   label,
   value,

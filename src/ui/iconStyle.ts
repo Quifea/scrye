@@ -53,7 +53,7 @@ export function colorIndex(color: IconColor): number {
   return color === "gray" ? -1 : ICON_COLORS.indexOf(color);
 }
 
-/** Simgede kullanılacak CSS rengi; gri ikincil metin rengidir (üç temada okunur). */
+/** Simgede kullanılacak CSS rengi; gri ikincil metin rengidir (dört temada okunur). */
 export function colorVar(color: IconColor): string {
   const i = colorIndex(color);
   return i < 0 ? "var(--soluk)" : `var(--chart-${i + 1})`;
