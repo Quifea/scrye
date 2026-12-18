@@ -21,6 +21,7 @@
     "allow-ai-key-set",
     "allow-ai-key-delete",
     "allow-ai-icon",
-    "allow-ai-icon-names"
+    "allow-ai-icon-names",
+    "allow-app-icon-set"
   ]
 }

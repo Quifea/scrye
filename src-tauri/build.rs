@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "ai_key_delete",
     "ai_icon",
     "ai_icon_names",
+    "app_icon_set",
 ];
 
 fn main() {

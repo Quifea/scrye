@@ -1,4 +1,5 @@
 mod ai;
+mod appicon;
 mod storage;
 mod transfer;
 
@@ -29,6 +30,7 @@ pub fn run() {
             ai::ai_key_delete,
             ai::ai_icon,
             ai::ai_icon_names,
+            appicon::app_icon_set,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

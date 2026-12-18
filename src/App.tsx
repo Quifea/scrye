@@ -1,6 +1,7 @@
 /**
  * Scrye arayüzünün girişi: klasör yoksa seçim, veri yoksa ilk kurulum, sonra Almanak.
  */
+import { useEffect } from "react";
 import { Toaster } from "sonner";
 // Sonner stilini çalışma anında <style> ile ekler; Tauri release CSP'sine nonce koyduğu için
 // 'unsafe-inline' yok sayılır ve o etiket engellenir (bildirimler görünmez, 12-18). Dosya olarak
@@ -14,12 +15,16 @@ import { DemoBanner } from "./demo/DemoBanner";
 import { IS_DEMO } from "./demo/mode";
 import { useT } from "./i18n/react";
 import { useTheme } from "./ui/theme";
+import { syncAppIcon } from "./ui/appIcon";
 import { AppContextMenu } from "./ui/AppContextMenu";
 
 export default function App() {
   const state = useScrye();
   const t = useT();
   const theme = useTheme();
+  useEffect(() => {
+    void syncAppIcon(theme);
+  }, [theme]);
   const { dir, dirKnown, data } = state;
 
   let body;
