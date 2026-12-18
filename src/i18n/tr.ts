@@ -294,6 +294,8 @@ export const tr = {
     drawing: "Çiziliyor…",
     redraw: "Yeniden çiz",
     use: "Bunu kullan",
+    pick: "Adaylar",
+    candidate: (n: number) => `Aday ${n}`,
     mine: "Çizdiklerin",
     added: (name: string) => `"${name}" simgesi kaydedildi.`,
     errors: {

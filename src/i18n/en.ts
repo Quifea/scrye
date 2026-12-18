@@ -272,6 +272,8 @@ export const en: Dict = {
     drawing: "Drawing…",
     redraw: "Draw again",
     use: "Use this",
+    pick: "Candidates",
+    candidate: (n: number) => `Option ${n}`,
     mine: "Your drawings",
     added: (name: string) => `Icon "${name}" saved.`,
     errors: {

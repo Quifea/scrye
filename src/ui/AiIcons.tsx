@@ -16,6 +16,9 @@ import { sanitizeIconSvg } from "./iconSvg";
 
 type Dict = ReturnType<typeof useT>;
 
+/** Bir "Çiz"de istenen aday sayısı (ücretsiz kotada dakikada ~15 istek; 3 rahat). */
+const CANDIDATES = 3;
+
 function errorText(t: Dict, err: unknown): string {
   const e = t.ai.errors;
   if (err instanceof AiError) {
@@ -130,7 +133,8 @@ export function AiIconGroup({
   const [prompt, setPrompt] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ prompt: string; svg: string } | null>(null);
+  const [preview, setPreview] = useState<{ prompt: string; svgs: string[] } | null>(null);
+  const [picked, setPicked] = useState(0);
   if (!AI_AVAILABLE) return null;
   if (has === false) return <p className="text-soluk m-0 text-xs">{a.needKey}</p>;
 
@@ -140,8 +144,16 @@ export function AiIconGroup({
     setBusy(true);
     setError(null);
     try {
-      const svg = sanitizeIconSvg(await aiIcon(p));
-      setPreview({ prompt: p, svg });
+      // Aynı tarif CANDIDATES kez, paralel: model her seferinde farklı çizer, kullanıcı seçer.
+      const results = await Promise.allSettled(
+        Array.from({ length: CANDIDATES }, async () => sanitizeIconSvg(await aiIcon(p))),
+      );
+      const svgs = [
+        ...new Set(results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []))),
+      ];
+      if (svgs.length === 0) throw (results[0] as PromiseRejectedResult).reason;
+      setPreview({ prompt: p, svgs });
+      setPicked(0);
     } catch (err) {
       setPreview(null);
       setError(errorText(t, err));
@@ -150,10 +162,11 @@ export function AiIconGroup({
     }
   };
   const use = async () => {
-    if (!preview) return;
+    const svg = preview && (preview.svgs[picked] ?? preview.svgs[0]);
+    if (!preview || !svg) return;
     setBusy(true);
     try {
-      if (await onUse(preview.prompt, preview.svg)) {
+      if (await onUse(preview.prompt, svg)) {
         setPreview(null);
         setPrompt("");
       }
@@ -193,13 +206,24 @@ export function AiIconGroup({
         </Button>
       </div>
       {preview && (
-        <div className="mt-2 flex items-center gap-3">
-          <span
-            className="bg-yuzey-2 text-foreground grid size-10 place-items-center rounded-lg p-2 [&>svg]:size-full"
-            // Beyaz listeden yeniden kurulmuş SVG.
-            dangerouslySetInnerHTML={{ __html: preview.svg }}
-            data-testid="ai-preview"
-          />
+        <div className="mt-2 flex items-center gap-2" role="radiogroup" aria-label={a.pick}>
+          {preview.svgs.map((svg, i) => (
+            <button
+              key={i}
+              type="button"
+              role="radio"
+              aria-checked={picked === i}
+              aria-label={a.candidate(i + 1)}
+              onClick={() => setPicked(i)}
+              className={cn(
+                "bg-yuzey-2 text-foreground grid size-10 place-items-center rounded-lg p-2 ring-offset-1 transition [&>svg]:size-full",
+                picked === i ? "ring-primary ring-2" : "opacity-70 hover:opacity-100",
+              )}
+              // Beyaz listeden yeniden kurulmuş SVG.
+              dangerouslySetInnerHTML={{ __html: svg }}
+              data-testid="ai-preview"
+            />
+          ))}
           <Button type="button" size="sm" onClick={() => void use()} disabled={busy}>
             {a.use}
           </Button>

@@ -16,11 +16,41 @@ const MODELS: [&str; 2] = ["gemini-3.1-flash-lite", "gemini-3-flash-preview"];
 const ENDPOINT: &str = "https://generativelanguage.googleapis.com/v1beta/models";
 
 const INSTRUCTION: &str = "You design one minimal line icon for a personal finance app, in the \
-style of Lucide icons. Reply with ONLY one SVG element and nothing else: \
+style of Lucide icons. The user describes the subject, possibly in Turkish. First pick the single \
+most recognisable concrete object for it (\"pizza\" -> a pizza slice with crust and toppings, \
+\"elektrik\" -> a lightning bolt, \"kira\" -> a house), then draw its familiar silhouette, \
+never an abstract shape. Reply with ONLY one SVG element and nothing else: \
 <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">...</svg>. Use only path, \
 circle, ellipse, rect, line, polyline, polygon and g. Strokes only: no fill, no text, no \
-transform, no style, no colors, no gradients. At most 8 shapes, coordinates within 2..22, \
-simple and recognisable at 20 pixels. The user describes the subject, possibly in Turkish.";
+transform, no style, no colors, no gradients. 2 to 8 shapes, coordinates within 2..22, \
+simple and recognisable at 20 pixels.";
+
+/// Az örnekli yönlendirme: tarif → beklenen biçimde SVG (elle çizildi, Lucide'den kopya değil).
+const EXAMPLES: [(&str, &str); 3] = [
+    (
+        "kahve",
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 11h2a2 2 0 0 1 0 4h-2"/><path d="M8 3v3"/><path d="M12 3v3"/></svg>"#,
+    ),
+    (
+        "market alışverişi",
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11l2-8H6.2"/></svg>"#,
+    ),
+    (
+        "otobüs",
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="2"/><path d="M4 11h16"/><path d="M7 18v3"/><path d="M17 18v3"/><circle cx="8" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/></svg>"#,
+    ),
+];
+
+/// Örnekler kullanıcı/model sırasıyla, en sonda gerçek tarif.
+fn contents(prompt: &str) -> Value {
+    let mut turns: Vec<Value> = Vec::new();
+    for (ask, svg) in EXAMPLES {
+        turns.push(json!({ "role": "user", "parts": [{ "text": ask }] }));
+        turns.push(json!({ "role": "model", "parts": [{ "text": svg }] }));
+    }
+    turns.push(json!({ "role": "user", "parts": [{ "text": prompt }] }));
+    Value::Array(turns)
+}
 
 fn entry() -> Result<keyring::Entry, String> {
     keyring::Entry::new(SERVICE, USER).map_err(|e| format!("store:{e}"))
@@ -72,8 +102,9 @@ pub async fn ai_icon(prompt: String) -> Result<String, String> {
         .map_err(|_| "network")?;
     let body = json!({
         "systemInstruction": { "parts": [{ "text": INSTRUCTION }] },
-        "contents": [{ "role": "user", "parts": [{ "text": prompt }] }],
-        "generationConfig": { "temperature": 0.4, "maxOutputTokens": 4096 },
+        "contents": contents(&prompt),
+        // Arayüz aynı tarifi üç kez ister (aday seçimi): çeşitlilik için sıcaklık yüksek.
+        "generationConfig": { "temperature": 0.9, "maxOutputTokens": 4096 },
     });
     let mut last = String::from("network");
     for model in MODELS {
@@ -122,6 +153,21 @@ fn text_of(v: &Value) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ornekler_sirayla_ve_tarif_en_sonda() {
+        let c = contents("pizza");
+        let a = c.as_array().unwrap();
+        assert_eq!(a.len(), EXAMPLES.len() * 2 + 1);
+        assert_eq!(a[1]["role"], "model");
+        assert!(
+            a[1]["parts"][0]["text"]
+                .as_str()
+                .unwrap()
+                .starts_with("<svg")
+        );
+        assert_eq!(a.last().unwrap()["parts"][0]["text"], "pizza");
+    }
 
     #[test]
     fn metin_parcalari_birlesir() {
