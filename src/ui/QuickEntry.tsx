@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
 import { dailySpending } from "./ledger";
+import { filterAmountInput } from "./amountFilter";
 import { categoriesOf, money, moneyShort, newTransactionId, parseAmount } from "./model";
 import type { Run } from "./useScrye";
 import { DatePicker } from "./DatePicker";
@@ -270,7 +271,7 @@ export function QuickEntry({
             ref={amountRef}
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(filterAmountInput(e.target.value))}
             placeholder="0"
             autoComplete="off"
             aria-invalid={error ? true : undefined}
@@ -495,7 +496,7 @@ function VariableBudgetPrompt({ data, store, run }: { data: ScryeData; store: St
         inputMode="decimal"
         aria-label={l.budgetLabel}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setText(filterAmountInput(e.target.value))}
         placeholder={l.budgetPlaceholder}
         className="text-foreground placeholder:text-soluk focus-visible:border-pirinc h-9 min-w-0 flex-1 rounded-full border bg-transparent px-3.5 text-[13px] outline-none focus-visible:outline-none"
       />

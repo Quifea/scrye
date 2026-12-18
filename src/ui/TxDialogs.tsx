@@ -37,6 +37,7 @@ import {
   paymentFor,
 } from "./model";
 import { useT } from "@/i18n/react";
+import { filterAmountInput } from "./amountFilter";
 import { DatePicker } from "./DatePicker";
 import { initialAccount } from "./payMethod";
 import { PayMethodField } from "./PayMethodPicker";
@@ -212,7 +213,7 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
             type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(filterAmountInput(e.target.value))}
             placeholder={t.common.amountPlaceholder}
             autoFocus
             aria-invalid={error ? true : undefined}

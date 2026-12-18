@@ -52,6 +52,7 @@ import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
 import { aheadHorizonDays, aheadMonths } from "./ahead";
 import { bufferAlert } from "./buffer";
+import { filterAmountInput } from "./amountFilter";
 import { OverspendCard, overspendFor } from "./OverspendCard";
 import { rangeName } from "./RangeCalendars";
 import { AheadTable } from "./AheadTable";
@@ -758,7 +759,7 @@ function BudgetCell({
         aria-label={l.limitOf(name)}
         type={amountsHidden() ? "password" : "text"}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setText(filterAmountInput(e.target.value))}
         onBlur={() => void commit()}
         onKeyDown={(e) => {
           if (e.key === "Enter") void commit();

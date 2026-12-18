@@ -61,6 +61,7 @@ import { initialAccount } from "./payMethod";
 import { PayMethodField } from "./PayMethodPicker";
 import type { Dict } from "@/i18n";
 import { useT } from "@/i18n/react";
+import { filterAmountInput } from "./amountFilter";
 
 export type ItemDraft =
   { mode: "new"; kind: ItemKind; group?: ItemGroup } | { mode: "edit"; item: RuleItem };
@@ -287,7 +288,7 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
             type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => setAmount(filterAmountInput(e.target.value))}
             placeholder={t.common.amountPlaceholder}
             data-testid="item-amount"
           />

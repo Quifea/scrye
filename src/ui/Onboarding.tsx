@@ -6,6 +6,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ChevronLeft, FolderOpen, FolderPlus } from "lucide-react";
 import { parseMoney } from "@/core";
 import { normalizeAmount } from "./model";
+import { filterAmountInput } from "./amountFilter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -135,7 +136,7 @@ export function Setup({ state }: { state: ScryeState }) {
               aria-label={o.balance}
               inputMode="decimal"
               value={balance}
-              onChange={(e) => setBalance(e.target.value)}
+              onChange={(e) => setBalance(filterAmountInput(e.target.value, { negative: true }))}
               placeholder={t.common.amountPlaceholder}
               aria-invalid={error ? true : undefined}
               autoComplete="off"

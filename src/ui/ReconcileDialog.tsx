@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { amountsHidden, money, newTransactionId, parseAmount } from "./model";
 import { reconcileDiff, reconcileDraft } from "./reconcile";
+import { filterAmountInput } from "./amountFilter";
 import { Field } from "./TxDialogs";
 import type { Run } from "./useScrye";
 
@@ -99,7 +100,7 @@ export function ReconcileDialog({
               type={amountsHidden() ? "password" : "text"}
               inputMode="decimal"
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => setText(filterAmountInput(e.target.value, { negative: true }))}
               placeholder={r.placeholder}
               autoFocus
               aria-invalid={text.trim() !== "" && actual === null}

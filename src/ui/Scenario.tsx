@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { dateLocative } from "./dashboard";
+import { filterAmountInput } from "./amountFilter";
 import { getLang, t as dictOf, type Lang } from "@/i18n";
 import { useT } from "@/i18n/react";
 import { cardCycleOf, dayMonth, moneyShort, parseAmount, type Scenario } from "./model";
@@ -112,7 +113,7 @@ export function ScenarioBar({
         aria-label={sc.total}
         inputMode="decimal"
         value={form.amount}
-        onChange={(e) => update({ amount: e.target.value })}
+        onChange={(e) => update({ amount: filterAmountInput(e.target.value) })}
         placeholder={sc.totalPlaceholder}
         className="bg-card h-8 w-28"
         autoFocus

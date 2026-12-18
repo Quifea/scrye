@@ -33,6 +33,7 @@ import {
   uniqueId,
 } from "./model";
 import { accountTypeChoices } from "./features";
+import { filterAmountInput } from "./amountFilter";
 import { Field } from "./TxDialogs";
 import { PageHead } from "./PageHead";
 import { CategoryIconButton } from "./IconPicker";
@@ -332,7 +333,7 @@ export function AccountsSection({
             id="acc-opening"
             inputMode="decimal"
             value={opening}
-            onChange={(e) => setOpening(e.target.value)}
+            onChange={(e) => setOpening(filterAmountInput(e.target.value, { negative: true }))}
             placeholder={t.common.amountPlaceholder}
             className="w-36"
           />
@@ -530,7 +531,7 @@ export function SettingsSection({
             type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={budget}
-            onChange={(e) => setBudget(e.target.value)}
+            onChange={(e) => setBudget(filterAmountInput(e.target.value))}
             placeholder={v.variablePlaceholder}
           />
         </Field>
@@ -543,7 +544,7 @@ export function SettingsSection({
             type={amountsHidden() ? "password" : "text"}
             inputMode="decimal"
             value={buffer}
-            onChange={(e) => setBuffer(e.target.value)}
+            onChange={(e) => setBuffer(filterAmountInput(e.target.value))}
             placeholder={v.bufferPlaceholder}
             data-testid="set-buffer"
           />
