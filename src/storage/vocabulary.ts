@@ -39,7 +39,24 @@ export const CONFIG_FIELDS = {
   rangeCalendars: { tr: "takvimler", en: "calendars" },
   /** Yapay zekâyla çizilen simgeler: ad → SVG. */
   customIcons: { tr: "ozel_simgeler", en: "custom_icons" },
+  /** Hızlı giriş şablonları. */
+  quickTemplates: { tr: "hizli_sablonlar", en: "quick_templates" },
 } as const satisfies FieldSet<string>;
+
+/** `hizli_sablonlar:` listesindeki bir şablonun alanları. */
+export const QUICK_TEMPLATE_FIELDS = {
+  name: { tr: "ad", en: "name" },
+  amount: { tr: "tutar", en: "amount" },
+  category: { tr: "kategori", en: "category" },
+  method: { tr: "odeme", en: "payment" },
+} as const satisfies FieldSet<string>;
+
+/** Ödeme yolu değerleri (hesap türü değil; bkz. `ui/payMethod.ts`). */
+export const PAY_METHOD_VALUES = {
+  cash: { tr: "nakit", en: "cash" },
+  debit: { tr: "kart", en: "debit" },
+  credit: { tr: "kredi", en: "credit" },
+} as const satisfies ValueSet<string>;
 
 /** `takvimler:` listesindeki bir takvimin alanları. */
 export const RANGE_CALENDAR_FIELDS = {

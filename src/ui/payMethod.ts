@@ -13,9 +13,10 @@
  * aynı seçim her zaman aynı hesaba yazar. Düzenlemede kaydın hesabı seçili yolun türündeyse
  * korunur (bkz. `accountOnMethod`).
  */
-import type { Account, AccountType, ScryeData } from "@/storage";
+import type { Account, AccountType, PayMethodName, ScryeData } from "@/storage";
 
-export type PayMethod = "cash" | "debit" | "credit";
+/** Şablonlar `scrye.yaml`'a aynı değerleri yazar (`PAY_METHOD_VALUES`). */
+export type PayMethod = PayMethodName;
 
 /** Ekrandaki sıra. */
 export const PAY_METHODS: readonly PayMethod[] = ["cash", "debit", "credit"];

@@ -65,6 +65,9 @@ butceler: # budgets, isteğe bağlı: kategori başına aylık harcama sınırı
 kategori_simgeleri: # category_icons, isteğe bağlı: kategori başına simge ve renk
   Market: { simge: 🛒, renk: yesil }
   Ev: { simge: ev } # hazır simge adı; renk yazılmazsa otomatik
+hizli_sablonlar: # quick_templates, isteğe bağlı: Defter > Hızlı giriş'te tek tıkla yazılan harcamalar
+  - { ad: Kahve, tutar: "90.00", kategori: Yeme-içme, odeme: kart }
+  - { ad: Simit, tutar: "15.00" } # kategori ve ödeme yolu yazılmazsa boş kalır
 ```
 
 `kategoriler` yoksa uygulama hazır bir liste önerir; listede olmayan ama bir kalemde ya da işlemde
@@ -94,6 +97,13 @@ bağlıdır. **Simge** ya tek bir emoji (`🛒`) ya da hazır simge adlarından 
 diye. Seçilmeyen simge kategorinin adından tahmin edilir, seçilmeyen renk listedeki sırasından
 gelir. Yalnız görünüş olduğundan tanınmayan değer hata değil uyarıdır: otomatik simgeye düşülür
 ve satır dosyada korunur. Hiç seçim yoksa alan yazılmaz; alan şema sürümünü değiştirmez.
+
+`hizli_sablonlar` her elemanda bir şablon taşır (`name`, `amount`, `category`, `payment`):
+`ad` işlemin notu olur, `tutar` sıfırdan büyük bir tutardır, `kategori` ve `odeme` isteğe
+bağlıdır. `odeme` hesap adı değil ödeme yoludur: `nakit`, `kart` (banka kartı), `kredi` (kredi
+kartı) (`cash`, `debit`, `credit`); şablon kullanılınca o türün hesap listesindeki ilk hesabına
+yazılır. Okunamayan şablon uyarıyla atlanır, diğerleri çalışır. Liste boşalınca alan yazılmaz;
+alan şema sürümünü değiştirmez.
 
 Sürüm, uygulamanın bildiğinden büyükse klasör **salt okunur** açılır (daha yeni bir Scrye ile
 yazılmış). Küçükse klasör güncellenmeden yazılmaz, önce göç yapılır (açılışta "Klasörü güncelle" düğmesi); göç değişen her dosyanın eski hâlini

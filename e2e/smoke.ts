@@ -415,6 +415,26 @@ async function main() {
     .getByTestId("today-list")
     .getByText("Duman kahvesi")
     .waitFor({ timeout: STEP_TIMEOUT });
+  // Şablon: ☆ formu scrye.yaml'a yazar (işlem yazmaz), çipe tek tık işlemi yazar.
+  await page.getByTestId("quick-amount").fill("25");
+  await page.getByTestId("quick-note").fill("Duman çayı");
+  await page.getByTestId("quick-pin").click();
+  await until("şablon scrye.yaml'da", async () =>
+    /hizli_sablonlar:\n {2}- \{ ?ad: Duman çayı, tutar: "25\.00", kategori: Yeme-içme/.test(
+      readFileSync(join(dataDir, "scrye.yaml"), "utf8"),
+    ),
+  );
+  if (/Duman çayı/.test(readFileSync(monthCsv(), "utf8"))) throw new Error("☆ işlem yazmamalıydı");
+  await page
+    .getByTestId("quick-template")
+    .filter({ hasText: "Duman çayı" })
+    .getByRole("button")
+    .first()
+    .click();
+  await until("şablon tek tıkla CSV'ye", async () =>
+    /,gider,25\.00,.*,Yeme-içme,.*Duman çayı/m.test(readFileSync(monthCsv(), "utf8")),
+  );
+  await page.screenshot({ path: join(OUT, "10b-sablon.png") });
   // Defter açılışta Hareketler'dedir; aylık sınır Kategoriler tablosunda.
   await page.getByTestId("ledger-tab").getByText("Kategoriler").click();
   const marketRow = page.getByTestId("ledger-row").filter({ hasText: "Market" });
@@ -443,7 +463,7 @@ async function main() {
     .waitFor({ timeout: STEP_TIMEOUT });
   await page.screenshot({ path: join(OUT, "13-duzenli.png"), fullPage: true });
   ok(
-    "Defter: hızlı giriş CSV'ye yazdı ve bugün listesinde; Market sınırı scrye.yaml'a; yıl tablosu açıldı; Düzenli'de abonelikler ve kart taksiti",
+    "Defter: hızlı giriş CSV'ye yazdı ve bugün listesinde; ☆ şablonu scrye.yaml'a, çipe tek tık CSV'ye; Market sınırı scrye.yaml'a; yıl tablosu açıldı; Düzenli'de abonelikler ve kart taksiti",
   );
 
   // 13. Faz 12: tampon eşiği, dönem takvimi (15-15), bakiye eşitleme.

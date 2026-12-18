@@ -10,6 +10,7 @@ import {
   CUSTOM_ICON_ID,
   SCHEMA_VERSION,
   type IconStyle,
+  type QuickTemplate,
   type RangeCalendar,
   type RangeSpec,
   type ScryeConfig,
@@ -21,6 +22,8 @@ import {
   ICON_STYLE_FIELDS,
   LANGS,
   normalizeWord,
+  PAY_METHOD_VALUES,
+  QUICK_TEMPLATE_FIELDS,
   RANGE_CALENDAR_FIELDS,
   RANGE_KIND_VALUES,
   type Lang,
@@ -121,8 +124,79 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
   if (calendars) config.rangeCalendars = calendars;
   const custom = readCustomIcons(f);
   if (custom) config.customIcons = custom;
+  const templates = readQuickTemplates(f, config.lang);
+  if (templates) config.quickTemplates = templates;
 
   return { config, issues, tooNew };
+}
+
+/**
+ * `hizli_sablonlar:` listesi: her eleman `{ ad, tutar [, kategori] [, odeme] }`. Kolaylık alanı
+ * olduğu için okunamayan şablon hata değil uyarıyla atlanır; klasör yine açılır.
+ */
+function readQuickTemplates(
+  f: MapFields<keyof typeof CONFIG_FIELDS>,
+  lang: Lang,
+): QuickTemplate[] | undefined {
+  const items = f.list("quickTemplates");
+  if (items === undefined) return undefined;
+  const label = f.key("quickTemplates");
+  const out: QuickTemplate[] = [];
+  items.forEach((item, i) => {
+    const context = `${label} ${i + 1}`;
+    if (!isMap(item.node)) {
+      f.issues.warning(
+        `${context}: { ad, tutar } biçiminde olmalı (ör. { ad: Kahve, tutar: "90.00" }); yok sayıldı`,
+        item.line,
+      );
+      return;
+    }
+    const local = new IssueList(CONFIG_FILE);
+    const g = new MapFields(
+      item.node as YAMLMap<Node, Node | null>,
+      QUICK_TEMPLATE_FIELDS,
+      f.yaml,
+      local,
+      context,
+    );
+    const name = readString(g, "name")?.trim();
+    const amount = readMoney(g, "amount", { positive: true });
+    const category = readString(g, "category")?.trim() || undefined;
+    const method = readEnum(g, "method", PAY_METHOD_VALUES, lang);
+    if (!name) local.error(`"${g.fields.name[lang]}" alanı eksik`, item.line);
+    else if (amount === undefined && !g.has("amount"))
+      local.error(`"${g.fields.amount[lang]}" alanı eksik`, item.line);
+    for (const { message, line } of local.items) {
+      f.issues.warning(message.startsWith(context) ? message : `${context}: ${message}`, line);
+    }
+    if (!name || amount === undefined || local.hasErrors) return;
+    const t: QuickTemplate = { name, amount };
+    if (category) t.category = category;
+    if (method) t.method = method;
+    out.push(t);
+  });
+  return out;
+}
+
+/** Şablon listesini yazılacak düğüme çevirir: her şablon tek satırlık eşlem. */
+function quickTemplatesNode(templates: readonly QuickTemplate[], lang: Lang): YAMLSeq<Node> {
+  const seq = new YAMLSeq<Node>();
+  const F = QUICK_TEMPLATE_FIELDS;
+  for (const t of templates) {
+    const m = flowMap();
+    m.add({ key: new Scalar(F.name[lang]), value: new Scalar(t.name) });
+    const amount = new Scalar(formatMoneyText(t.amount));
+    amount.type = Scalar.QUOTE_DOUBLE;
+    m.add({ key: new Scalar(F.amount[lang]), value: amount });
+    if (t.category) m.add({ key: new Scalar(F.category[lang]), value: new Scalar(t.category) });
+    if (t.method)
+      m.add({
+        key: new Scalar(F.method[lang]),
+        value: new Scalar(PAY_METHOD_VALUES[t.method][lang]),
+      });
+    seq.items.push(m);
+  }
+  return seq;
 }
 
 /**
@@ -532,6 +606,14 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
     lang,
     config.rangeCalendars?.length
       ? { node: rangeCalendarsNode(config.rangeCalendars, lang) }
+      : undefined,
+  );
+  writeField(
+    map,
+    F.quickTemplates,
+    lang,
+    config.quickTemplates?.length
+      ? { node: quickTemplatesNode(config.quickTemplates, lang) }
       : undefined,
   );
   return stringifyYaml(yaml.doc);

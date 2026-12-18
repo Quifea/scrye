@@ -45,6 +45,20 @@ export interface ScryeConfig {
    * `simge: "@ad"` ile bağlanır. Metin güvenilmez sayılır, her çizimde yeniden temizlenir.
    */
   customIcons?: Record<string, string>;
+  /** Defter > Hızlı giriş'te tek tıkla yazılan harcamalar; `hizli_sablonlar:` listesi. */
+  quickTemplates?: QuickTemplate[];
+}
+
+/** Ödeme yolu (hesap adı değil): Nakit → `cash`, Kart → `debit`, Kredi → `credit`. */
+export type PayMethodName = "cash" | "debit" | "credit";
+
+/** Hızlı giriş şablonu: ad işlemin notu olur; kategori ve ödeme yolu isteğe bağlı. */
+export interface QuickTemplate {
+  name: string;
+  /** Pozitif kuruş. */
+  amount: Kurus;
+  category?: string;
+  method?: PayMethodName;
 }
 
 /** Özel simge adı: `@` sonrası küçük harf, rakam ve tire. */

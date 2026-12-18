@@ -299,3 +299,52 @@ describe("config: özel simgeler", () => {
     expect(decodeConfig(out).config.customIcons).toEqual(config.customIcons);
   });
 });
+
+describe("config: hızlı giriş şablonları", () => {
+  const base = "surum: 1\ndil: tr\npara_birimi: TRY\n";
+
+  it("okur, iki dilde yazar, geri okur", () => {
+    const text =
+      base +
+      "hizli_sablonlar:\n" +
+      '  - { ad: Kahve, tutar: "90.00", kategori: Yeme-içme, odeme: kart }\n' +
+      '  - { ad: Simit, tutar: "15,50" }\n' +
+      '  - { ad: Otopark, tutar: "40.00", odeme: nakit }\n';
+    const { config, issues } = decodeConfig(text);
+    expect(issues.items).toEqual([]);
+    expect(config.quickTemplates).toEqual([
+      { name: "Kahve", amount: 9_000, category: "Yeme-içme", method: "debit" },
+      { name: "Simit", amount: 1_550 },
+      { name: "Otopark", amount: 4_000, method: "cash" },
+    ]);
+    const out = encodeConfig(config, text);
+    expect(out).toContain('- {ad: Kahve, tutar: "90.00", kategori: Yeme-içme, odeme: kart}');
+    expect(decodeConfig(out).config).toEqual(config);
+    const en = encodeConfig({ ...config, lang: "en" });
+    expect(en).toContain('{name: Kahve, amount: "90.00", category: Yeme-içme, payment: debit}');
+    expect(decodeConfig(en).config.quickTemplates).toEqual(config.quickTemplates);
+  });
+
+  it("boş liste yazınca alan silinir", () => {
+    const text = base + 'hizli_sablonlar:\n  - { ad: Kahve, tutar: "90.00" }\n';
+    const { config } = decodeConfig(text);
+    expect(encodeConfig({ ...config, quickTemplates: [] }, text)).not.toContain("hizli_sablonlar");
+  });
+
+  it("okunamayan şablon uyarıyla atlanır, diğerleri kalır", () => {
+    const text =
+      base +
+      "hizli_sablonlar:\n" +
+      '  - { tutar: "10.00" }\n' +
+      "  - { ad: Bedava }\n" +
+      '  - { ad: Eksi, tutar: "-5" }\n' +
+      '  - { ad: Garip, tutar: "5.00", odeme: havale }\n' +
+      "  - sadece metin\n" +
+      '  - { ad: Çay, tutar: "20" }\n';
+    const { config, issues } = decodeConfig(text);
+    expect(issues.hasErrors).toBe(false);
+    expect(issues.items.length).toBe(5);
+    expect(issues.items[0]!.message).toMatch(/^hizli_sablonlar 1: /);
+    expect(config.quickTemplates).toEqual([{ name: "Çay", amount: 2_000 }]);
+  });
+});

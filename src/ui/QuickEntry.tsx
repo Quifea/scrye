@@ -3,11 +3,16 @@
  * / Kredi; hesabı olmayan yol gösterilmez), kategori, gün (Bugün / Dün / Başka gün) ve not.
  * Altında bugün/hafta/ay harcaması ve değişken bütçeye göre günlük pay. Hesaplar `ledger.ts`
  * (`dailySpending`) ve `payMethod.ts`'de.
+ *
+ * Üstte şablon çipleri (araştırma 12-14, Wallet): sabitlenenler (`scrye.yaml` `hizli_sablonlar:`,
+ * ☆ ile eklenir) ve son 90 günde aynı not/tutar/kategori/yolla en az iki kez girilenler (öneri,
+ * `quickTemplates.ts`). Çipe tek tık seçili güne kaydı yazar, geri alınabilir.
  */
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { Pin, Star, X } from "lucide-react";
 import { addDays, type IsoDate } from "@/core";
-import type { ScryeConfig, ScryeData, Transaction } from "@/storage";
+import type { QuickTemplate, ScryeConfig, ScryeData, Transaction } from "@/storage";
 import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
@@ -18,6 +23,7 @@ import { DatePicker } from "./DatePicker";
 import { accountForMethod, availableMethods, resolveMethod, type PayMethod } from "./payMethod";
 import { Card, CardHead, CardTitle, Segmented } from "./ledgerUi";
 import { PayMethodPicker } from "./PayMethodPicker";
+import { suggestTemplates, templateKey, type TemplateLike } from "./quickTemplates";
 
 interface Store {
   saveTransaction: (t: Transaction) => Promise<void>;
@@ -97,6 +103,71 @@ export function QuickEntry({
   }
   const hiddenCount = cats.length - shown.length;
 
+  const pinned = useMemo(() => data.config.quickTemplates ?? [], [data.config.quickTemplates]);
+  const suggestions = useMemo(
+    () => suggestTemplates(data.transactions, data.accounts, today, { exclude: pinned }),
+    [data.transactions, data.accounts, today, pinned],
+  );
+
+  /** İşlemi yazar; "geri al"lı bildirim. */
+  const write = async (tx: Transaction): Promise<boolean> => {
+    const ok = await run(() => store.saveTransaction(tx));
+    if (!ok) return false;
+    toast.success(l.written(money(tx.amount), tx.category ?? ""), {
+      action: {
+        label: t.common.undo,
+        onClick: () => void run(() => store.deleteTransaction(tx.id), t.common.undone),
+      },
+    });
+    return true;
+  };
+
+  const newId = () => newTransactionId(date, new Set(data.transactions.map((x) => x.id)));
+
+  const applyTemplate = async (tp: TemplateLike) => {
+    if (data.readOnly) return;
+    const tx: Transaction = {
+      id: newId(),
+      date,
+      kind: "expense",
+      amount: tp.amount,
+      category: tp.category || undefined,
+      accountId: tp.method ? accountForMethod(data.accounts, tp.method) : undefined,
+      note: tp.name,
+    };
+    if (await write(tx)) setDay("today");
+  };
+
+  const saveTemplates = (next: QuickTemplate[], done: string) =>
+    run(() => store.saveConfig({ ...data.config, quickTemplates: next }), done);
+
+  const pin = async (tp: TemplateLike) => {
+    if (pinned.some((p) => templateKey(p) === templateKey(tp))) {
+      toast.info(d.templateExists(tp.name));
+      return;
+    }
+    const next: QuickTemplate = { name: tp.name, amount: tp.amount };
+    if (tp.category) next.category = tp.category;
+    if (tp.method) next.method = tp.method;
+    await saveTemplates([...pinned, next], d.templatePinned(tp.name));
+  };
+
+  const pinCurrent = () => {
+    const value = parseAmount(amount);
+    const name = note.trim() || category;
+    if (value === null || !name) {
+      toast.error(d.templateNeedsName);
+      return;
+    }
+    void pin({ name, amount: value, category: category || undefined, method });
+  };
+
+  const unpin = (tp: QuickTemplate) =>
+    void saveTemplates(
+      pinned.filter((p) => templateKey(p) !== templateKey(tp)),
+      d.templateRemoved(tp.name),
+    );
+
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
     const value = parseAmount(amount);
@@ -112,7 +183,7 @@ export function QuickEntry({
     }
     setError(null);
     const tx: Transaction = {
-      id: newTransactionId(date, new Set(data.transactions.map((x) => x.id))),
+      id: newId(),
       date,
       kind: "expense",
       amount: value,
@@ -120,14 +191,7 @@ export function QuickEntry({
       accountId: method ? accountForMethod(data.accounts, method) : undefined,
       note: note.trim() || undefined,
     };
-    const ok = await run(() => store.saveTransaction(tx));
-    if (!ok) return;
-    toast.success(l.written(money(value), category), {
-      action: {
-        label: t.common.undo,
-        onClick: () => void run(() => store.deleteTransaction(tx.id), t.common.undone),
-      },
-    });
+    if (!(await write(tx))) return;
     setAmount("");
     setNote("");
     setDay("today"); // Dün ya da başka gün yalnız bu kayıt için.
@@ -159,6 +223,39 @@ export function QuickEntry({
             ]}
           />
         </CardHead>
+
+        {(pinned.length > 0 || suggestions.length > 0) && (
+          <div
+            className="mb-3 flex flex-wrap gap-1.5"
+            role="group"
+            aria-label={d.templates}
+            data-testid="quick-templates"
+          >
+            {pinned.map((tp) => (
+              <TemplateChip
+                key={templateKey(tp)}
+                template={tp}
+                disabled={data.readOnly}
+                onUse={() => void applyTemplate(tp)}
+                side={{ icon: X, label: d.templateRemove(tp.name), onClick: () => unpin(tp) }}
+              />
+            ))}
+            {suggestions.map((tp) => (
+              <TemplateChip
+                key={templateKey(tp)}
+                template={tp}
+                suggested
+                disabled={data.readOnly}
+                onUse={() => void applyTemplate(tp)}
+                side={{
+                  icon: Pin,
+                  label: d.templatePinSuggestion(tp.name),
+                  onClick: () => void pin(tp),
+                }}
+              />
+            ))}
+          </div>
+        )}
 
         <label
           htmlFor="quick-amount"
@@ -255,6 +352,17 @@ export function QuickEntry({
             data-testid="quick-note"
           />
           <button
+            type="button"
+            onClick={pinCurrent}
+            disabled={data.readOnly}
+            aria-label={d.templatePin}
+            title={`${d.templatePin}. ${d.templatesEmpty}`}
+            className="text-soluk hover:text-pirinc hover:bg-yuzey-2 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border transition-colors focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid="quick-pin"
+          >
+            <Star className="size-4" aria-hidden />
+          </button>
+          <button
             type="submit"
             disabled={data.readOnly}
             className="bg-pirinc text-vurgu-yazi h-10 flex-1 cursor-pointer rounded-full px-5 text-sm font-bold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
@@ -266,6 +374,60 @@ export function QuickEntry({
       </form>
       <SpendingLine data={data} today={today} store={store} run={run} />
     </Card>
+  );
+}
+
+/**
+ * Şablon çipi: gövdeye tık kaydı yazar; sağdaki küçük düğme (sabitlenmişte ×, öneride iğne)
+ * üzerine gelince ya da odakta görünür. Öneri kesik kenarlıdır.
+ */
+function TemplateChip({
+  template,
+  suggested,
+  disabled,
+  onUse,
+  side,
+}: {
+  template: TemplateLike;
+  suggested?: boolean;
+  disabled?: boolean;
+  onUse: () => void;
+  side: { icon: typeof X; label: string; onClick: () => void };
+}) {
+  const d = useT().defter2;
+  const amount = moneyShort(template.amount);
+  const Side = side.icon;
+  return (
+    <span
+      className={cn(
+        "group/chip inline-flex items-center rounded-full border text-[12.5px] font-semibold transition-colors",
+        suggested
+          ? "text-soluk border-dashed hover:text-foreground"
+          : "bg-yuzey-2 text-foreground border-transparent",
+      )}
+      data-testid={suggested ? "quick-template-suggested" : "quick-template"}
+    >
+      <button
+        type="button"
+        onClick={onUse}
+        disabled={disabled}
+        aria-label={d.templateUse(template.name, amount)}
+        title={suggested ? d.templateSuggested : undefined}
+        className="hover:text-pirinc cursor-pointer rounded-full py-1 pr-1.5 pl-3 focus-visible:outline-2 disabled:cursor-not-allowed"
+      >
+        {d.templateChip(template.name, amount)}
+      </button>
+      <button
+        type="button"
+        onClick={side.onClick}
+        disabled={disabled}
+        aria-label={side.label}
+        title={side.label}
+        className="hover:text-pirinc mr-1 grid size-5 cursor-pointer place-items-center rounded-full opacity-0 transition-opacity group-focus-within/chip:opacity-100 group-hover/chip:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 disabled:hidden"
+      >
+        <Side className="size-3" aria-hidden />
+      </button>
+    </span>
   );
 }
 
