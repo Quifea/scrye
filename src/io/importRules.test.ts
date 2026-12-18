@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import type { Transaction } from "../storage";
+import type { BankDraft } from "./bankcsv";
+import {
+  applyImportRules,
+  cleanRules,
+  learnFromHistory,
+  matchRule,
+  merchantKey,
+  normalizeForMatch,
+  type ImportRule,
+} from "./importRules";
+
+function tx(partial: Partial<Transaction> & Pick<Transaction, "id" | "date">): Transaction {
+  return {
+    kind: "expense",
+    amount: 1000,
+    ...partial,
+  };
+}
+
+function draft(partial: Partial<BankDraft> = {}): BankDraft {
+  return {
+    row: 2,
+    date: "2026-12-01",
+    kind: "expense",
+    amount: 12345,
+    ...partial,
+  };
+}
+
+describe("normalizeForMatch", () => {
+  it("Türkçe büyük/küçük harfi ve özel harfleri doğru sadeleştirir", () => {
+    expect(normalizeForMatch("ŞOK")).toBe("sok");
+    expect(normalizeForMatch("İSTANBUL")).toBe("istanbul");
+    expect(normalizeForMatch("ıspanak")).toBe("ispanak");
+    expect(normalizeForMatch("ISPANAK")).toBe("ispanak");
+    expect(normalizeForMatch("IĞDIR ÇAĞRI ÖĞÜN")).toBe("igdir cagri ogun");
+  });
+
+  it("noktalama ve fazla boşluğu sadeleştirir", () => {
+    expect(normalizeForMatch("Netflix.com")).toBe("netflix com");
+    expect(normalizeForMatch("POS SATIS - SHELL KADIKOY")).toBe("pos satis shell kadikoy");
+    expect(normalizeForMatch("  A101\tMarket  ")).toBe("a101 market");
+    expect(normalizeForMatch("MIGROS TICARET A.S. ISTANBUL")).toBe("migros ticaret a s istanbul");
+  });
+});
+
+describe("matchRule", () => {
+  it("noktalama ve Türkçe karakter farkını aşarak eşleşir", () => {
+    const rules: ImportRule[] = [
+      { match: "netflix", category: "Abonelik" },
+      { match: "a101", category: "Market" },
+      { match: "şok", category: "Market" },
+    ];
+    expect(matchRule("Netflix.com", "expense", rules)).toBe(0);
+    expect(matchRule("A101", "expense", rules)).toBe(1);
+    expect(matchRule("SOK MARKET", "expense", rules)).toBe(2);
+  });
+
+  it("yalnızca kelime başında eşleşir", () => {
+    const rules: ImportRule[] = [{ match: "gaz", category: "Fatura" }];
+    expect(matchRule("MAGAZA", "expense", rules)).toBe(-1);
+    expect(matchRule("IGDAS GAZ", "expense", rules)).toBe(0);
+    expect(matchRule("MAGAZA GAZ", "expense", rules)).toBe(0);
+  });
+
+  it("en uzun normalize eşleşme kazanır", () => {
+    const rules: ImportRule[] = [
+      { match: "shell", category: "Yakıt" },
+      { match: "shell market", category: "Market" },
+    ];
+    expect(matchRule("POS SATIS - SHELL MARKET KADIKOY", "expense", rules)).toBe(1);
+  });
+
+  it("eşit uzunlukta küçük sıra kazanır", () => {
+    const rules: ImportRule[] = [
+      { match: "shell", category: "Yakıt" },
+      { match: "metro", category: "Market" },
+    ];
+    expect(matchRule("SHELL METRO", "expense", rules)).toBe(0);
+  });
+
+  it("kuralın kind filtresi uygulanır", () => {
+    const rules: ImportRule[] = [
+      { match: "maas", category: "Gelir", kind: "income" },
+      { match: "maas", category: "Gider", kind: "expense" },
+    ];
+    expect(matchRule("MAAŞ ÖDEMESİ", "income", rules)).toBe(0);
+    expect(matchRule("MAAŞ ÖDEMESİ", "expense", rules)).toBe(1);
+    expect(
+      matchRule("MAAŞ ÖDEMESİ", "expense", [{ match: "maas", category: "Gelir", kind: "income" }]),
+    ).toBe(-1);
+  });
+
+  it("boş ya da yalnızca noktalamadan oluşan match yok sayılır", () => {
+    const rules: ImportRule[] = [
+      { match: "   ", category: "Boş" },
+      { match: "!!!", category: "Noktalama" },
+      { match: "migros", category: "Market" },
+    ];
+    expect(matchRule("MIGROS", "expense", rules)).toBe(2);
+    expect(matchRule("MIGROS", "expense", rules.slice(0, 2))).toBe(-1);
+  });
+});
+
+describe("merchantKey", () => {
+  it("durak kelimeleri, rakamları ve tek harflileri atlayıp ilk iki kelimeyi alır", () => {
+    expect(merchantKey("POS SATIS 1234 MIGROS KADIKOY")).toBe("migros kadikoy");
+    expect(merchantKey("A 7 REF TR ŞOK MARKET İSTANBUL")).toBe("sok market");
+    expect(merchantKey("Netflix.com")).toBe("netflix com");
+  });
+
+  it("hiç uygun kelime yoksa boş döner", () => {
+    expect(merchantKey("POS SATIS 1234")).toBe("");
+    expect(merchantKey("!!!")).toBe("");
+    expect(merchantKey("")).toBe("");
+  });
+});
+
+describe("learnFromHistory", () => {
+  it("en sık kategoriyi öğrenir", () => {
+    const history = learnFromHistory([
+      tx({ id: "1", date: "2026-01-05", note: "MIGROS KADIKOY", category: "Market" }),
+      tx({ id: "2", date: "2026-02-05", note: "POS SATIS MIGROS KADIKOY", category: "Market" }),
+      tx({ id: "3", date: "2026-03-05", note: "MIGROS KADIKOY", category: "Gıda" }),
+      tx({ id: "4", date: "2026-03-06", note: "MIGROS KADIKOY", category: undefined }),
+      tx({ id: "5", date: "2026-03-07", note: undefined, category: "Market" }),
+    ]);
+    expect(history.get("migros kadikoy")).toBe("Market");
+    expect(history.size).toBe(1);
+  });
+
+  it("eşitlikte en güncel tarihli kategoriyi seçer", () => {
+    const history = learnFromHistory([
+      tx({ id: "1", date: "2026-01-10", note: "MIGROS KADIKOY", category: "Market" }),
+      tx({ id: "2", date: "2026-02-10", note: "MIGROS KADIKOY", category: "Gıda" }),
+    ]);
+    expect(history.get("migros kadikoy")).toBe("Gıda");
+  });
+
+  it("tarih de eşitse alfabetik olarak önce geleni seçer", () => {
+    const history = learnFromHistory([
+      tx({ id: "1", date: "2026-01-10", note: "MIGROS KADIKOY", category: "Market" }),
+      tx({ id: "2", date: "2026-01-10", note: "MIGROS KADIKOY", category: "Gıda" }),
+    ]);
+    expect(history.get("migros kadikoy")).toBe("Gıda");
+  });
+});
+
+describe("applyImportRules", () => {
+  it("kurallar geçmişten önce gelir", () => {
+    const rules: ImportRule[] = [{ match: "migros", category: "Market" }];
+    const history = new Map([["migros kadikoy", "Geçmiş Kategori"]]);
+    const result = applyImportRules([draft({ note: "MIGROS KADIKOY" })], rules, history);
+    expect(result[0]).toMatchObject({
+      category: "Market",
+      categorySource: 0,
+      note: "MIGROS KADIKOY",
+    });
+  });
+
+  it("kural yoksa geçmişten doldurur", () => {
+    const history = new Map([["migros kadikoy", "Market"]]);
+    const result = applyImportRules(
+      [draft({ note: "POS SATIS 1234 MIGROS KADIKOY" })],
+      [],
+      history,
+    );
+    expect(result[0]).toMatchObject({
+      category: "Market",
+      categorySource: "history",
+    });
+  });
+
+  it("notu olmayan taslağa kategori atmaz", () => {
+    const rules: ImportRule[] = [{ match: "migros", category: "Market" }];
+    const history = new Map([["migros kadikoy", "Market"]]);
+    const result = applyImportRules([draft({ accountId: "a1" })], rules, history);
+    expect(result[0]?.category).toBeUndefined();
+    expect(result[0]?.categorySource).toBeUndefined();
+    expect(result[0]).toMatchObject({
+      row: 2,
+      date: "2026-12-01",
+      kind: "expense",
+      amount: 12345,
+      accountId: "a1",
+    });
+  });
+
+  it("girdiyi değiştirmez ve yeni nesneler döner", () => {
+    const input: BankDraft = draft({ note: "MIGROS KADIKOY" });
+    const original = { ...input };
+    Object.freeze(input);
+    const rules: ImportRule[] = [{ match: "migros", category: "Market" }];
+    const result = applyImportRules([input], rules);
+    expect(result[0]).not.toBe(input);
+    expect(input).toEqual(original);
+    expect("category" in input).toBe(false);
+    expect(result[0]).toEqual({ ...original, category: "Market", categorySource: 0 });
+  });
+});
+
+describe("cleanRules", () => {
+  it("boş alanları atar, kırpar ve tekrarları ilkini tutarak temizler", () => {
+    const input: ImportRule[] = [
+      { match: "  migros  ", category: "  Market " },
+      { match: "MİGROS", category: "Başka" },
+      { match: "migros", category: "Gıda", kind: "expense" },
+      { match: "migros", category: "Gıda", kind: "expense" },
+      { match: "   ", category: "Market" },
+      { match: "shell", category: "" },
+      { match: "shell!", category: "Yakıt" },
+    ];
+    const { rules, dropped } = cleanRules(input);
+    expect(rules).toEqual([
+      { match: "migros", category: "Market" },
+      { match: "migros", category: "Gıda", kind: "expense" },
+      { match: "shell!", category: "Yakıt" },
+    ]);
+    expect(dropped).toBe(4);
+  });
+});
