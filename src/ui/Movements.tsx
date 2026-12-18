@@ -131,9 +131,8 @@ export function MonthMovements({
         <span
           className={cn(
             "min-w-26 text-right text-[15px] font-bold whitespace-nowrap",
-            // Gelir tema vurgusunda, gider düz metin (işareti yeter; kırmızı yalnız uyarı için);
-            // bekleyen satır soluk kalır.
-            isPlanned ? "text-soluk" : e.amount > 0 ? "text-yosun" : "text-foreground",
+            // Gerçekleşen gider kırmızı, gelir yeşil; bekleyen satır soluk kalır.
+            isPlanned ? "text-soluk" : e.amount > 0 ? "text-yosun" : "text-muhur-acik",
           )}
         >
           {amount}

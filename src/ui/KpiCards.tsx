@@ -90,7 +90,7 @@ export function LedgerKpis({
     ) : kind === "income" ? (
       <Pill className="bg-yosun/15 text-yosun">+ {d.thisMonth}</Pill>
     ) : (
-      <Pill className="bg-yuzey-2 text-soluk">− {d.thisMonth}</Pill>
+      <Pill className="bg-muhur-acik/15 text-muhur-acik">− {d.thisMonth}</Pill>
     );
 
   const incomeSub =
@@ -184,7 +184,7 @@ export function LedgerKpis({
           <i
             className={cn(
               "block h-full rounded-full transition-[width] duration-500",
-              ratio !== null && ratio > 100 ? "bg-muhur" : "bg-pirinc",
+              ratio !== null && ratio > 100 ? "bg-muhur" : "bg-muhur-acik",
             )}
             style={{ width: `${Math.min(100, ratio ?? 0)}%` }}
           />
