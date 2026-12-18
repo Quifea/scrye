@@ -1,5 +1,5 @@
 /**
- * Tema (Faz 10). Dört tema: Monokrom gece (varsayılan), Monokrom gün, Derin deniz,
+ * Tema (Faz 10). Beş tema: Monokrom gece (varsayılan), Monokrom gün, Limon gece (eski varsayılan), Derin deniz,
  * Alacakaranlık. Tercih cihazda (`localStorage`) tutulur, veri klasörüne yazılmaz. Eski
  * `lacivert` tercihi okunurken `deniz` olarak yorumlanır. Tema `<html data-theme>` ile
  * uygulanır; renkler ve yazı tipi yalnız `index.css` içindeki değişkenlerden gelir.
@@ -18,7 +18,7 @@ import {
   type Origin,
 } from "./themeTransition";
 
-export const THEMES = ["gece", "gun", "deniz", "alacakaranlik"] as const;
+export const THEMES = ["gece", "gun", "limon", "deniz", "alacakaranlik"] as const;
 export type Theme = (typeof THEMES)[number];
 export const DEFAULT_THEME: Theme = "gece";
 
@@ -26,6 +26,7 @@ export const DEFAULT_THEME: Theme = "gece";
 export const SWATCHES: Record<Theme, { bg: string; surface: string; accent: string }> = {
   gece: { bg: "#131416", surface: "#1c1d20", accent: "#dddbd4" },
   gun: { bg: "#ecebe6", surface: "#f8f7f3", accent: "#26282c" },
+  limon: { bg: "#0c0d0f", surface: "#16171b", accent: "#c8f25a" },
   deniz: { bg: "#0e1b22", surface: "#14262f", accent: "#e9a84a" },
   alacakaranlik: { bg: "#1d1726", surface: "#272033", accent: "#f0a07a" },
 };

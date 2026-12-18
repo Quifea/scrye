@@ -5,7 +5,7 @@ import { coverRadius, DEFAULT_THEME, parseTheme, SWATCHES, THEMES } from "./them
 
 describe("tema", () => {
   it("varsayılan Gece; bilinmeyen değer varsayılana düşer", () => {
-    expect(THEMES).toEqual(["gece", "gun", "deniz", "alacakaranlik"]);
+    expect(THEMES).toEqual(["gece", "gun", "limon", "deniz", "alacakaranlik"]);
     expect(DEFAULT_THEME).toBe("gece");
     expect(parseTheme(null)).toBe("gece");
     expect(parseTheme("almanak")).toBe("gece");

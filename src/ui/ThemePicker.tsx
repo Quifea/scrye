@@ -39,7 +39,7 @@ function Swatch({ theme, className }: { theme: Theme; className?: string }) {
 const pick = (theme: Theme) => (e: MouseEvent<HTMLElement>) =>
   setTheme(theme, originOf(e.currentTarget));
 
-/** Kenar çubuğu: palet düğmesi ve açılır dört tema. */
+/** Kenar çubuğu: palet düğmesi ve açılır beş tema. */
 export function ThemeButton({
   side = "bottom",
   align = "end",

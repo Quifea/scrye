@@ -1,7 +1,8 @@
 /*
- * Scrye temaları (Faz 10). Dört tema, aynı düzen; yalnız bu değişkenler değişir.
+ * Scrye temaları (Faz 10). Beş tema, aynı düzen; yalnız bu değişkenler değişir.
  *   gece           (varsayılan) monokrom gece: grafit zemin, kemik beyazı, Inter
  *   gun            monokrom gün: kırık beyaz, mürekkep siyahı, Inter
+ *   limon          limon gece (eski varsayılan): kömür zemin, limon vurgu, Manrope
  *   deniz          derin deniz: petrol mavisi, kehribar, Manrope
  *   alacakaranlik  alacakaranlık: mürdüm, şeftali, Plus Jakarta Sans
  * Temayı `<html>` üzerindeki öznitelik seçer (src/ui/theme.ts). Bileşenler renk kodu yazmaz; eski
@@ -28,7 +29,7 @@
   --vurgu-yazi: #131416; /* vurgu zemin üstündeki metin */
   --muhur: #c9574e; /* eksi / uyarı: dolgu, çerçeve */
   --muhur-acik: #e0857b; /* eksi / uyarı: metin */
-  --yosun: #dddbd4; /* artı: tema vurgusu (kırmızı-yeşil yok) */
+  --yosun: #7cc79a; /* artı */
   --uyari: #c8b07a; /* planlı, yaklaşan */
   --hero: linear-gradient(135deg, #26272b, #1c1d20 62%);
   --hero-yazi: var(--kemik);
@@ -57,7 +58,7 @@
   --vurgu-yazi: #f8f7f3;
   --muhur: #b84a3f;
   --muhur-acik: #a8402f;
-  --yosun: #26282c;
+  --yosun: #256b41;
   --uyari: #8a6a1f;
   --hero: linear-gradient(135deg, #26282c, #3a3c41);
   --hero-yazi: #f1f0ec;
@@ -74,6 +75,36 @@
   color-scheme: light;
 }
 
+/* Eski varsayılan (Faz 10-13): kömür zemin, limon vurgu. */
+[data-theme="limon"] {
+  --murekkep: #0c0d0f; /* zemin */
+  --sayfa: #16171b; /* kart yüzeyi */
+  --yuzey-2: #1d1f24; /* kart içi alan, seçili düğme */
+  --cizgi: #272a30;
+  --kemik: #f2f3f5; /* metin */
+  --soluk: #8d929c; /* ikincil metin */
+  --soluk-2: #60656f; /* üçüncül metin, gün başlıkları */
+  --pirinc: #c8f25a; /* vurgu */
+  --vurgu-yazi: #111407; /* vurgu zemin üstündeki metin */
+  --muhur: #e5534b; /* eksi: dolgu, çerçeve */
+  --muhur-acik: #ff7b6b; /* eksi: metin */
+  --yosun: #5fe0a2; /* artı */
+  --uyari: #f5c04a; /* planlı, yaklaşan */
+  --hero: linear-gradient(135deg, #1d2c12, #16171b 62%);
+  --hero-yazi: var(--kemik);
+  --golge: none;
+  --karartma: rgb(0 0 0 / 0.55); /* pencere arkası */
+  --app-font: "Manrope Variable", system-ui, sans-serif;
+  --radius: 0.75rem;
+  --popover: #1d1f24;
+  --accent: #23262c;
+  --halka-koyu: 0.3;
+  --halka-isik: 0.16;
+  --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
+  --halka-zemin: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
 [data-theme="deniz"] {
   --murekkep: #0e1b22;
   --sayfa: #14262f;
@@ -86,7 +117,7 @@
   --vurgu-yazi: #0e1b22;
   --muhur: #d9645a;
   --muhur-acik: #ef8a7f;
-  --yosun: #e9a84a;
+  --yosun: #6fcf9f;
   --uyari: #8cc7c9;
   --hero: linear-gradient(135deg, #1d3a45, #14262f 62%);
   --hero-yazi: var(--kemik);
@@ -115,7 +146,7 @@
   --vurgu-yazi: #1d1726;
   --muhur: #e0627a;
   --muhur-acik: #f28da0;
-  --yosun: #f0a07a;
+  --yosun: #7fd3a6;
   --uyari: #b7a3d9;
   --ikon-yansima: #b7a3d9; /* simgedeki yansıma çubukları (Mark.tsx); diğer temalarda vurgu */
   --hero: linear-gradient(135deg, #3a2a4a, #272033 62%);
@@ -154,7 +185,7 @@
 
   /*
    * Grafik renkleri (Defter > Ay özeti). Kategorik sıra; renk kategoriye sabit bağlanır, ay ay
-   * değişmez. Sıra dört temanın yüzeyinde (#1c1d20, #f8f7f3, #14262f, #272033)
+   * değişmez. Sıra beş temanın yüzeyinde (#1c1d20, #f8f7f3, #16171b, #14262f, #272033)
    * dataviz doğrulayıcısıyla
    * geçti: L bandı, kroma ≥ 0.10, komşu çiftlerde CVD ΔE ≥ 10.9, normal görüş ΔE ≥ 18.6.
    * Değiştirirken sırayı yeniden doğrulayın.

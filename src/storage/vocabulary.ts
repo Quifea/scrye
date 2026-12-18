@@ -222,7 +222,7 @@ export const ICON_VALUES = {
 
 /**
  * Simge renkleri: temanın grafik paleti (`--chart-1` … `--chart-8`) ve nötr gri. Serbest renk
- * yok; dört temada da okunur kalsın diye yalnız bu adlar.
+ * yok; beş temada da okunur kalsın diye yalnız bu adlar.
  */
 export const COLOR_VALUES = {
   blue: { tr: "mavi", en: "blue" },

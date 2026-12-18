@@ -1,6 +1,6 @@
 /**
  * Defter'in ortak görünüm parçaları (Faz 10): kart, kart başlığı, yuvarlak bölmeli seçici,
- * kategori simgesi rozeti, ödeme yolu çipi. Yalnız tema değişkenleriyle çizilir; dört temada da
+ * kategori simgesi rozeti, ödeme yolu çipi. Yalnız tema değişkenleriyle çizilir; beş temada da
  * aynı düzen.
  */
 import type { ReactNode } from "react";
