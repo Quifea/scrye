@@ -17,13 +17,7 @@
  *   - `minOver` iki tabanda da aşımın kendisine uygulanır (varsayılan 100 TL).
  * React bilmez; testleri overspend.test.ts.
  */
-import {
-  addMonthsToYearMonth,
-  daysInMonth,
-  parseIsoDate,
-  type IsoDate,
-  type Kurus,
-} from "@/core";
+import { addMonthsToYearMonth, daysInMonth, parseIsoDate, type IsoDate, type Kurus } from "@/core";
 import type { Transaction } from "@/storage";
 
 export interface Overspend {

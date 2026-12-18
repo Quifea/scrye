@@ -488,6 +488,28 @@ async function main() {
     "tampon scrye.yaml'a yazıldı; 15-15 dönem takvimi eklendi, gezildi, özeti çizildi; bakiye eşitleme farkı CSV'ye yazdı ve Takvim bakiyesi 123.456,78 oldu",
   );
 
+  // 14. Faz 13: 12 ay tablosu dönem bazında (15 → 14), Ayarlar'da Yapay zekâ bölümü.
+  await page.getByTestId("nav-ledger").click();
+  await page.getByTestId("mode-ahead").click();
+  await page.getByTestId("ahead-basis").getByText("Maaş dönemi").click();
+  const firstRow = page.getByTestId("ahead-row").first();
+  await until("dönem satırı", async () =>
+    /^15 \S+ – 14 /.test((await firstRow.locator("th").textContent()) ?? ""),
+  );
+  await page.screenshot({ path: join(OUT, "16-12-donem.png"), fullPage: true });
+  await page.getByTestId("ahead-basis").getByText("Ay başı").click();
+  await until(
+    "takvim ayına dönüş",
+    async () => !/–/.test((await firstRow.locator("th").textContent()) ?? ""),
+  );
+  await page.getByTestId("nav-settings").click();
+  await page.getByTestId("ai-key").waitFor({ timeout: STEP_TIMEOUT });
+  await page.getByTestId("ai-key").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(OUT, "17-yapay-zeka.png") });
+  ok(
+    "12 ay tablosu Maaş dönemi'ne göre 15 → 14 satırlarıyla açıldı, ay başına döndü; Ayarlar'da yapay zekâ anahtarı bölümü",
+  );
+
   await browser.close().catch(() => {});
 }
 

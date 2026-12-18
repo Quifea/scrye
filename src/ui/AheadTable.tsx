@@ -16,9 +16,12 @@ export function AheadTable({
   summary,
   onPick,
   buffer,
+  periodic = false,
 }: {
   summary: AheadSummary;
   onPick: (ym: string) => void;
+  /** Satırlar takvim ayı değil, ayın belli bir gününden başlayan dönemler. */
+  periodic?: boolean;
   /** "Altına inme" eşiği ve 12 ayda altına inilen ilk gün; eksi gün yoksa hüküm buna göre uyarır. */
   buffer?: { amount: Kurus; firstBelow: IsoDate | null };
 }) {
@@ -29,14 +32,23 @@ export function AheadTable({
     (lo, m) => (lo === null || m.low.balance < lo.balance ? m.low : lo),
     null,
   );
-  const verdict = summary.firstNegativeMonth
-    ? a.negativeMonth(monthTitle(summary.firstNegativeMonth))
+  const refYear = months[0]?.start.slice(0, 4) ?? "";
+  const label = (m: AheadMonth) => (periodic ? periodLabel(m, refYear) : monthTitle(m.month));
+  const negMonth = months.find((m) => m.month === summary.firstNegativeMonth);
+  const verdict = negMonth
+    ? periodic
+      ? a.negativePeriod(label(negMonth))
+      : a.negativeMonth(label(negMonth))
     : summary.firstNegativeDay
       ? a.negativeDay(dayMonthShort(summary.firstNegativeDay))
       : buffer?.firstBelow
         ? a.belowBuffer(dayMonthShort(buffer.firstBelow), money(buffer.amount))
         : lowest
-          ? a.allPositive(months.length, dayMonthShort(lowest.date), money(lowest.balance))
+          ? (periodic ? a.allPositivePeriods : a.allPositive)(
+              months.length,
+              dayMonthShort(lowest.date),
+              money(lowest.balance),
+            )
           : "";
   const warn = summary.firstNegativeMonth !== null || summary.firstNegativeDay !== null;
   const caution = !warn && !!buffer?.firstBelow;
@@ -66,7 +78,7 @@ export function AheadTable({
           <thead>
             <tr className="border-b">
               <th scope="col" className={cn(TH, "text-left")}>
-                {a.month}
+                {periodic ? a.period : a.month}
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
                 {t.common.income}
@@ -78,7 +90,7 @@ export function AheadTable({
                 {t.ledger.net}
               </th>
               <th scope="col" className={cn(TH, "text-right")}>
-                {a.closing}
+                {periodic ? a.periodEnd : a.closing}
               </th>
               <th scope="col" className={cn(TH, "w-[30%]")}>
                 <span className="sr-only">{a.bar}</span>
@@ -87,13 +99,13 @@ export function AheadTable({
           </thead>
           <tbody>
             {months.map((m) => (
-              <Row key={m.month} m={m} zero={zero} span={span} onPick={onPick} />
+              <Row key={m.start} m={m} label={label(m)} zero={zero} span={span} onPick={onPick} />
             ))}
           </tbody>
           <tfoot>
             <tr className="border-t">
               <th scope="row" className="px-3 pt-3 text-left font-bold">
-                {a.total(months.length)}
+                {periodic ? a.periodTotal(months.length) : a.total(months.length)}
               </th>
               <td className="px-3 pt-3 text-right font-semibold whitespace-nowrap">
                 {moneyShort(totals.income)}
@@ -121,11 +133,13 @@ export function AheadTable({
 
 function Row({
   m,
+  label,
   zero,
   span,
   onPick,
 }: {
   m: AheadMonth;
+  label: string;
   zero: number;
   span: number;
   onPick: (ym: string) => void;
@@ -153,9 +167,9 @@ function Row({
             onPick(m.month);
           }}
           className={cn("cursor-pointer focus-visible:outline-2", m.current && "text-pirinc")}
-          aria-label={t.ledger.openMonth(monthTitle(m.month))}
+          aria-label={t.ledger.openMonth(label)}
         >
-          {monthTitle(m.month)}
+          {label}
         </button>
         {m.current && <span className="text-soluk ml-2 text-xs font-normal">{a.soFar}</span>}
       </th>
@@ -209,4 +223,10 @@ function Row({
 
 function signed(v: Kurus): string {
   return v > 0 ? `+${moneyShort(v)}` : moneyShort(v);
+}
+
+/** "15 Ara – 14 Oca"; yıl, dönem bu yıldan başka bir yılda bitiyorsa sona eklenir. */
+function periodLabel(m: AheadMonth, refYear: string): string {
+  const year = m.end.slice(0, 4);
+  return `${dayMonthShort(m.start)} – ${dayMonthShort(m.end)}${year === refYear ? "" : ` ${year}`}`;
 }

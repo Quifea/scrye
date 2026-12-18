@@ -14,12 +14,14 @@ import { IS_DEMO } from "../demo/mode";
 import { setFeature, useFeatures, type Feature } from "./features";
 import { TransferSection } from "./lazyViews";
 import { ThemeSection } from "./ThemePicker";
+import { AiKeySection } from "./AiIcons";
 import { IN_TAURI, type ScryeState } from "./useScrye";
 import { AccountsSection, CategoriesSection, SettingsSection } from "./Views";
 
 const SECTIONS = [
   "accounts",
   "categories",
+  "ai",
   "general",
   "appearance",
   "features",
@@ -78,6 +80,9 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
           </Section>
           <Section id="categories" hint={t.ayarlar2.hints.categories}>
             <CategoriesSection data={data} save={saveConfig} />
+          </Section>
+          <Section id="ai" hint={t.ai.hint}>
+            <AiKeySection />
           </Section>
           <Section id="general" hint={t.ayarlar2.hints.general}>
             <SettingsSection data={data} save={saveConfig} />

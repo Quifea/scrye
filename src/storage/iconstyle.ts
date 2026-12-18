@@ -6,7 +6,7 @@
  * Bunlar yalnız görünüştür: tanınmayan değer kaydı bozmaz, uyarıyla otomatik simgeye düşer ve
  * dosya yeniden yazılırken yerinde bırakılır (kullanıcının elle yazdığı silinmez).
  */
-import type { IconColor, IconName, IconStyle } from "./schema";
+import { CUSTOM_ICON_ID, type IconColor, type IconName, type IconStyle } from "./schema";
 import {
   COLOR_VALUES,
   ICON_VALUES,
@@ -39,6 +39,8 @@ export function isIconName(text: string): text is IconName {
 export function parseIcon(text: string): string | null {
   const t = text.trim();
   if (isEmoji(t)) return t;
+  // Özel (yapay zekâyla çizilmiş) simge: "@elektrik"; SVG'si scrye.yaml `ozel_simgeler:` içinde.
+  if (t.startsWith("@") && CUSTOM_ICON_ID.test(t.slice(1))) return t;
   return lookupValue(ICON_VALUES, t);
 }
 

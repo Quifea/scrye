@@ -284,3 +284,18 @@ describe("config: tampon ve dönem takvimleri", () => {
     expect(issues.hasErrors).toBe(true);
   });
 });
+
+describe("config: özel simgeler", () => {
+  it("okur, yazar; adı kurala uymayan satır uyarıyla atlanır; kategori @ad'a bağlanır", () => {
+    const text =
+      "surum: 1\ndil: tr\npara_birimi: TRY\n" +
+      'kategori_simgeleri:\n  Fatura: { simge: "@elektrik" }\n' +
+      "ozel_simgeler:\n  elektrik: '<svg viewBox=\"0 0 24 24\"><path d=\"M4 4h4\"/></svg>'\n  Kötü Ad: '<svg/>'\n";
+    const { config, issues } = decodeConfig(text);
+    expect(issues.items).toHaveLength(1);
+    expect(config.categoryIcons).toEqual({ Fatura: { icon: "@elektrik" } });
+    expect(Object.keys(config.customIcons!)).toEqual(["elektrik"]);
+    const out = encodeConfig(config, text);
+    expect(decodeConfig(out).config.customIcons).toEqual(config.customIcons);
+  });
+});

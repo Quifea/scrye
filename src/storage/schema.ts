@@ -40,7 +40,15 @@ export interface ScryeConfig {
   buffer?: Kurus;
   /** Takvim sayfasında ay takviminin altındaki ek dönem takvimleri; `takvimler:` listesi. */
   rangeCalendars?: RangeCalendar[];
+  /**
+   * Yapay zekâyla çizilen simgeler: ad → SVG metni; `ozel_simgeler:`. Kategori ve kalem bunlara
+   * `simge: "@ad"` ile bağlanır. Metin güvenilmez sayılır, her çizimde yeniden temizlenir.
+   */
+  customIcons?: Record<string, string>;
 }
+
+/** Özel simge adı: `@` sonrası küçük harf, rakam ve tire. */
+export const CUSTOM_ICON_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /**
  * Ek takvimin dönemi. `monthly`: ayın `day`. günü ile sonraki ayın aynı günü, ikisi de dahil

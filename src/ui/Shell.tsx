@@ -32,6 +32,10 @@ import type { ItemDraft } from "./ItemDialog";
 import { useFeatures } from "./features";
 import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
 import { aheadHorizonDays } from "./ahead";
+import { overspendFor, overspendNoticeMonth } from "./OverspendCard";
+import { setCustomIcons } from "./customIcons";
+
+const OVERSPEND_KEY = "scrye.asimBildirimi";
 import { Sidebar, type Page } from "./Sidebar";
 import {
   buildForecast,
@@ -40,6 +44,7 @@ import {
   paymentFor,
   quickPayable,
   setAmountsHidden,
+  monthName,
 } from "./model";
 import { TxDialog, type TxDraft } from "./TxDialogs";
 import type { ScryeState } from "./useScrye";
@@ -62,6 +67,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const [commandOpen, setCommandOpen] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem(PRIVACY_KEY) === "1");
   setAmountsHidden(hidden); // tutar metinleri bu çizimde buna göre yazılır
+  setCustomIcons(data.config.customIcons); // "@ad" simgeleri bu çizimde buradan çizilir
   const togglePrivacy = () =>
     setHidden((h) => {
       localStorage.setItem(PRIVACY_KEY, h ? "0" : "1");
@@ -85,6 +91,19 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
     if (forecastError) toast.error(t.shell.forecastFailed(forecastError));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forecastError]);
+  // Ay sonu fazla harcama bildirimi: ay başına bir kez (bu bilgisayarda hatırlanır).
+  useEffect(() => {
+    const month = overspendNoticeMonth(today);
+    if (!month || localStorage.getItem(OVERSPEND_KEY) === month) return;
+    const list = overspendFor(data, month, today);
+    if (list.length === 0) return;
+    localStorage.setItem(OVERSPEND_KEY, month);
+    toast.warning(t.overspend.notice(monthName(Number(month.slice(5, 7))), list.length), {
+      action: { label: t.overspend.open, onClick: () => setPage("ledger") },
+    });
+    // Yalnız açılışta ve gün değişince; veri her değiştiğinde yeniden sorulmaz.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [today]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

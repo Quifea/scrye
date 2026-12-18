@@ -49,6 +49,7 @@ import {
 } from "lucide-react";
 import { isIconName, type IconName } from "@/storage";
 import { cn } from "@/lib/utils";
+import { customIconSvg } from "./customIcons";
 
 export const GLYPHS: Record<IconName, LucideIcon> = {
   groceries: ShoppingCart,
@@ -111,6 +112,21 @@ export function Glyph({
   strokeWidth?: number;
   className?: string;
 }) {
+  if (icon?.startsWith("@")) {
+    const svg = customIconSvg(icon);
+    if (svg) {
+      return (
+        <span
+          className={cn("grid shrink-0 place-items-center [&>svg]:size-full", className)}
+          style={{ width: size, height: size }}
+          // Metin iconSvg.ts beyaz listesinden yeniden kuruldu: yalnız çizim öğeleri ve sayılar.
+          dangerouslySetInnerHTML={{ __html: svg }}
+        />
+      );
+    }
+    const Fallback = fallback;
+    return <Fallback size={size} strokeWidth={strokeWidth} className={cn("shrink-0", className)} />;
+  }
   if (icon !== undefined && !isIconName(icon)) {
     return (
       <span

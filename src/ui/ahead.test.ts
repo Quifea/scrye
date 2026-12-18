@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Kurus } from "@/core";
 import type { Account, RuleItem, ScryeData, Transaction } from "@/storage";
-import { AHEAD_MONTHS, aheadHorizonDays, aheadMonths } from "./ahead";
+import { addDays } from "@/core";
+import { AHEAD_MONTHS, aheadHorizonDays, aheadMonths, aheadPeriods } from "./ahead";
 import { buildForecast, currentBalance } from "./model";
 
 const TODAY = "2026-12-18";
@@ -187,5 +188,48 @@ describe("aheadMonths", () => {
     const t0 = performance.now();
     summary(data);
     expect(performance.now() - t0).toBeLessThan(500);
+  });
+});
+
+describe("dönem bazlı 12 satır (ayın 15'i)", () => {
+  it("dönemler 15 → sonraki ayın 14'ü, zincirlenir, gün iki kez sayılmaz", () => {
+    const periods = aheadPeriods(TODAY, 15);
+    expect(periods).toHaveLength(AHEAD_MONTHS);
+    expect(periods[0]).toEqual({ start: "2026-12-15", end: "2027-01-14" });
+    expect(periods[1]).toEqual({ start: "2027-01-15", end: "2027-02-14" });
+    for (let i = 1; i < periods.length; i++) {
+      expect(periods[i]!.start).toBe(addDays(periods[i - 1]!.end, 1));
+    }
+    // 14'ünde bugün hâlâ önceki dönemdedir.
+    expect(aheadPeriods("2026-12-14", 15)[0]).toEqual({ start: "2026-11-15", end: "2026-12-14" });
+  });
+
+  it("31: kısa ayda son güne kayar, zincir kopmaz", () => {
+    const p = aheadPeriods("2027-01-31", 31);
+    expect(p[0]).toEqual({ start: "2027-01-31", end: "2027-02-27" });
+    expect(p[1]).toEqual({ start: "2027-02-28", end: "2027-03-30" });
+  });
+
+  it("15'inde gelen maaş her dönemin ilk günü; ay sonları tahminle aynı", () => {
+    const data = makeData(
+      [monthly("maas", "income", 3_000_000, 15), monthly("kira", "expense", 1_500_000, 1)],
+      [],
+    );
+    const forecast = buildForecast(data, TODAY, aheadHorizonDays(TODAY, 15));
+    const s = aheadMonths(data, forecast, TODAY, 15);
+    expect(s.months).toHaveLength(AHEAD_MONTHS);
+    const second = s.months[1]!;
+    expect(second.start).toBe("2027-01-15");
+    expect(second.income).toBe(3_000_000);
+    expect(second.expense).toBe(1_500_000);
+    const byDate = new Map(forecast.days.map((d) => [d.date, d.closing]));
+    for (const m of s.months) expect(m.closing).toBe(byDate.get(m.end));
+    for (let i = 1; i < s.months.length; i++) {
+      expect(s.months[i]!.opening).toBe(s.months[i - 1]!.closing);
+    }
+  });
+
+  it("gün 1 takvim ayıdır", () => {
+    expect(aheadPeriods(TODAY, 1)[0]).toEqual({ start: "2026-12-01", end: "2026-12-31" });
   });
 });

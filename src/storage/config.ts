@@ -7,6 +7,7 @@ import { moneyFromText, readDate, readEnum, readInt, readMoney, readString } fro
 import { isEmptyStyle, readIconStyle, writeIconStyle } from "./iconstyle";
 import { IssueList } from "./issues";
 import {
+  CUSTOM_ICON_ID,
   SCHEMA_VERSION,
   type IconStyle,
   type RangeCalendar,
@@ -118,6 +119,8 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
   if (buffer !== undefined) config.buffer = buffer;
   const calendars = readRangeCalendars(f, config.lang);
   if (calendars) config.rangeCalendars = calendars;
+  const custom = readCustomIcons(f);
+  if (custom) config.customIcons = custom;
 
   return { config, issues, tooNew };
 }
@@ -182,6 +185,52 @@ function readRangeCalendars(
     if (spec) out.push({ name, spec });
   });
   return out;
+}
+
+/**
+ * `ozel_simgeler:` eşlemi: ad → SVG metni. Adı kurala uymayan ya da SVG içermeyen satır
+ * uyarıyla atlanır. SVG burada doğrulanmaz; arayüz her çizimde beyaz listeden yeniden kurar.
+ */
+function readCustomIcons(
+  f: MapFields<keyof typeof CONFIG_FIELDS>,
+): Record<string, string> | undefined {
+  const node = f.node("customIcons");
+  if (node === undefined) return undefined;
+  const label = f.key("customIcons");
+  if (!isMap(node)) {
+    f.issues.warning(
+      `"${label}" ad: "<svg…>" satırlarından oluşmalı; yok sayıldı`,
+      f.line("customIcons"),
+    );
+    return undefined;
+  }
+  const out: Record<string, string> = {};
+  for (const pair of (node as YAMLMap<Node, Node | null>).items) {
+    const keyNode = pair.key as Node;
+    const line = f.yaml.lineOf(keyNode) ?? f.line("customIcons");
+    const id = isScalar(keyNode) ? String(keyNode.value).trim() : "";
+    const value = pair.value;
+    const svg = value && isScalar(value) ? String(value.value).trim() : "";
+    if (!CUSTOM_ICON_ID.test(id) || !svg.startsWith("<svg")) {
+      f.issues.warning(
+        `"${label}" içinde "${id}" okunamadı (ad küçük harf/rakam/tire, değer <svg…>)`,
+        line,
+      );
+      continue;
+    }
+    out[id] = svg;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+function customIconsNode(icons: Record<string, string>): YAMLMap<Node, Node | null> {
+  const node = new YAMLMap<Node, Node | null>();
+  for (const [id, svg] of Object.entries(icons)) {
+    const value = new Scalar(svg);
+    value.type = Scalar.QUOTE_SINGLE;
+    node.add({ key: new Scalar(id), value });
+  }
+  return node;
 }
 
 /** Ek takvim listesini yazılacak düğüme çevirir: her takvim tek satırlık eşlem. */
@@ -467,6 +516,14 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
     lang,
     config.buffer !== undefined
       ? { text: formatMoneyText(config.buffer), quoted: true }
+      : undefined,
+  );
+  writeField(
+    map,
+    F.customIcons,
+    lang,
+    config.customIcons && Object.keys(config.customIcons).length
+      ? { node: customIconsNode(config.customIcons) }
       : undefined,
   );
   writeField(

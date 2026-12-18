@@ -14,16 +14,20 @@
  *   - En düşük gün: ay sonu artıda olsa da ay içinde eksiye düşülüyorsa uyarı için.
  * React bilmez; testleri ahead.test.ts.
  */
-import { addDays, endOfMonth, sumMoney, type Forecast, type IsoDate, type Kurus } from "@/core";
+import { addDays, diffDays, sumMoney, type Forecast, type IsoDate, type Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
 import { balanceKnown, forecastDaysFor } from "./ledgerKpis";
-import { currentBalance, shiftMonth } from "./model";
+import { currentBalance } from "./model";
+import { periodAt, shiftPeriod, type Period } from "./periods";
 
 export const AHEAD_MONTHS = 12;
 
 export interface AheadMonth {
-  /** "2026-12" */
+  /** Dönemin başladığı ay, "2026-12"; satıra tıklayınca bu ayın Defter'i açılır. */
   month: string;
+  /** Dönemin ilk ve son günü (ikisi dahil). Ay başında (gün 1) takvim ayının kendisi. */
+  start: IsoDate;
+  end: IsoDate;
   current: boolean;
   /** Ayın açılış bakiyesi (önceki ayın son günü); bu ayın açılışı bilinmiyorsa null. */
   opening: Kurus | null;
@@ -48,31 +52,44 @@ export interface AheadSummary {
   totals: { income: Kurus; expense: Kurus; net: Kurus };
 }
 
-/** 12 ayı kapsayan tahmin için gün sayısı: bugünden 11 ay sonrasının son gününe kadar. */
-export function aheadHorizonDays(today: IsoDate): number {
-  return forecastDaysFor(shiftMonth(today.slice(0, 7), AHEAD_MONTHS - 1), today);
+/**
+ * Tablonun dönemleri: `startDay` gününden bir sonraki ayın aynı gününün bir öncesine (Lilith
+ * 12-18: tabloda 15'i yeni döneme sayılır, 15 Ara – 14 Oca; gün iki kez sayılmaz). Gün 1
+ * takvim ayıdır. Ayda o gün yoksa ayın son günü (31 → 28 Şubat). İlk dönem bugünü içerir.
+ */
+export function aheadPeriods(today: IsoDate, startDay = 1): Period[] {
+  const spec = { kind: "monthly", day: startDay } as const;
+  const first = periodAt(spec, today);
+  return Array.from({ length: AHEAD_MONTHS }, (_, i) => {
+    const p = shiftPeriod(spec, first, i);
+    return { start: p.start, end: addDays(p.end, -1) };
+  });
+}
+
+/** 12 dönemi kapsayan tahmin için gün sayısı: bugünden son dönemin son gününe kadar. */
+export function aheadHorizonDays(today: IsoDate, startDay = 1): number {
+  const last = aheadPeriods(today, startDay).at(-1)!.end;
+  return Math.max(forecastDaysFor(today.slice(0, 7), today), diffDays(today, last) + 1);
 }
 
 /**
  * Tahmin 12 ayın son gününe ulaşmıyorsa kısa tablo döner (yalnız tam kapsanan aylar);
  * çağıran `aheadHorizonDays` ile kurulmuş tahmin vermelidir.
  */
-export function aheadMonths(data: ScryeData, forecast: Forecast, today: IsoDate): AheadSummary {
-  const thisMonth = today.slice(0, 7);
-  const byMonth = new Map<string, Forecast["days"]>();
-  for (const day of forecast.days) {
-    const key = day.date.slice(0, 7);
-    let list = byMonth.get(key);
-    if (!list) byMonth.set(key, (list = []));
-    list.push(day);
-  }
-
+export function aheadMonths(
+  data: ScryeData,
+  forecast: Forecast,
+  today: IsoDate,
+  startDay = 1,
+): AheadSummary {
   const months: AheadMonth[] = [];
-  for (let i = 0; i < AHEAD_MONTHS; i++) {
-    const month = shiftMonth(thisMonth, i);
-    const days = byMonth.get(month) ?? [];
+  const periods = aheadPeriods(today, startDay);
+  for (let i = 0; i < periods.length; i++) {
+    const { start, end } = periods[i]!;
+    const month = start.slice(0, 7);
+    const days = forecast.days.filter((d) => d.date >= start && d.date <= end);
     const last = days.at(-1);
-    if (!last || last.date !== endOfMonth(`${month}-01`)) break;
+    if (!last || last.date !== end) break;
 
     const fIncome = sumMoney(days.map((d) => d.income));
     const fExpense = 0 - sumMoney(days.map((d) => d.expense + d.variable));
@@ -83,9 +100,9 @@ export function aheadMonths(data: ScryeData, forecast: Forecast, today: IsoDate)
     let income = fIncome;
     let expense = fExpense;
     if (i === 0) {
-      const prevEnd = addDays(`${month}-01`, -1);
+      const prevEnd = addDays(start, -1);
       opening = balanceKnown(data, prevEnd) ? currentBalance(data, prevEnd) : null;
-      const done = data.transactions.filter((t) => t.date.startsWith(month) && t.date <= today);
+      const done = data.transactions.filter((t) => t.date >= start && t.date <= today);
       const doneIncome = sumMoney(done.filter((t) => t.kind === "income").map((t) => t.amount));
       const doneExpense =
         opening === null
@@ -98,6 +115,8 @@ export function aheadMonths(data: ScryeData, forecast: Forecast, today: IsoDate)
     }
     months.push({
       month,
+      start,
+      end,
       current: i === 0,
       opening,
       income,

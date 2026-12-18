@@ -1,3 +1,4 @@
+mod ai;
 mod storage;
 mod transfer;
 
@@ -23,6 +24,10 @@ pub fn run() {
             transfer::export_save,
             transfer::import_pick,
             transfer::restore_new_folder,
+            ai::ai_key_status,
+            ai::ai_key_set,
+            ai::ai_key_delete,
+            ai::ai_icon,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

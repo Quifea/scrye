@@ -27,6 +27,8 @@ import { categoryIcon } from "./categoryIcon";
 import { Glyph, GLYPHS } from "./Glyph";
 import { categoryStyle, colorVar, EMOJIS, withCategoryStyle } from "./iconStyle";
 import { chartColor } from "./ledgerUi";
+import { AiIconGroup, CustomIconGrid } from "./AiIcons";
+import { customIconId, customIconIds } from "./customIcons";
 
 const CELL =
   "grid size-7 cursor-pointer place-items-center rounded-md transition-colors hover:bg-yuzey-2 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none aria-pressed:bg-pirinc/15 aria-pressed:ring-2 aria-pressed:ring-pirinc";
@@ -45,6 +47,8 @@ export interface IconPickerProps {
   hint: string;
   onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
+  /** Verilirse "Yapay zekâyla çiz" kısmı görünür: SVG'yi kaydedip simge adını döner. */
+  onAiIcon?: (prompt: string, svg: string) => Promise<string | null>;
   /** Düğmedeki simgenin boyu (px); düğmenin boyu `className` ile. */
   glyphSize?: number;
   className?: string;
@@ -61,6 +65,7 @@ export function IconPicker({
   hint,
   onOpenChange,
   disabled,
+  onAiIcon,
   glyphSize = 17,
   className,
   "data-testid": testId,
@@ -214,6 +219,27 @@ export function IconPicker({
               </div>
             </Group>
 
+            {(onAiIcon || customIconIds().length > 0) && (
+              <Group title={t.ai.group}>
+                <CustomIconGrid
+                  ids={customIconIds()}
+                  value={value.icon}
+                  onPick={(icon) => set({ icon })}
+                  cell={CELL}
+                />
+                {onAiIcon && (
+                  <AiIconGroup
+                    disabled={disabled}
+                    onUse={async (prompt, svg) => {
+                      const id = await onAiIcon(prompt, svg);
+                      if (id) set({ icon: `@${id}` });
+                      return id;
+                    }}
+                  />
+                )}
+              </Group>
+            )}
+
             <Group title={s.color} last>
               <div
                 className="flex flex-wrap items-center gap-1.5"
@@ -303,6 +329,15 @@ export function CategoryIconButton({
       label={category}
       hint={t.simge.autoCategory}
       disabled={data.readOnly}
+      onAiIcon={async (prompt, svg) => {
+        const icons = data.config.customIcons ?? {};
+        const id = customIconId(prompt, new Set(Object.keys(icons)));
+        const ok = await save(
+          { ...data.config, customIcons: { ...icons, [id]: svg } },
+          t.ai.added(id),
+        );
+        return ok ? id : null;
+      }}
       className="size-7 rounded-lg"
       glyphSize={14}
       onOpenChange={(open) => {

@@ -52,6 +52,8 @@ import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
 import { aheadHorizonDays, aheadMonths } from "./ahead";
 import { bufferAlert } from "./buffer";
+import { OverspendCard, overspendFor } from "./OverspendCard";
+import { rangeName } from "./RangeCalendars";
 import { AheadTable } from "./AheadTable";
 import { LedgerKpis } from "./KpiCards";
 import { QuickEntry } from "./QuickEntry";
@@ -76,6 +78,18 @@ interface Props {
 }
 
 type Mode = "month" | "ahead" | "year";
+
+const AHEAD_DAY_KEY = "scrye.donemGunu";
+
+/** Son seçilen dönem başı (bu bilgisayarda); yoksa ya da bozuksa 1 (takvim ayı). */
+function readAheadDay(): number {
+  try {
+    const n = Number(localStorage.getItem(AHEAD_DAY_KEY));
+    return Number.isInteger(n) && n >= 1 && n <= 31 ? n : 1;
+  } catch {
+    return 1;
+  }
+}
 
 /** Ay kipinde soldaki kartın görünümü: ayın hareketleri ya da kategori tablosu. */
 export type LedgerTab = "categories" | "movements";
@@ -119,7 +133,28 @@ export function LedgerView({
   const atHome = isYear ? year === Number(today.slice(0, 4)) : month === thisMonth;
 
   // Ay sonu tahmini için tahmin, bakılan ayın son gününe kadar uzatılır; en az 12 ay.
-  const horizon = Math.max(forecastDaysFor(month, today), aheadHorizonDays(today));
+  // 12 ay tablosunun dönem başı: 1 takvim ayı; Takvim'deki aylık dönem takvimlerinin günleri.
+  const periodDays = useMemo(
+    () => [
+      ...new Set(
+        (data.config.rangeCalendars ?? []).flatMap((c) =>
+          c.spec.kind === "monthly" && c.spec.day !== 1 ? [c.spec.day] : [],
+        ),
+      ),
+    ],
+    [data.config.rangeCalendars],
+  );
+  const [aheadDayPref, setAheadDay] = useState(readAheadDay);
+  const aheadDay = periodDays.includes(aheadDayPref) ? aheadDayPref : 1;
+  const pickAheadDay = (day: number) => {
+    setAheadDay(day);
+    try {
+      localStorage.setItem(AHEAD_DAY_KEY, String(day));
+    } catch {
+      /* yalnız tercih */
+    }
+  };
+  const horizon = Math.max(forecastDaysFor(month, today), aheadHorizonDays(today, aheadDay));
   const forecast = useMemo(() => {
     try {
       return buildForecast(data, today, Math.min(horizon, 800));
@@ -129,6 +164,7 @@ export function LedgerView({
   }, [data, today, horizon]);
   const ledger = useMemo(() => monthLedger(data, month, today), [data, month, today]);
   const kpis = monthKpis(ledger, month, today);
+  const overspend = useMemo(() => overspendFor(data, month, today), [data, month, today]);
   const balance = balanceKpi(data, forecast, month, today);
 
   /**
@@ -149,20 +185,24 @@ export function LedgerView({
   };
 
   const ahead = useMemo(
-    () => (isAhead && forecast ? aheadMonths(data, forecast, today) : null),
-    [isAhead, data, forecast, today],
+    () => (isAhead && forecast ? aheadMonths(data, forecast, today, aheadDay) : null),
+    [isAhead, data, forecast, today, aheadDay],
   );
   // Tampon: 12 ayın son gününe kadar eşiğin altına inilen ilk gün.
   const aheadBuffer = useMemo(() => {
     const amount = data.config.buffer;
-    const last = ahead?.months.at(-1)?.month;
+    const last = ahead?.months.at(-1)?.end;
     if (!amount || !forecast || !last) return undefined;
-    const days = forecast.days.filter((d) => d.date.slice(0, 7) <= last);
+    const days = forecast.days.filter((d) => d.date <= last);
     return { amount, firstBelow: bufferAlert(days, amount).firstBelow };
   }, [ahead, forecast, data.config.buffer]);
 
   const subtitle = isAhead
-    ? t.ahead.line
+    ? aheadDay !== 1
+      ? t.ahead.periodLine(aheadDay)
+      : periodDays.length
+        ? t.ahead.line
+        : `${t.ahead.line} · ${t.ahead.periodHint}`
     : isYear
       ? d.yearLine
       : balance.tense === "current"
@@ -192,6 +232,24 @@ export function LedgerView({
           <p className="text-soluk m-0 mt-1 text-sm">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {isAhead && periodDays.length > 0 && (
+            <Segmented<string>
+              value={String(aheadDay)}
+              onChange={(v) => pickAheadDay(Number(v))}
+              label={t.ahead.basis}
+              size="sm"
+              data-testid="ahead-basis"
+              options={[
+                { value: "1", label: t.ahead.calendarMonth },
+                ...periodDays.map((day) => {
+                  const cal = data.config.rangeCalendars!.find(
+                    (c) => c.spec.kind === "monthly" && c.spec.day === day,
+                  )!;
+                  return { value: String(day), label: rangeName(cal, t) };
+                }),
+              ]}
+            />
+          )}
           {!isAhead && (
             <MonthStepper
               label={isYear ? l.year : l.month}
@@ -224,6 +282,7 @@ export function LedgerView({
           <AheadTable
             summary={ahead}
             buffer={aheadBuffer}
+            periodic={aheadDay !== 1}
             onPick={(ym) => {
               setMonth(ym);
               setMode("month");
@@ -241,6 +300,7 @@ export function LedgerView({
       ) : (
         <>
           <LedgerKpis kpis={kpis} balance={balance} accountCount={data.accounts.length} />
+          <OverspendCard list={overspend} month={month} onCategories={() => onTab("categories")} />
           <div className="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-4 max-lg:grid-cols-1">
             <Card aria-label={tab === "movements" ? t.ledgerTabs.movements : l.monthTable}>
               {empty ? (

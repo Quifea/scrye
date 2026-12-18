@@ -37,6 +37,8 @@ export const CONFIG_FIELDS = {
   buffer: { tr: "tampon", en: "buffer" },
   /** Takvim sayfasındaki ek dönem takvimleri. */
   rangeCalendars: { tr: "takvimler", en: "calendars" },
+  /** Yapay zekâyla çizilen simgeler: ad → SVG. */
+  customIcons: { tr: "ozel_simgeler", en: "custom_icons" },
 } as const satisfies FieldSet<string>;
 
 /** `takvimler:` listesindeki bir takvimin alanları. */
