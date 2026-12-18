@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import { Mark } from "./Mark";
 import { mirrorOf, mirrorPath } from "./mirror";
+import { bufferAlert } from "./buffer";
 import { dayMonthShort, money } from "./model";
 import { ThemeButton } from "./ThemePicker";
 import {
@@ -54,6 +55,8 @@ interface Props {
   onPrivacy: () => void;
   balance: Kurus;
   forecast: Forecast | null;
+  /** "Altına inme" eşiği (Ayarlar); yoksa yalnız eksi gün uyarılır. */
+  buffer?: Kurus;
 }
 
 export function Sidebar(props: Props) {
@@ -110,6 +113,11 @@ export function Sidebar(props: Props) {
   };
   const mirror = props.forecast ? mirrorOf(props.forecast, 30) : null;
   const warn = mirror?.firstNegative ?? null;
+  // Eksi gün yoksa tampon: 30 günde eşiğin altına inilen ilk gün.
+  const under =
+    mirror && !warn
+      ? bufferAlert(props.forecast!.days.slice(0, 30), props.buffer).firstBelow
+      : null;
 
   return (
     <aside
@@ -225,13 +233,19 @@ export function Sidebar(props: Props) {
           <span
             className={cn(
               "block text-[12px] leading-snug",
-              warn ? "text-muhur-acik font-semibold" : "text-soluk",
+              warn
+                ? "text-muhur-acik font-semibold"
+                : under
+                  ? "text-pirinc font-semibold"
+                  : "text-soluk",
             )}
             data-testid="mirror-note"
           >
             {warn
               ? k.negative(dayMonthShort(warn.date))
-              : k.low(dayMonthShort(mirror.low.date), money(mirror.low.balance))}
+              : under
+                ? k.belowBuffer(dayMonthShort(under))
+                : k.low(dayMonthShort(mirror.low.date), money(mirror.low.balance))}
           </span>
         </button>
       )}

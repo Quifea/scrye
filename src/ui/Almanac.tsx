@@ -8,7 +8,11 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import NumberFlow from "@number-flow/react";
 import { Popover } from "@base-ui/react/popover";
 import { addDays, type Forecast, type ForecastEvent, type IsoDate, type Kurus } from "@/core";
-import type { ScryeData, Transaction } from "@/storage";
+import type { ScryeConfig, ScryeData, Transaction } from "@/storage";
+import type { Run } from "./useScrye";
+import { RangeCalendars } from "./RangeCalendars";
+import { belowBuffer } from "./buffer";
+import { ReconcileDialog } from "./ReconcileDialog";
 import { cn } from "@/lib/utils";
 import { localeOf } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
@@ -57,6 +61,12 @@ interface Props {
   onAddOnDay?: (date: IsoDate) => void;
   /** Gün panelinde işlem satırına tıklayınca düzenleme penceresi. */
   onEditTx?: (tx: Transaction) => void;
+  /** Dönem takvimleri listesi `scrye.yaml`'a yazılır. */
+  store: {
+    saveConfig: (c: ScryeConfig) => Promise<void>;
+    saveTransaction: (t: Transaction) => Promise<void>;
+  };
+  run: Run;
 }
 
 interface CellEvent {
@@ -100,10 +110,14 @@ export function Almanac({
   onGoItems,
   onAddOnDay,
   onEditTx,
+  store,
+  run,
 }: Props) {
   const t = useT();
   const lang = useLang();
   const menu = useRowMenu();
+  const buffer = data.config.buffer;
+  const [reconciling, setReconciling] = useState(false);
   const byDate = useMemo(() => new Map(forecast.days.map((d) => [d.date, d])), [forecast]);
   const [scenario, setScenario] = useState<Scenario | null>(null);
   // Senaryo Ayarlar'dan kapatılınca eski çizgi ve cümle kalmasın.
@@ -188,112 +202,120 @@ export function Almanac({
             {weekdayName(w, "short")}
           </div>
         ))}
-        {cells.map(({ date, inMonth }) => {
-          const day = byDate.get(date);
-          const isToday = date === today;
-          const past = date < today;
-          const events = groupEvents(
-            past
-              ? (pastByDate.get(date) ?? [])
-              : (day?.events ?? []).map((e) => ({ name: e.name, amount: e.amount })),
-          );
-          const negative = day !== undefined && day.closing < 0 && inMonth;
-          const firstNeg = date === neg && inMonth;
-          return (
-            <div
-              key={date}
-              role="gridcell"
-              data-date={date}
-              className={cn("relative flex min-h-[92px]", !inMonth && "opacity-40")}
-            >
-              {/* Bugün, eksi gün ve seçili gün düğmenin kendisinde: zemin çerçeveyi örtmesin. */}
-              <Popover.Trigger
-                handle={dayHandle}
-                payload={date}
-                id={`gun-${date}`}
-                tabIndex={date === tabDate ? 0 : -1}
-                onFocus={() => setFocusDate(date)}
-                aria-label={t.gun.cellLabel(dayMonthWeekday(date))}
-                aria-current={isToday ? "date" : undefined}
-                // Sağ tık: o güne gider ya da gelir ekle.
-                onContextMenu={menu({ type: "day", date, title: dayMonthWeekday(date) })}
-                className={cn(
-                  "relative flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg border px-2 pt-1.5 pb-1.5 text-left transition-colors focus-visible:-outline-offset-2",
-                  inMonth ? "border-cizgi/70" : "border-transparent",
-                  negative
-                    ? "bg-muhur/10 hover:bg-muhur/20 data-popup-open:bg-muhur/20"
-                    : "hover:bg-yuzey-2 data-popup-open:bg-yuzey-2",
-                  firstNeg && "border-muhur/70",
-                  isToday && "border-pirinc shadow-[inset_0_0_0_1px_var(--pirinc)]",
-                )}
-                data-testid="day-cell"
-              >
-                <span className="flex items-center gap-1.5 text-[13.5px] leading-5 font-semibold">
-                  <span className={cn((!inMonth || past) && "text-soluk-2")}>
-                    {Number(date.slice(8))}
-                  </span>
-                  {/* İlk eksi gün bugünse çerçeve bugünü zaten gösterir; yer etikete kalır. */}
-                  {isToday && !firstNeg && (
-                    <span className="text-pirinc text-[11px] font-bold">{t.almanac.today}</span>
-                  )}
-                </span>
-                {firstNeg && (
-                  <span
-                    className="bg-muhur/15 text-muhur-acik absolute top-1.5 right-1.5 rounded-full px-1.5 text-[10px] leading-4 font-bold"
-                    aria-label={t.almanac.firstNegative}
-                    title={t.almanac.firstNegative}
-                  >
-                    {t.takvim2.firstNegShort}
-                  </span>
-                )}
-                {inMonth &&
-                  events.slice(0, 3).map((e) => (
-                    <span
-                      key={e.name + e.amount}
-                      className={cn(
-                        "flex min-w-0 gap-1 text-[11.5px] leading-[15px]",
-                        e.amount > 0
-                          ? "text-yosun"
-                          : Math.abs(e.amount) >= 500_000
-                            ? "text-foreground"
-                            : "text-soluk",
-                        past && "opacity-60",
-                      )}
-                      title={`${e.name}${e.count > 1 ? ` ×${e.count}` : ""} ${money(e.amount, { signed: true })}`}
-                    >
-                      {/* Ad kısalır, tutar her zaman okunur kalır (tam hali title'da). */}
-                      <span className="min-w-0 truncate">
-                        {e.name}
-                        {e.count > 1 && ` ×${e.count}`}
-                      </span>
-                      <span className="ml-auto shrink-0 font-medium whitespace-nowrap">
-                        {e.amount > 0 ? "+" : "−"}
-                        {moneyBare(e.amount)}
-                      </span>
-                    </span>
-                  ))}
-                {inMonth && events.length > 3 && (
-                  <span className="text-soluk-2 text-[11px] font-medium">
-                    {t.almanac.moreItems(events.length - 3)}
-                  </span>
-                )}
-                {inMonth && day && !empty && (
-                  <span
-                    className={cn(
-                      "mt-auto text-right text-[12px] font-semibold whitespace-nowrap",
-                      negative ? "text-muhur-acik" : "text-soluk",
-                    )}
-                  >
-                    {moneyShort(day.closing)}
-                  </span>
-                )}
-              </Popover.Trigger>
-            </div>
-          );
-        })}
+        {cells.map(({ date, inMonth }) => renderCell(date, inMonth, date === tabDate))}
       </div>
     </section>
   );
+
+  /**
+   * Bir gün hücresi; ay takvimi ve dönem takvimleri aynısını kullanır. `prefix` aynı günün iki
+   * takvimde görünmesinde kimlik çakışmasın diye.
+   */
+  function renderCell(date: IsoDate, inMonth: boolean, tabbable: boolean, prefix = "gun") {
+    const day = byDate.get(date);
+    const isToday = date === today;
+    const past = date < today;
+    const events = groupEvents(
+      past
+        ? (pastByDate.get(date) ?? [])
+        : (day?.events ?? []).map((e) => ({ name: e.name, amount: e.amount })),
+    );
+    const negative = day !== undefined && day.closing < 0 && inMonth;
+    const under = !negative && day !== undefined && inMonth && belowBuffer(day.closing, buffer);
+    const firstNeg = date === neg && inMonth;
+    return (
+      <div
+        key={date}
+        role="gridcell"
+        data-date={date}
+        className={cn("relative flex min-h-[92px]", !inMonth && "opacity-40")}
+      >
+        {/* Bugün, eksi gün ve seçili gün düğmenin kendisinde: zemin çerçeveyi örtmesin. */}
+        <Popover.Trigger
+          handle={dayHandle}
+          payload={date}
+          id={`${prefix}-${date}`}
+          tabIndex={tabbable ? 0 : -1}
+          onFocus={() => prefix === "gun" && setFocusDate(date)}
+          aria-label={t.gun.cellLabel(dayMonthWeekday(date))}
+          aria-current={isToday ? "date" : undefined}
+          // Sağ tık: o güne gider ya da gelir ekle.
+          onContextMenu={menu({ type: "day", date, title: dayMonthWeekday(date) })}
+          className={cn(
+            "relative flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg border px-2 pt-1.5 pb-1.5 text-left transition-colors focus-visible:-outline-offset-2",
+            inMonth ? "border-cizgi/70" : "border-transparent",
+            negative
+              ? "bg-muhur/10 hover:bg-muhur/20 data-popup-open:bg-muhur/20"
+              : "hover:bg-yuzey-2 data-popup-open:bg-yuzey-2",
+            firstNeg && "border-muhur/70",
+            isToday && "border-pirinc shadow-[inset_0_0_0_1px_var(--pirinc)]",
+          )}
+          data-testid="day-cell"
+        >
+          <span className="flex items-center gap-1.5 text-[13.5px] leading-5 font-semibold">
+            <span className={cn((!inMonth || past) && "text-soluk-2")}>
+              {Number(date.slice(8))}
+            </span>
+            {/* İlk eksi gün bugünse çerçeve bugünü zaten gösterir; yer etikete kalır. */}
+            {isToday && !firstNeg && (
+              <span className="text-pirinc text-[11px] font-bold">{t.almanac.today}</span>
+            )}
+          </span>
+          {firstNeg && (
+            <span
+              className="bg-muhur/15 text-muhur-acik absolute top-1.5 right-1.5 rounded-full px-1.5 text-[10px] leading-4 font-bold"
+              aria-label={t.almanac.firstNegative}
+              title={t.almanac.firstNegative}
+            >
+              {t.takvim2.firstNegShort}
+            </span>
+          )}
+          {inMonth &&
+            events.slice(0, 3).map((e) => (
+              <span
+                key={e.name + e.amount}
+                className={cn(
+                  "flex min-w-0 gap-1 text-[11.5px] leading-[15px]",
+                  e.amount > 0
+                    ? "text-yosun"
+                    : Math.abs(e.amount) >= 500_000
+                      ? "text-foreground"
+                      : "text-soluk",
+                  past && "opacity-60",
+                )}
+                title={`${e.name}${e.count > 1 ? ` ×${e.count}` : ""} ${money(e.amount, { signed: true })}`}
+              >
+                {/* Ad kısalır, tutar her zaman okunur kalır (tam hali title'da). */}
+                <span className="min-w-0 truncate">
+                  {e.name}
+                  {e.count > 1 && ` ×${e.count}`}
+                </span>
+                <span className="ml-auto shrink-0 font-medium whitespace-nowrap">
+                  {e.amount > 0 ? "+" : "−"}
+                  {moneyBare(e.amount)}
+                </span>
+              </span>
+            ))}
+          {inMonth && events.length > 3 && (
+            <span className="text-soluk-2 text-[11px] font-medium">
+              {t.almanac.moreItems(events.length - 3)}
+            </span>
+          )}
+          {inMonth && day && !empty && (
+            <span
+              className={cn(
+                "mt-auto text-right text-[12px] font-semibold whitespace-nowrap",
+                negative ? "text-muhur-acik" : under ? "text-pirinc" : "text-soluk",
+              )}
+              title={under ? t.almanac.belowBuffer : undefined}
+            >
+              {moneyShort(day.closing)}
+            </span>
+          )}
+        </Popover.Trigger>
+      </div>
+    );
+  }
 
   return (
     <div className={PAGE_PAD}>
@@ -349,6 +371,16 @@ export function Almanac({
                   </span>
                   .
                 </>
+              )}{" "}
+              {!data.readOnly && (
+                <button
+                  type="button"
+                  onClick={() => setReconciling(true)}
+                  className="text-pirinc cursor-pointer font-semibold whitespace-nowrap underline-offset-4 hover:underline"
+                  data-testid="reconcile-open"
+                >
+                  {t.reconcile.open}
+                </button>
               )}
             </p>
           )}
@@ -376,6 +408,15 @@ export function Almanac({
             {calendar}
             <Upcoming data={data} forecast={forecast} onPay={onPay} onEditPay={onEditPay} />
           </div>
+          <RangeCalendars
+            data={data}
+            today={today}
+            forecast={forecast}
+            store={store}
+            run={run}
+            renderCell={renderCell}
+            onGridKey={onGridKey}
+          />
           <Horizon
             forecast={forecast}
             month={month}
@@ -395,6 +436,15 @@ export function Almanac({
         </>
       )}
 
+      <ReconcileDialog
+        open={reconciling}
+        onClose={() => setReconciling(false)}
+        data={data}
+        today={today}
+        balance={balance}
+        store={store}
+        run={run}
+      />
       <DayPanel
         handle={dayHandle}
         data={data}

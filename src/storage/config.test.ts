@@ -224,3 +224,63 @@ describe("accounts", () => {
     expect(() => encodeAccounts(next, "tr", "a: [")).toThrow(/bozuk/);
   });
 });
+
+describe("config: tampon ve dönem takvimleri", () => {
+  const base = "surum: 1\ndil: tr\npara_birimi: TRY\n";
+
+  it("okur, yazar, geri okur", () => {
+    const text =
+      base +
+      'tampon: "2000.00"\n' +
+      "takvimler:\n" +
+      "  - { ad: Maaş dönemi, tur: aylik, gun: 15 }\n" +
+      "  - { tur: iki_hafta, baslangic: 2026-12-15 }\n" +
+      "  - { ad: Tatil, tur: ozel, baslangic: 2027-01-10, bitis: 2027-01-01 }\n";
+    const { config, issues } = decodeConfig(text);
+    expect(issues.items).toEqual([]);
+    expect(config.buffer).toBe(200_000);
+    expect(config.rangeCalendars).toEqual([
+      { name: "Maaş dönemi", spec: { kind: "monthly", day: 15 } },
+      { name: "", spec: { kind: "biweekly", anchor: "2026-12-15" } },
+      // Ters yazılmış aralık düzeltilir.
+      { name: "Tatil", spec: { kind: "custom", start: "2027-01-01", end: "2027-01-10" } },
+    ]);
+    const out = encodeConfig(config, text);
+    expect(out).toContain("- {ad: Maaş dönemi, tur: aylik, gun: 15}");
+    expect(decodeConfig(out).config).toEqual(config);
+    const en = encodeConfig({ ...config, lang: "en" });
+    expect(en).toContain("buffer:");
+    expect(en).toContain("{kind: biweekly, start: 2026-12-15}");
+    expect(decodeConfig(en).config.rangeCalendars).toEqual(config.rangeCalendars);
+  });
+
+  it("boş liste ve tamponsuz yazınca alanlar silinir", () => {
+    const text = base + 'tampon: "10.00"\ntakvimler:\n  - { tur: aylik, gun: 1 }\n';
+    const { config } = decodeConfig(text);
+    const out = encodeConfig({ ...config, buffer: undefined, rangeCalendars: [] }, text);
+    expect(out).not.toContain("tampon");
+    expect(out).not.toContain("takvimler");
+  });
+
+  it("okunamayan takvim uyarıyla atlanır, diğerleri kalır", () => {
+    const text =
+      base +
+      "takvimler:\n" +
+      "  - { tur: aylik, gun: 32 }\n" +
+      "  - { tur: haftalik }\n" +
+      "  - { tur: ozel, baslangic: 2027-01-01 }\n" +
+      "  - sadece metin\n" +
+      "  - { tur: aylik, gun: 5 }\n";
+    const { config, issues } = decodeConfig(text);
+    expect(issues.hasErrors).toBe(false);
+    expect(issues.items.length).toBe(4);
+    expect(issues.items[0]!.message).toMatch(/^takvimler 1: /);
+    expect(config.rangeCalendars).toEqual([{ name: "", spec: { kind: "monthly", day: 5 } }]);
+  });
+
+  it("tampon sıfır ya da eksi olamaz", () => {
+    const { config, issues } = decodeConfig(base + 'tampon: "0"\n');
+    expect(config.buffer).toBeUndefined();
+    expect(issues.hasErrors).toBe(true);
+  });
+});

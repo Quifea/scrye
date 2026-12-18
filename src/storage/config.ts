@@ -3,10 +3,16 @@
  * kategori bütçeleri.
  */
 import { formatMoneyText, type Kurus } from "../core";
-import { moneyFromText, readInt, readMoney, readString } from "./fieldparse";
+import { moneyFromText, readDate, readEnum, readInt, readMoney, readString } from "./fieldparse";
 import { isEmptyStyle, readIconStyle, writeIconStyle } from "./iconstyle";
 import { IssueList } from "./issues";
-import { SCHEMA_VERSION, type IconStyle, type ScryeConfig } from "./schema";
+import {
+  SCHEMA_VERSION,
+  type IconStyle,
+  type RangeCalendar,
+  type RangeSpec,
+  type ScryeConfig,
+} from "./schema";
 import {
   CONFIG_FIELDS,
   CONFIG_FILE,
@@ -14,6 +20,8 @@ import {
   ICON_STYLE_FIELDS,
   LANGS,
   normalizeWord,
+  RANGE_CALENDAR_FIELDS,
+  RANGE_KIND_VALUES,
   type Lang,
 } from "./vocabulary";
 import {
@@ -26,6 +34,7 @@ import {
   stringifyYaml,
   writeField,
   YAMLMap,
+  YAMLSeq,
   type Node,
   type ParsedYaml,
   type YamlValue,
@@ -105,8 +114,95 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
   if (budgets) config.budgets = budgets;
   const icons = readCategoryIcons(f);
   if (icons) config.categoryIcons = icons;
+  const buffer = readMoney(f, "buffer", { positive: true });
+  if (buffer !== undefined) config.buffer = buffer;
+  const calendars = readRangeCalendars(f, config.lang);
+  if (calendars) config.rangeCalendars = calendars;
 
   return { config, issues, tooNew };
+}
+
+/**
+ * `takvimler:` listesi: her eleman `{ ad, tur, gun | baslangic [, bitis] }`. Yalnız görünüş
+ * olduğu için okunamayan takvim hata değil uyarıyla atlanır; klasör yine açılır.
+ */
+function readRangeCalendars(
+  f: MapFields<keyof typeof CONFIG_FIELDS>,
+  lang: Lang,
+): RangeCalendar[] | undefined {
+  const items = f.list("rangeCalendars");
+  if (items === undefined) return undefined;
+  const label = f.key("rangeCalendars");
+  const out: RangeCalendar[] = [];
+  items.forEach((item, i) => {
+    const context = `${label} ${i + 1}`;
+    if (!isMap(item.node)) {
+      f.issues.warning(
+        `${context}: { ad, tur, gun } biçiminde olmalı (ör. { ad: Maaş dönemi, tur: aylik, gun: 15 }); yok sayıldı`,
+        item.line,
+      );
+      return;
+    }
+    // Uyarılar ayrı listede toplanır, hata olsa bile yalnız uyarı olarak ana listeye geçer.
+    const local = new IssueList(CONFIG_FILE);
+    const g = new MapFields(
+      item.node as YAMLMap<Node, Node | null>,
+      RANGE_CALENDAR_FIELDS,
+      f.yaml,
+      local,
+      context,
+    );
+    const name = readString(g, "name") ?? "";
+    const kind = readEnum(g, "kind", RANGE_KIND_VALUES, lang);
+    let spec: RangeSpec | undefined;
+    if (kind === "monthly") {
+      const day = readInt(g, "day", 1, 31);
+      if (day !== undefined) spec = { kind, day };
+      else if (!g.has("day"))
+        local.error(`${context}: "${g.fields.day[lang]}" alanı eksik`, item.line);
+    } else if (kind === "biweekly") {
+      const anchor = readDate(g, "start");
+      if (anchor !== undefined) spec = { kind, anchor };
+      else if (!g.has("start"))
+        local.error(`${context}: "${g.fields.start[lang]}" alanı eksik`, item.line);
+    } else if (kind === "custom") {
+      const start = readDate(g, "start");
+      const end = readDate(g, "end");
+      if (start !== undefined && end !== undefined) {
+        spec = start <= end ? { kind, start, end } : { kind, start: end, end: start };
+      } else if (!g.has("start") || !g.has("end")) {
+        local.error(`${context}: başlangıç ve bitiş tarihi gerekli`, item.line);
+      }
+    } else if (!g.has("kind")) {
+      local.error(`${context}: "${g.fields.kind[lang]}" alanı eksik`, item.line);
+    }
+    for (const { message, line } of local.items) {
+      f.issues.warning(message.startsWith(context) ? message : `${context}: ${message}`, line);
+    }
+    if (spec) out.push({ name, spec });
+  });
+  return out;
+}
+
+/** Ek takvim listesini yazılacak düğüme çevirir: her takvim tek satırlık eşlem. */
+function rangeCalendarsNode(calendars: readonly RangeCalendar[], lang: Lang): YAMLSeq<Node> {
+  const seq = new YAMLSeq<Node>();
+  const F = RANGE_CALENDAR_FIELDS;
+  for (const { name, spec } of calendars) {
+    const m = flowMap();
+    if (name) m.add({ key: new Scalar(F.name[lang]), value: new Scalar(name) });
+    m.add({ key: new Scalar(F.kind[lang]), value: new Scalar(RANGE_KIND_VALUES[spec.kind][lang]) });
+    if (spec.kind === "monthly") {
+      m.add({ key: new Scalar(F.day[lang]), value: new Scalar(String(spec.day)) });
+    } else if (spec.kind === "biweekly") {
+      m.add({ key: new Scalar(F.start[lang]), value: new Scalar(spec.anchor) });
+    } else {
+      m.add({ key: new Scalar(F.start[lang]), value: new Scalar(spec.start) });
+      m.add({ key: new Scalar(F.end[lang]), value: new Scalar(spec.end) });
+    }
+    seq.items.push(m);
+  }
+  return seq;
 }
 
 /**
@@ -365,5 +461,21 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
   }
   const icons = categoryIconsNode(map, yaml, config.categoryIcons ?? {}, lang);
   writeField(map, F.categoryIcons, lang, icons.items.length ? { node: icons } : undefined);
+  writeField(
+    map,
+    F.buffer,
+    lang,
+    config.buffer !== undefined
+      ? { text: formatMoneyText(config.buffer), quoted: true }
+      : undefined,
+  );
+  writeField(
+    map,
+    F.rangeCalendars,
+    lang,
+    config.rangeCalendars?.length
+      ? { node: rangeCalendarsNode(config.rangeCalendars, lang) }
+      : undefined,
+  );
   return stringifyYaml(yaml.doc);
 }

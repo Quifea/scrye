@@ -158,9 +158,9 @@ describe("doğrulama (RangeError)", () => {
     (day) => {
       const spec: RangeSpec = { kind: "monthly", day };
       expect(() => periodAt(spec, "2026-12-18")).toThrow(RangeError);
-      expect(() =>
-        shiftPeriod(spec, { start: "2026-12-15", end: "2027-01-15" }, 1),
-      ).toThrow(RangeError);
+      expect(() => shiftPeriod(spec, { start: "2026-12-15", end: "2027-01-15" }, 1)).toThrow(
+        RangeError,
+      );
     },
   );
 
@@ -171,9 +171,9 @@ describe("doğrulama (RangeError)", () => {
     expect(() =>
       periodAt({ kind: "custom", start: "2026-13-01", end: "2026-12-18" }, "2026-12-18"),
     ).toThrow(RangeError);
-    expect(() =>
-      shiftPeriod(monthly, { start: "2026-12-15", end: "2027-01-15" }, 1.5),
-    ).toThrow(RangeError);
+    expect(() => shiftPeriod(monthly, { start: "2026-12-15", end: "2027-01-15" }, 1.5)).toThrow(
+      RangeError,
+    );
     expect(() => periodLength({ start: "2026-12-20", end: "2026-12-10" })).toThrow(RangeError);
     expect(() => periodDays({ start: "not-a-date", end: "2026-12-20" })).toThrow(RangeError);
     expect(() =>
@@ -252,9 +252,7 @@ describe("summarizePeriod", () => {
   });
 
   it("boş tahmin listesinde bitiş >= bugün ise beyondHorizon true", () => {
-    expect(
-      summarizePeriod({ start: "2026-12-15", end: "2026-12-18" }, [], [], TODAY),
-    ).toEqual({
+    expect(summarizePeriod({ start: "2026-12-15", end: "2026-12-18" }, [], [], TODAY)).toEqual({
       income: 0,
       expense: 0,
       net: 0,

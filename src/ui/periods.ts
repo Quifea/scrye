@@ -17,12 +17,10 @@ import {
   type IsoDate,
   type Kurus,
 } from "@/core";
+import type { RangeSpec } from "@/storage";
 
-/** Ek dönem takvimi tanımı. */
-export type RangeSpec =
-  | { kind: "monthly"; day: number }
-  | { kind: "biweekly"; anchor: IsoDate }
-  | { kind: "custom"; start: IsoDate; end: IsoDate };
+/** Ek dönem takvimi tanımı; `scrye.yaml` `takvimler:` ile aynı biçim. */
+export type { RangeSpec };
 
 /** İki ucu dahil tarih aralığı. */
 export interface Period {
@@ -72,7 +70,9 @@ function assertValidPeriod(period: Period): void {
   assertValidDate(period.start, "dönem başlangıç");
   assertValidDate(period.end, "dönem bitiş");
   if (period.start > period.end) {
-    throw new RangeError(`Dönem başlangıcı bitişinden sonra olamaz: ${period.start}..${period.end}`);
+    throw new RangeError(
+      `Dönem başlangıcı bitişinden sonra olamaz: ${period.start}..${period.end}`,
+    );
   }
 }
 

@@ -3,7 +3,7 @@
  * cümlelik hüküm (artıda mı, nerede eksiye düşüyor); her satırın sonunda ay sonu bakiyesinin
  * sıfıra göre çubuğu. Satıra tıklayınca o ayın defteri açılır. Sayılar `ahead.ts`.
  */
-import type { Kurus } from "@/core";
+import type { IsoDate, Kurus } from "@/core";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import type { AheadMonth, AheadSummary } from "./ahead";
@@ -15,9 +15,12 @@ const TH = "text-soluk-2 px-3 pb-2 text-xs font-bold tracking-[0.06em] uppercase
 export function AheadTable({
   summary,
   onPick,
+  buffer,
 }: {
   summary: AheadSummary;
   onPick: (ym: string) => void;
+  /** "Altına inme" eşiği ve 12 ayda altına inilen ilk gün; eksi gün yoksa hüküm buna göre uyarır. */
+  buffer?: { amount: Kurus; firstBelow: IsoDate | null };
 }) {
   const t = useT();
   const a = t.ahead;
@@ -30,10 +33,13 @@ export function AheadTable({
     ? a.negativeMonth(monthTitle(summary.firstNegativeMonth))
     : summary.firstNegativeDay
       ? a.negativeDay(dayMonthShort(summary.firstNegativeDay))
-      : lowest
-        ? a.allPositive(months.length, dayMonthShort(lowest.date), money(lowest.balance))
-        : "";
+      : buffer?.firstBelow
+        ? a.belowBuffer(dayMonthShort(buffer.firstBelow), money(buffer.amount))
+        : lowest
+          ? a.allPositive(months.length, dayMonthShort(lowest.date), money(lowest.balance))
+          : "";
   const warn = summary.firstNegativeMonth !== null || summary.firstNegativeDay !== null;
+  const caution = !warn && !!buffer?.firstBelow;
 
   // Çubuk ölçeği: sıfır çizgisi en eksi ve en artı ay sonu arasında orantılı yerde.
   const lo = Math.min(0, ...months.map((m) => m.closing));
@@ -46,7 +52,7 @@ export function AheadTable({
       <p
         className={cn(
           "m-0 mb-4 px-1 text-[15px] font-semibold",
-          warn ? "text-muhur-acik" : "text-foreground",
+          warn ? "text-muhur-acik" : caution ? "text-pirinc" : "text-foreground",
         )}
         data-testid="ahead-verdict"
       >

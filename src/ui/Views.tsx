@@ -501,14 +501,17 @@ export function SettingsSection({
   const [budget, setBudget] = useState(
     data.config.variableBudget ? amountInput(data.config.variableBudget) : "",
   );
+  const [buffer, setBuffer] = useState(data.config.buffer ? amountInput(data.config.buffer) : "");
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const b = budget.trim() ? parseAmount(budget) : undefined;
     if (b === null) return setError(t.common.budgetHint);
+    const buf = buffer.trim() ? parseAmount(buffer) : undefined;
+    if (buf === null || (buf !== undefined && buf <= 0)) return setError(v.bufferInvalid);
     setError(null);
     await save(
-      { ...data.config, nick: nick.trim() || undefined, variableBudget: b },
+      { ...data.config, nick: nick.trim() || undefined, variableBudget: b, buffer: buf },
       v.settingsSaved,
     );
   };
@@ -532,6 +535,20 @@ export function SettingsSection({
           />
         </Field>
         <p className="text-soluk text-xs leading-relaxed">{v.variableHelp}</p>
+      </div>
+      <div className="grid gap-1.5">
+        <Field label={v.buffer} id="set-buffer">
+          <Input
+            id="set-buffer"
+            type={amountsHidden() ? "password" : "text"}
+            inputMode="decimal"
+            value={buffer}
+            onChange={(e) => setBuffer(e.target.value)}
+            placeholder={v.bufferPlaceholder}
+            data-testid="set-buffer"
+          />
+        </Field>
+        <p className="text-soluk text-xs leading-relaxed">{v.bufferHelp}</p>
       </div>
       {error && <p className="text-muhur-acik col-span-2 text-sm">{error}</p>}
       <Button type="submit" size="lg" className="col-span-2 justify-self-start">

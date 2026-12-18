@@ -33,7 +33,26 @@ export const CONFIG_FIELDS = {
   budgets: { tr: "butceler", en: "budgets" },
   /** Kategori adı → simge ve renk eşlemi (`{ simge: 🛒, renk: yesil }`). */
   categoryIcons: { tr: "kategori_simgeleri", en: "category_icons" },
+  /** "Bu tutarın altına inme" eşiği. */
+  buffer: { tr: "tampon", en: "buffer" },
+  /** Takvim sayfasındaki ek dönem takvimleri. */
+  rangeCalendars: { tr: "takvimler", en: "calendars" },
 } as const satisfies FieldSet<string>;
+
+/** `takvimler:` listesindeki bir takvimin alanları. */
+export const RANGE_CALENDAR_FIELDS = {
+  name: { tr: "ad", en: "name" },
+  kind: { tr: "tur", en: "kind" },
+  day: { tr: "gun", en: "day" },
+  start: { tr: "baslangic", en: "start" },
+  end: { tr: "bitis", en: "end" },
+} as const satisfies FieldSet<string>;
+
+export const RANGE_KIND_VALUES = {
+  monthly: { tr: "aylik", en: "monthly" },
+  biweekly: { tr: "iki_hafta", en: "biweekly" },
+  custom: { tr: "ozel", en: "custom" },
+} as const satisfies ValueSet<string>;
 
 export const ACCOUNTS_ROOT = { accounts: { tr: "hesaplar", en: "accounts" } } as const;
 

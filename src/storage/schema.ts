@@ -36,6 +36,24 @@ export interface ScryeConfig {
   budgets?: Record<string, Kurus>;
   /** Kategori başına simge ve renk; `kategori_simgeleri:` eşlemi. */
   categoryIcons?: Record<string, IconStyle>;
+  /** "Bu tutarın altına inme" eşiği (pozitif kuruş); `tampon:`. Yoksa yalnız eksi gün uyarılır. */
+  buffer?: Kurus;
+  /** Takvim sayfasında ay takviminin altındaki ek dönem takvimleri; `takvimler:` listesi. */
+  rangeCalendars?: RangeCalendar[];
+}
+
+/**
+ * Ek takvimin dönemi. `monthly`: ayın `day`. günü ile sonraki ayın aynı günü, ikisi de dahil
+ * (Lilith'in "15-15"i); `biweekly`: `anchor`'dan başlayan 14 günlük bloklar; `custom`: sabit aralık.
+ */
+export type RangeSpec =
+  | { kind: "monthly"; day: number }
+  | { kind: "biweekly"; anchor: IsoDate }
+  | { kind: "custom"; start: IsoDate; end: IsoDate };
+
+export interface RangeCalendar {
+  name: string;
+  spec: RangeSpec;
 }
 
 /**

@@ -51,6 +51,7 @@ import type { Run } from "./useScrye";
 import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
 import { aheadHorizonDays, aheadMonths } from "./ahead";
+import { bufferAlert } from "./buffer";
 import { AheadTable } from "./AheadTable";
 import { LedgerKpis } from "./KpiCards";
 import { QuickEntry } from "./QuickEntry";
@@ -151,6 +152,14 @@ export function LedgerView({
     () => (isAhead && forecast ? aheadMonths(data, forecast, today) : null),
     [isAhead, data, forecast, today],
   );
+  // Tampon: 12 ayın son gününe kadar eşiğin altına inilen ilk gün.
+  const aheadBuffer = useMemo(() => {
+    const amount = data.config.buffer;
+    const last = ahead?.months.at(-1)?.month;
+    if (!amount || !forecast || !last) return undefined;
+    const days = forecast.days.filter((d) => d.date.slice(0, 7) <= last);
+    return { amount, firstBelow: bufferAlert(days, amount).firstBelow };
+  }, [ahead, forecast, data.config.buffer]);
 
   const subtitle = isAhead
     ? t.ahead.line
@@ -214,6 +223,7 @@ export function LedgerView({
         ahead && (
           <AheadTable
             summary={ahead}
+            buffer={aheadBuffer}
             onPick={(ym) => {
               setMonth(ym);
               setMode("month");

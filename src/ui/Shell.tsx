@@ -162,6 +162,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
         onPrivacy={togglePrivacy}
         balance={balance}
         forecast={forecast}
+        buffer={data.config.buffer}
       />
       <div className="min-w-0 flex-1">
         <main className="mx-auto max-w-[1280px] pt-4">
@@ -205,6 +206,8 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
                 onGoItems={() => setPage("items")}
                 onAddOnDay={(date) => setTx({ mode: "new", kind: "expense", date })}
                 onEditTx={(t) => setTx({ mode: "edit", tx: t })}
+                store={store}
+                run={run}
               />
             ) : (
               <p className="text-soluk p-8">{t.shell.forecastFailedPage}</p>

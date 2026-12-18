@@ -446,6 +446,48 @@ async function main() {
     "Defter: hızlı giriş CSV'ye yazdı ve bugün listesinde; Market sınırı scrye.yaml'a; yıl tablosu açıldı; Düzenli'de abonelikler ve kart taksiti",
   );
 
+  // 13. Faz 12: tampon eşiği, dönem takvimi (15-15), bakiye eşitleme.
+  const yamlText = () => readFileSync(join(dataDir, "scrye.yaml"), "utf8");
+  await page.getByTestId("nav-settings").click();
+  await page.getByTestId("set-buffer").fill("2.000");
+  await page.getByTestId("set-buffer").press("Enter");
+  await until("tampon yazıldı", async () => /tampon: "2000\.00"/.test(yamlText()));
+  await page.getByTestId("nav-almanac").click();
+  await page.getByTestId("range-add").click();
+  await page.getByTestId("range-name").fill("Maaş dönemi");
+  await page.getByTestId("range-day").fill("15");
+  await page.getByTestId("range-save").click();
+  await until("takvim yazıldı", async () =>
+    /takvimler:\n {2}- \{ad: Maaş dönemi, tur: aylik, gun: 15\}/.test(yamlText()),
+  );
+  const range = page.getByTestId("range-calendar");
+  await range.getByText("Maaş dönemi").waitFor({ timeout: STEP_TIMEOUT });
+  const first = (await range.getByTestId("range-period").textContent()) ?? "";
+  if (!/^15 \S+( \d{4})? – 15 \S+/.test(first))
+    throw new Error(`dönem metni beklenmedik: ${first}`);
+  await range.getByTestId("range-next").click();
+  await until("sonraki dönem", async () => {
+    const next = (await range.getByTestId("range-period").textContent()) ?? "";
+    return next !== first && /^15 /.test(next);
+  });
+  await range.getByRole("button", { name: "Bu dönem" }).click();
+  await range.getByTestId("range-summary").waitFor({ timeout: STEP_TIMEOUT });
+  await range.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(OUT, "14-donem-takvimi.png"), fullPage: true });
+  await page.getByTestId("reconcile-open").click();
+  await page.getByTestId("reconcile-actual").fill("123.456,78");
+  await page
+    .getByTestId("reconcile-result")
+    .getByText(/olarak eklenecek/)
+    .waitFor({ timeout: STEP_TIMEOUT });
+  await page.screenshot({ path: join(OUT, "15-bakiye-esitle.png") });
+  await page.getByTestId("reconcile-save").click();
+  await until("eşitleme CSV", async () => /Bakiye eşitleme/.test(readFileSync(monthCsv(), "utf8")));
+  await page.getByTestId("mirror").getByText("123.456,78").waitFor({ timeout: STEP_TIMEOUT });
+  ok(
+    "tampon scrye.yaml'a yazıldı; 15-15 dönem takvimi eklendi, gezildi, özeti çizildi; bakiye eşitleme farkı CSV'ye yazdı ve Takvim bakiyesi 123.456,78 oldu",
+  );
+
   await browser.close().catch(() => {});
 }
 
