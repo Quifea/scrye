@@ -219,7 +219,8 @@ export const tr = {
     issues: (n: number) => `${n} dosyada sorun var; bu dosyalar okunmadı ve üzerine yazılmayacak.`,
     forecastFailed: (err: string) => `Tahmin hesaplanamadı: ${err}`,
     forecastFailedPage: "Tahmin hesaplanamadı; kalemleri kontrol et.",
-    txDeleted: "İşlem silindi.",
+    txDeleted: "İşlem silindi",
+    txUndoConflict: "Veri klasörü veya kayıtlar değiştiği için işlem geri yüklenemedi.",
     paidOne: (name: string, income: boolean, amount: string) =>
       `${name} ${income ? "geldi" : "ödendi"}: ${amount}`,
     paidMany: (n: number) => `${n} kalem işaretlendi.`,
