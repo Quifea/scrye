@@ -1,14 +1,15 @@
 /**
  * Tema görüntüleri: gerçek Tauri penceresini ekran dışında açar (duman testiyle aynı yöntem:
  * WebView2'ye CDP), örnek veriyi geçici bir klasöre kopyalar ve `src/ui/theme.ts` içindeki her
- * temanın ekran görüntüsünü alır. Hiçbir şeye tıklamaz, veri yazmaz; kullanıcının veri klasörü
+ * temanın, Takvim ve 12 ay sayfalarının görüntülerini alır. Veri yazmaz; kullanıcının veri klasörü
  * ve WebView profili kullanılmaz. Arayüz değişikliğinden sonra temaları yan yana görmek için.
  *
  *   npm run tema-goruntu        (yalnız Windows; WebView2 gerekir)
  *
  * Açık bir `tauri dev` varsa önce onu kapat: ikisi aynı Vite portunu (1420) ister.
  *
- * Çıktı: e2e/out/tema-<kimlik>.png
+ * SCRYE_LANG=en (varsayılan) veya tr. Çıktılar e2e/out/ altında:
+ * tema-<dil>-<kimlik>.png, <dil>-takvim.png, <dil>-12-ay.png
  */
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -21,6 +22,8 @@ const OUT = join(ROOT, "e2e", "out");
 // Duman testinden farklı port: ikisi aynı anda çalışırsa çakışmasın.
 const PORT = 9334;
 const THEME_KEY = "scrye.tema";
+const lang = process.env.SCRYE_LANG ?? "en";
+if (lang !== "en" && lang !== "tr") throw new Error("SCRYE_LANG en veya tr olmalı");
 
 if (process.platform !== "win32") {
   console.log("Tema görüntüleri şimdilik yalnız Windows'ta (WebView2 CDP). Atlandı.");
@@ -37,7 +40,9 @@ function themeIds(): string[] {
 
 const work = mkdtempSync(join(tmpdir(), "scrye-tema-"));
 const dataDir = join(work, "veri");
-cpSync(join(ROOT, "examples", "ornek-veri"), dataDir, { recursive: true });
+cpSync(join(ROOT, "examples", lang === "en" ? "sample-data" : "ornek-veri"), dataDir, {
+  recursive: true,
+});
 mkdirSync(OUT, { recursive: true });
 
 let app: ChildProcess | null = null;
@@ -83,7 +88,25 @@ async function main() {
   if (!page) throw new Error("Uygulama penceresi bulunamadı");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.waitForSelector("text=Scrye", { timeout: 60_000 });
+  await page.getByTestId("ledger").waitFor({ timeout: 60_000 });
+  // Geçici profil boş; ilk açılıştaki tema uygulamanın varsayılanı.
+  const defaultTheme = await page.evaluate((language) => {
+    localStorage.setItem("scrye.lang", language);
+    return document.documentElement.dataset.theme;
+  }, lang);
+  if (!defaultTheme || !themes.includes(defaultTheme))
+    throw new Error("Varsayılan tema bulunamadı");
+
+  const capture = async (name: string, fullPage = false) => {
+    await page.mouse.move(0, 0);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await page.waitForTimeout(1500); // grafikler ve geçişler otursun
+    const file = join(OUT, name);
+    await page.screenshot({ path: file, fullPage });
+    console.log(`✓ ${file}`);
+  };
 
   for (const theme of themes) {
     await page.evaluate(([key, value]) => localStorage.setItem(key, value), [
@@ -91,11 +114,23 @@ async function main() {
       theme,
     ] as const);
     await page.reload();
-    await page.waitForFunction((t) => document.documentElement.dataset.theme === t, theme);
-    await page.waitForTimeout(1500); // grafikler ve yazı tipleri otursun
-    const file = join(OUT, `tema-${theme}.png`);
-    await page.screenshot({ path: file });
-    console.log(`✓ ${theme} → ${file}`);
+    await page.getByTestId("ledger").waitFor({ timeout: 60_000 });
+    await page.waitForFunction(
+      ({ theme, lang }) =>
+        document.documentElement.dataset.theme === theme && document.documentElement.lang === lang,
+      { theme, lang },
+    );
+    if (await page.getByTestId("issues").isVisible()) throw new Error("Örnek veride sorun var");
+    await capture(`tema-${lang}-${theme}.png`);
+
+    if (theme === defaultTheme) {
+      await page.getByTestId("mode-ahead").click();
+      await page.getByTestId("ahead-row").nth(11).waitFor();
+      await capture(`${lang}-12-ay.png`, true);
+      await page.getByTestId("nav-almanac").click();
+      await page.getByTestId("calendar").waitFor();
+      await capture(`${lang}-takvim.png`, true);
+    }
   }
   await browser.close().catch(() => {});
   if (errors.length) throw new Error(`Sayfa hataları:\n  ${errors.join("\n  ")}`);

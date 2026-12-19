@@ -3,7 +3,7 @@
  * başlangıç bakiyesi. Hesap, maaş, kira gibi bilgiler sorulmaz; boş Defter onlara yönlendirir.
  */
 import { useState, type FormEvent, type ReactNode } from "react";
-import { ChevronLeft, FolderOpen, FolderPlus } from "lucide-react";
+import { ChevronLeft, FolderOpen, FolderPlus, Languages } from "lucide-react";
 import { parseMoney } from "@/core";
 import { normalizeAmount } from "./model";
 import { filterAmountInput } from "./amountFilter";
@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import type { ScryeState } from "./useScrye";
 import { Mark } from "./Mark";
-import { SETUP_STEPS, type SetupStep } from "./firstRun";
+import { initializeFolder, SETUP_STEPS, type SetupStep } from "./firstRun";
+import { setLang } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
 
 export function ChooseFolder({ state }: { state: ScryeState }) {
@@ -77,19 +78,7 @@ export function Setup({ state }: { state: ScryeState }) {
       return;
     }
     setError(null);
-    await state.run(async () => {
-      // Yeni klasörün dosya dili arayüz dilini izler (scrye.yaml `dil`/`lang`).
-      await state.store.initialize({ lang, nick: nick.trim() || undefined });
-      await state.store.saveAccounts([
-        {
-          id: "ana-hesap",
-          name: o.mainAccount,
-          type: "bank",
-          openingBalance: opening,
-          openingDate: state.today,
-        },
-      ]);
-    }, o.ready);
+    await state.run(() => initializeFolder(state.store, lang, nick, opening, state.today), o.ready);
   };
 
   if (step === "nick")
@@ -187,13 +176,25 @@ function Frame({
   children: ReactNode;
 }) {
   const t = useT();
+  const lang = useLang();
   const at = SETUP_STEPS.indexOf(step);
   return (
     <main
       className="flex min-h-screen flex-col px-8 py-6 [background:radial-gradient(ellipse_70%_50%_at_50%_0%,color-mix(in_srgb,var(--pirinc)_9%,transparent),transparent_70%)]"
       data-testid={`onboarding-${step}`}
     >
-      <Mark />
+      <header className="flex items-center justify-between gap-3">
+        <Mark />
+        {step !== "balance" && (
+          <Button
+            variant="outline"
+            onClick={() => setLang(lang === "en" ? "tr" : "en")}
+            data-testid="onboarding-lang"
+          >
+            <Languages /> {t.command.switchLang}
+          </Button>
+        )}
+      </header>
       <div className="mx-auto my-auto w-full max-w-xl py-10">
         <div className="bg-card rounded-2xl border p-8 shadow-(--golge) max-[560px]:p-6">
           <div className="mb-7 flex items-center justify-between gap-4">

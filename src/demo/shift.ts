@@ -7,7 +7,7 @@
  */
 import { addMonths, monthKey, type IsoDate } from "@/core";
 
-const TX_PATH = /^islemler\/(\d{4})\/(\d{4})-(\d{2})\.csv$/;
+const TX_PATH = /^(islemler|transactions)\/\d{4}\/(\d{4})-(\d{2})\.csv$/;
 const DATE = /\b(\d{4})-(\d{2})-(\d{2})\b/g;
 
 /** Örnek verinin yazıldığı ay ("2026-12"): en son aylık işlem dosyası. */
@@ -41,7 +41,7 @@ export function shiftSample(
     const tx = TX_PATH.exec(path);
     if (tx) {
       const moved = shiftDate(`${tx[2]}-${tx[3]}-01`);
-      target = `islemler/${moved.slice(0, 4)}/${moved.slice(0, 7)}.csv`;
+      target = `${tx[1]}/${moved.slice(0, 4)}/${moved.slice(0, 7)}.csv`;
       content = dropFutureRows(content, today);
     }
     if (path === "scrye.yaml" && options.nick)

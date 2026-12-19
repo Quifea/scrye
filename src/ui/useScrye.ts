@@ -5,25 +5,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { today as todayOf, type IsoDate } from "@/core";
-import { MemoryAdapter, ScryeStore, type ScryeData, type StorageAdapter } from "@/storage";
+import { MemoryAdapter, ScryeStore, type ScryeData } from "@/storage";
 import { dataDir, TauriAdapter, type DataDirInfo } from "@/storage/tauri-adapter";
-import { demoAdapter } from "@/demo/data";
+import { demoAdapter, embeddedSample } from "@/demo/data";
 import { IS_DEMO } from "@/demo/mode";
-import { t } from "@/i18n";
+import { applyFolderLang, t, type Lang } from "@/i18n";
+import { useLang } from "@/i18n/react";
 
 export const IN_TAURI = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
-
-function sampleAdapter(): StorageAdapter {
-  const raw = import.meta.glob("/examples/ornek-veri/**/*.{md,yaml,csv}", {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  }) as Record<string, string>;
-  const files = Object.fromEntries(
-    Object.entries(raw).map(([path, text]) => [path.replace("/examples/ornek-veri/", ""), text]),
-  );
-  return new MemoryAdapter(files);
-}
 
 /**
  * Tarayıcıda (geliştirme önizlemesi ve web demosu) `?bos`: boş bellek klasörü ve klasör seçim
@@ -37,13 +26,19 @@ function emptyRequested(): boolean {
  * Depolama seçimi. Web demosu (`--mode demo`) derleme zamanı sabitiyle ayrılır: masaüstü
  * paketinde demo dalı ölü koddur ve atılır. Demoda Tauri hiç çağrılmaz.
  */
-function makeAdapter(): StorageAdapter {
-  if (IN_TAURI) return new TauriAdapter();
-  if (emptyRequested()) return new MemoryAdapter({});
-  return IS_DEMO ? demoAdapter(fixedToday() ?? todayOf()) : sampleAdapter();
+function makeStores(): Record<Lang, ScryeStore> {
+  if (IN_TAURI || emptyRequested()) {
+    const store = new ScryeStore(IN_TAURI ? new TauriAdapter() : new MemoryAdapter());
+    return { en: store, tr: store };
+  }
+  // Örneklerde her dilin kendi belleği var; dil değiştirip dönünce düzenlemeler korunur.
+  const today = fixedToday() ?? todayOf();
+  const sample = (lang: Lang) =>
+    new ScryeStore(IS_DEMO ? demoAdapter(today, lang) : new MemoryAdapter(embeddedSample(lang)));
+  return { en: sample("en"), tr: sample("tr") };
 }
 
-/** Tarayıcıda klasör yolu yerine gösterilen ad (açılıştaki dilde). */
+/** Tarayıcıda klasör yolu yerine gösterilen ad. */
 function browserDir(): string {
   return IS_DEMO ? t().app.demoDir : t().app.browserDir;
 }
@@ -72,14 +67,14 @@ export interface ScryeState {
 }
 
 export function useScrye(): ScryeState {
-  const store = useMemo(() => new ScryeStore(makeAdapter()), []);
+  const lang = useLang();
+  const stores = useMemo(makeStores, []);
+  const store = stores[lang];
   const [dir, setDir] = useState<DataDirInfo | null>(
     IN_TAURI || emptyRequested() ? null : { path: browserDir(), fromEnv: false },
   );
   const [dirKnown, setDirKnown] = useState(!IN_TAURI);
-  const [defaultDirPath, setDefaultDirPath] = useState<string | null>(
-    IN_TAURI ? null : t().app.defaultDir,
-  );
+  const [defaultDirPath, setDefaultDirPath] = useState<string | null>(null);
   const [data, setData] = useState<ScryeData | null>(null);
   const [today, setToday] = useState<IsoDate>(() => fixedToday() ?? todayOf());
 
@@ -117,7 +112,10 @@ export function useScrye(): ScryeState {
     let stop: (() => void) | undefined;
     let cancelled = false;
     (async () => {
-      setData(await store.load());
+      const loaded = await store.load();
+      if (cancelled) return;
+      if (IN_TAURI && loaded.initialized) applyFolderLang(loaded.config.lang);
+      setData(loaded);
       const unwatch = await store.watch((next) => {
         setData(next);
         toast(t().app.externalChange);
@@ -171,14 +169,14 @@ export function useScrye(): ScryeState {
 
   return {
     store,
-    dir,
+    dir: !IN_TAURI && dir ? { ...dir, path: browserDir() } : dir,
     dirKnown,
     data,
     today,
     run,
     pickDir,
     useDefaultDir,
-    defaultDirPath,
+    defaultDirPath: IN_TAURI ? defaultDirPath : t(lang).app.defaultDir,
     adoptDir,
   };
 }

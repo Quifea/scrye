@@ -2,6 +2,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { forecast } from "../core";
+import { getLang, setLang } from "../i18n";
+import { MemoryAdapter } from "../storage/adapter";
+import { buildForecast } from "../ui/model";
 import { ScryeStore } from "../storage/store";
 import { SAMPLE_DIR, readFolder } from "../storage/testing";
 import { DEMO_NICK, demoAdapter, demoFiles, embeddedSample } from "./data";
@@ -12,6 +15,39 @@ const sample = () => readFolder(SAMPLE_DIR);
 describe("demo verisi", () => {
   it("gömülü örnek klasör diskteki örnekle aynı", () => {
     expect(embeddedSample()).toEqual(sample());
+  });
+
+  it("iki örnek de sorunsuz yüklenir ve bir yıllık tahmin toplamları aynıdır", async () => {
+    const english = readFolder(join(SAMPLE_DIR, "..", "sample-data"));
+    expect(embeddedSample("en")).toEqual(english);
+    const totals = async (files: Record<string, string>) => {
+      const data = await new ScryeStore(new MemoryAdapter(files)).load();
+      expect(data.issues).toEqual([]);
+      expect(data.config.nick).toBe("Ada");
+      expect(data.items).toHaveLength(5);
+      expect(data.transactions).toHaveLength(3);
+      return buildForecast(data, "2026-12-11", 365).months;
+    };
+    expect(await totals(english)).toEqual(await totals(sample()));
+  });
+
+  it.each([
+    ["en", "Rent", "transactions"],
+    ["tr", "Kira", "islemler"],
+  ] as const)("demo arayüz dilindeki örneği bugüne taşır (%s)", async (lang, name, dir) => {
+    const prev = getLang();
+    try {
+      setLang(lang);
+      const adapter = demoAdapter("2027-08-05");
+      expect(await adapter.list()).toContain(`${dir}/2027/2027-08.csv`);
+      const data = await new ScryeStore(adapter).load();
+      expect(data.issues).toEqual([]);
+      expect(data.config.lang).toBe(lang);
+      expect(data.items.map((item) => item.name)).toContain(name);
+      expect(data.transactions.map((tx) => tx.date)).toEqual(["2027-08-01", "2027-08-05"]);
+    } finally {
+      setLang(prev);
+    }
   });
 
   it("çapa ay en son işlem dosyasının ayı", () => {

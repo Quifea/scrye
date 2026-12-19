@@ -1,0 +1,9 @@
+version: 1
+language: en
+nick: Ada
+currency: TRY
+variable_budget: "6000.00"
+budgets:
+  Groceries: "6000.00"
+category_icons:
+  Groceries: { icon: 🛒, color: green }

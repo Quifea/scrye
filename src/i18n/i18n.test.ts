@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ScryeData } from "@/storage";
 import { dateLocative, monthLocative, monthPhrase, planActualNotes } from "@/ui/dashboard";
 import { categoryLabel, UNCATEGORIZED } from "@/ui/ledger";
@@ -18,7 +18,7 @@ import {
   parseAmount,
 } from "@/ui/model";
 import { en } from "./en";
-import { detectLang, getLang, setLang, t } from "./index";
+import { applyFolderLang, detectLang, getLang, initLang, LANG_KEY, setLang, t } from "./index";
 import { tr } from "./tr";
 
 /** Sözlüğün iç içe anahtar yolları (dizi ve fonksiyon yaprak sayılır). */
@@ -28,7 +28,10 @@ function keys(o: object, prefix = ""): string[] {
   );
 }
 
-afterEach(() => setLang("tr"));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  setLang("tr");
+});
 
 describe("sözlük", () => {
   it("tr ve en aynı anahtarlara sahip (derleme zamanı denetiminin çalışma zamanı eşi)", () => {
@@ -46,18 +49,43 @@ describe("sözlük", () => {
 });
 
 describe("dil seçimi", () => {
-  it("kayıtlı seçim önce, yoksa tarayıcı dili", () => {
-    expect(detectLang("en", "tr-TR")).toBe("en");
-    expect(detectLang("tr", "en-US")).toBe("tr");
-    expect(detectLang(null, "tr-TR")).toBe("tr");
-    expect(detectLang(null, "TR")).toBe("tr");
-    expect(detectLang(null, "en-US")).toBe("en");
-    expect(detectLang("de", "de-DE")).toBe("en");
-    expect(detectLang(undefined, undefined)).toBe("en");
+  it("yeni kurulumda geçerli seçim yoksa İngilizce açılır", () => {
+    vi.stubGlobal("navigator", { language: "tr-TR" });
+    expect(initLang()).toBe("en");
+    expect(detectLang("de")).toBe("en");
+    expect(detectLang(null, "en")).toBe("en");
   });
 
-  it("varsayılan Türkçe; setLang saf fonksiyonların varsayılanını değiştirir", () => {
+  it("kayıtlı seçim klasör dilinden önce gelir", () => {
+    expect(detectLang("en", "tr")).toBe("en");
+    expect(detectLang("tr", "en")).toBe("tr");
+    expect(detectLang("tr")).toBe("tr");
+  });
+
+  it("seçim yoksa mevcut Türkçe klasör Türkçe kalır; sonraki seçim korunur", () => {
+    const saved = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => saved.get(key) ?? null,
+        setItem: (key: string, value: string) => saved.set(key, value),
+      },
+    });
+    initLang();
+    applyFolderLang("tr");
     expect(getLang()).toBe("tr");
+    expect(saved.has(LANG_KEY)).toBe(false);
+    setLang("en");
+    expect(initLang()).toBe("en");
+    applyFolderLang("tr");
+    expect(getLang()).toBe("en");
+    setLang("tr");
+    expect(initLang()).toBe("tr");
+    applyFolderLang("en");
+    expect(getLang()).toBe("tr");
+  });
+
+  it("setLang saf fonksiyonların varsayılanını değiştirir", () => {
+    setLang("tr");
     expect(moneyShort(150_000)).toBe("1.500 ₺");
     setLang("en");
     expect(getLang()).toBe("en");

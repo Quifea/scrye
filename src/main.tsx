@@ -6,7 +6,7 @@ import { initTheme } from "./ui/theme";
 import { blockNativeContextMenu } from "./ui/AppContextMenu";
 import "./index.css";
 
-// Arayüz dili ilk çizimden önce: kayıtlı seçim ya da tarayıcı dili (bkz. src/i18n).
+// Arayüz dili ilk çizimden önce: kayıtlı seçim ya da İngilizce (bkz. src/i18n).
 initLang();
 // Tema da ilk çizimden önce (bkz. src/ui/theme.ts).
 initTheme();

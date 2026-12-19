@@ -28,10 +28,10 @@ export const LOCALES: Record<Lang, string> = { tr: "tr-TR", en: "en-GB" };
 let current: Lang = "tr";
 const listeners = new Set<() => void>();
 
-/** Kayıtlı seçim yoksa tarayıcı dili: "tr" ile başlıyorsa Türkçe, değilse İngilizce. */
-export function detectLang(stored: string | null | undefined, browser: string | undefined): Lang {
+/** Açık seçim her zaman öncelikli. Eski klasörlerde dil korunur, yeni kurulum İngilizcedir. */
+export function detectLang(stored: string | null | undefined, folderLang?: Lang): Lang {
   if (stored === "tr" || stored === "en") return stored;
-  return browser?.toLowerCase().startsWith("tr") ? "tr" : "en";
+  return folderLang ?? "en";
 }
 
 /** Tarayıcı deposu; Node'da (testler) yok sayılır. */
@@ -55,12 +55,19 @@ function applyDocumentLang(lang: Lang): void {
   if (typeof document !== "undefined") document.documentElement.lang = lang;
 }
 
-/** Uygulama açılırken bir kez: kayıtlı seçim ya da tarayıcı dili. */
+let choice: string | null = null;
+
+/** İlk çizimden önce; klasör henüz okunmadı. */
 export function initLang(): Lang {
-  const nav = typeof navigator !== "undefined" ? navigator.language : undefined;
-  current = detectLang(readStored(), nav);
+  choice = readStored();
+  current = detectLang(choice);
   applyDocumentLang(current);
   return current;
+}
+
+/** Klasörden çıkarılan dil, kullanıcının seçimi olarak kaydedilmez. */
+export function applyFolderLang(folderLang: Lang): void {
+  applyLang(detectLang(choice, folderLang));
 }
 
 export function getLang(): Lang {
@@ -69,13 +76,18 @@ export function getLang(): Lang {
 
 /** Dili değiştirir, kaydeder, `<html lang>`'ı günceller ve aboneleri uyarır. */
 export function setLang(lang: Lang): void {
-  if (lang === current) return;
-  current = lang;
+  choice = lang;
   try {
     storage()?.setItem(LANG_KEY, lang);
   } catch {
     // Kaydedilemezse yalnız bu oturum için geçerli.
   }
+  applyLang(lang);
+}
+
+function applyLang(lang: Lang): void {
+  if (lang === current) return;
+  current = lang;
   applyDocumentLang(lang);
   for (const l of listeners) l();
 }

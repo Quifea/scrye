@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { Kurus } from "@/core";
-import type { RuleItem, ScryeData, Transaction } from "@/storage";
-import { forecastIsEmpty, ledgerIsEmpty, recurringIsEmpty, suggestIncome } from "./firstRun";
-import { buildForecast } from "./model";
+import {
+  MemoryAdapter,
+  ScryeStore,
+  type RuleItem,
+  type ScryeData,
+  type Transaction,
+} from "@/storage";
+import {
+  forecastIsEmpty,
+  initializeFolder,
+  ledgerIsEmpty,
+  recurringIsEmpty,
+  suggestIncome,
+} from "./firstRun";
+import { buildForecast, categoriesOf } from "./model";
 
 const TODAY = "2026-12-12";
 
@@ -38,6 +50,34 @@ const coffee: Transaction = {
   kind: "expense",
   amount: 8_500,
 };
+
+describe("ilk kurulum", () => {
+  it.each([
+    ["en", "language: en", "accounts.yaml", "Main account", "Groceries", "rules", "transactions"],
+    ["tr", "dil: tr", "hesaplar.yaml", "Ana hesap", "Market", "kurallar", "islemler"],
+  ] as const)(
+    "yeni klasör arayüz dilini kullanır (%s)",
+    async (lang, key, accounts, name, category, rules, transactions) => {
+      const adapter = new MemoryAdapter();
+      const store = new ScryeStore(adapter);
+      await initializeFolder(store, lang, "Ada", 125_000, TODAY);
+      expect(await adapter.read("scrye.yaml")).toContain(key);
+      expect(await adapter.read(accounts)).toContain(name);
+      expect(categoriesOf(store.current)).toContain(category);
+      await store.saveItem(rent);
+      await store.saveTransaction(coffee);
+      expect(await adapter.list()).toContain(`${rules}/kira.md`);
+      expect(await adapter.list()).toContain(`${transactions}/2026/2026-12.csv`);
+      expect(store.current.issues).toEqual([]);
+    },
+  );
+
+  it("mevcut Türkçe klasöre İngilizce kurulum yazmaz", async () => {
+    const adapter = new MemoryAdapter({ "scrye.yaml": "surum: 1\ndil: tr\n" });
+    await expect(initializeFolder(new ScryeStore(adapter), "en", "", 0, TODAY)).rejects.toThrow();
+    expect(adapter.writes).toBe(0);
+  });
+});
 
 describe("boş durumlar", () => {
   it("Defter yalnız ne işlem ne kalem varken boş sayılır", () => {
