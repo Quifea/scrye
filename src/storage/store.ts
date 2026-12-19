@@ -355,14 +355,32 @@ export class ScryeStore {
   }
 
   async deleteTransaction(id: string): Promise<void> {
+    await this.deleteTransactionWithUndo(id);
+  }
+
+  /** Silinen satırı aynen geri koymak için ay dosyasının iki hâlini tutar. */
+  async deleteTransactionWithUndo(id: string): Promise<(() => Promise<void>) | undefined> {
     const tx = this.current.transactions.find((t) => t.id === id);
     if (!tx) return;
-    const path = transactionsPath(monthKey(tx.date), this.lang);
-    this.writable(path);
+    const lang = this.lang;
+    const path = transactionsPath(monthKey(tx.date), lang);
+    const before = this.writable(path);
+    if (before === null) throw new ConflictError(path);
     const list = this.current.transactions.filter(
-      (t) => t.id !== id && transactionsPath(monthKey(t.date), this.lang) === path,
+      (t) => t.id !== id && transactionsPath(monthKey(t.date), lang) === path,
     );
-    await this.put(path, encodeTransactions(list, this.lang, this.files.get(path)?.header));
+    const after = encodeTransactions(list, lang, this.files.get(path)?.header);
+    await this.put(path, after);
+
+    return async () => {
+      // Aynı kimlik ya da aynı tekrarın ödemesi başka bir aya da yazılmış olabilir.
+      const data = await this.load();
+      const taken = data.transactions.some(
+        (t) => t.id === id || (tx.itemId && t.itemId === tx.itemId && t.planned === tx.planned),
+      );
+      if (data.config.lang !== lang || taken) throw new ConflictError(path);
+      await this.writeFiles({ [path]: before }, { [path]: after });
+    };
   }
 
   /**

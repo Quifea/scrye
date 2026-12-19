@@ -135,9 +135,11 @@ export function Upcoming({
             const tag = <DateTag date={date} today={forecast.today} warn={warn} />;
             if (e.itemId.startsWith("islem:")) {
               // İleri tarihli, zaten kayıtlı işlem: işaretlenecek bir şey yok.
+              const id = e.itemId.slice("islem:".length);
+              const ref = data.transactions.find((tx) => tx.id === id) ?? e;
               return (
                 <li key={e.itemId} className={ROW} title={u.futureTx}>
-                  <ItemIcon kind={e.amount > 0 ? "income" : "tx"} />
+                  <ItemIcon kind={iconKindOf(data, ref)} style={resolveIcon(ref, data)} />
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate font-semibold">{e.name}</span>
                     <SubLine tag={tag} text={u.recorded} />

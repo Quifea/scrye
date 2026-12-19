@@ -102,6 +102,52 @@ describe("ScryeStore · yazma", () => {
     await store.deleteTransaction("yok");
   });
 
+  it("silme geri alınınca işlem bağlantıları ve ek sütunlarıyla aynı CSV'ye döner", async () => {
+    const adapter = sampleAdapter();
+    const store = new ScryeStore(adapter);
+    await store.load();
+    const tx = {
+      ...store.current.transactions.find((t) => t.id === "t-kira-1205")!,
+      note: 'Erken ödeme, "Aralık"',
+      date: "2026-11-30",
+      extra: { kaynak: "banka" },
+    };
+    await store.saveTransaction(tx);
+    const before = adapter.snapshot();
+    const undo = await store.deleteTransactionWithUndo(tx.id);
+    expect(store.current.transactions.some((t) => t.id === tx.id)).toBe(false);
+    await undo!();
+    expect(store.current.transactions.find((t) => t.id === tx.id)).toEqual(tx);
+    expect(adapter.snapshot()).toEqual(before);
+  });
+
+  it("silmeden sonra izleyicinin yüklediği CSV değişikliğinin üzerine yazmaz", async () => {
+    const adapter = sampleAdapter();
+    const store = new ScryeStore(adapter);
+    await store.load();
+    const undo = await store.deleteTransactionWithUndo("t-kira-1205");
+    const path = "islemler/2026/2026-12.csv";
+    const changed = adapter.snapshot()[path]!.replace("842.35", "900.00");
+    adapter.externalWrite(path, changed);
+    await store.handleChange([path]);
+    await expect(undo!()).rejects.toThrow(ConflictError);
+    expect(adapter.snapshot()[path]).toBe(changed);
+  });
+
+  it("silinen kimlik başka ayda kullanıldıysa geri almaz", async () => {
+    const adapter = sampleAdapter();
+    const store = new ScryeStore(adapter);
+    await store.load();
+    const undo = await store.deleteTransactionWithUndo("t-kira-1205");
+    adapter.externalWrite(
+      "islemler/2027/2027-01.csv",
+      "id,tarih,tur,tutar\nt-kira-1205,2027-01-01,gider,99.00\n",
+    );
+    const before = adapter.snapshot();
+    await expect(undo!()).rejects.toThrow(ConflictError);
+    expect(adapter.snapshot()).toEqual(before);
+  });
+
   it("hesap ve ayar kaydeder; dil değiştirilemez", async () => {
     const adapter = sampleAdapter();
     const store = new ScryeStore(adapter);

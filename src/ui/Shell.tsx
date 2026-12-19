@@ -15,7 +15,8 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Forecast, ForecastEvent } from "@/core";
-import type { RuleItem, ScryeData, Transaction } from "@/storage";
+import { ConflictError, type RuleItem, type ScryeData, type Transaction } from "@/storage";
+import { dataDir } from "@/storage/tauri-adapter";
 import {
   Command,
   CommandDialog,
@@ -122,7 +123,29 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
 
   const saveTx = (t: Transaction, done: string) => run(() => store.saveTransaction(t), done);
   const deleteTx = (tx: Transaction) =>
-    run(() => store.deleteTransaction(tx.id), t.shell.txDeleted);
+    run(async () => {
+      const path = state.dir?.path;
+      const undo = await store.deleteTransactionWithUndo(tx.id);
+      if (!undo) return;
+      const restore = async () => {
+        if (IN_TAURI && (await dataDir.get()).path !== path) {
+          throw new Error(t.shell.txUndoConflict);
+        }
+        try {
+          await undo();
+        } catch (err) {
+          if (err instanceof ConflictError) throw new Error(t.shell.txUndoConflict, { cause: err });
+          throw err;
+        }
+      };
+      toast.success(t.shell.txDeleted, {
+        duration: 6000,
+        action: {
+          label: t.common.undo,
+          onClick: () => void run(restore, t.common.undone),
+        },
+      });
+    });
   const saveItem = (i: RuleItem, done: string) => run(() => store.saveItem(i), done);
   const deleteItem = (i: RuleItem) => run(() => store.deleteItem(i.id), t.common.deleted(i.name));
 

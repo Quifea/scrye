@@ -212,7 +212,9 @@ export const en: Dict = {
       `${n} ${plural(n, "file has", "files have")} problems; ${plural(n, "it was", "they were")} not read and will not be overwritten.`,
     forecastFailed: (err: string) => `Could not compute the forecast: ${err}`,
     forecastFailedPage: "Could not compute the forecast; check your items.",
-    txDeleted: "Transaction deleted.",
+    txDeleted: "Transaction deleted",
+    txUndoConflict:
+      "The data folder or its records changed. The transaction could not be restored.",
     paidOne: (name: string, income: boolean, amount: string) =>
       `${name} ${income ? "received" : "paid"}: ${amount}`,
     paidMany: (n: number) => `${n} ${plural(n, "item", "items")} marked.`,

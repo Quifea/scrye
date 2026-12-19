@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
   ICON_COLORS,
@@ -10,6 +12,9 @@ import {
 } from "@/storage";
 import { t } from "@/i18n";
 import { GLYPHS } from "./Glyph";
+import { ItemIcon } from "./ItemIcon";
+import { Upcoming } from "./Upcoming";
+import { buildForecast } from "./model";
 import {
   categoryStyle,
   chosenColors,
@@ -95,6 +100,40 @@ describe("resolveIcon", () => {
     const bare = makeData({ categoryIcons: icons });
     expect(resolveIcon({ itemId: "spotify" }, bare)).toEqual({ icon: "🎧", color: "purple" });
     expect(resolveIcon({ itemId: "silinmis" }, bare)).toEqual({});
+  });
+});
+
+describe("Önümüzdeki günler · ileri tarihli kayıtlı işlem", () => {
+  function renderUpcoming(config: Partial<ScryeConfig>) {
+    const data = makeData(config, []);
+    data.transactions.push({
+      id: "ileri",
+      date: "2026-12-11",
+      kind: "expense",
+      amount: 6000,
+      category: "Market",
+      note: "Alışveriş",
+    });
+    return renderToStaticMarkup(
+      createElement(Upcoming, {
+        data,
+        forecast: buildForecast(data, "2026-12-10", 3),
+        onPay: () => {},
+        onEditPay: () => {},
+      }),
+    );
+  }
+
+  it("kategorinin simgesini ve rengini gösterir", () => {
+    const html = renderUpcoming({ categoryIcons: { market: { icon: "🛒", color: "green" } } });
+    expect(html).toContain("🛒");
+    expect(html).toContain(colorVar("green"));
+  });
+
+  it("seçim yoksa işlem türünün simgesini gösterir", () => {
+    expect(renderUpcoming({})).toContain(
+      renderToStaticMarkup(createElement(ItemIcon, { kind: "tx" })),
+    );
   });
 });
 
