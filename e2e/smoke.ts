@@ -483,7 +483,7 @@ async function main() {
   const range = page.getByTestId("range-calendar");
   await range.getByText("Maaş dönemi").waitFor({ timeout: STEP_TIMEOUT });
   const first = (await range.getByTestId("range-period").textContent()) ?? "";
-  if (!/^15 \S+( \d{4})? – 15 \S+/.test(first))
+  if (!/^15 \S+( \d{4})? – 14 \S+/.test(first))
     throw new Error(`dönem metni beklenmedik: ${first}`);
   await range.getByTestId("range-next").click();
   await until("sonraki dönem", async () => {

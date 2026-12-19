@@ -6,6 +6,7 @@ import {
   IssueList,
   normalizeWord,
   PATHS,
+  IMPORT_RULE_FIELDS,
   QUICK_TEMPLATE_FIELDS,
   RULE_FIELDS,
   splitFrontmatter,
@@ -41,6 +42,7 @@ export interface CategoryRename {
   transactions: number;
   budgets: number;
   templates: number;
+  importRules: number;
 }
 
 type Result = CategoryRename | { kind: "noop" | "reserved" | "collision" | "invalid" };
@@ -111,6 +113,7 @@ export function planCategoryRename(
     transactions: 0,
     budgets: 0,
     templates: 0,
+    importRules: 0,
   };
   const source = base[CONFIG_FILE];
   if (source === undefined) return { kind: "invalid" };
@@ -152,6 +155,11 @@ export function planCategoryRename(
     if (!isMap<Node, Node | null>(node)) continue;
     const template = new MapFields(node, QUICK_TEMPLATE_FIELDS, yaml, issues);
     if (rename(template.node("category"), edits)) plan.templates++;
+  }
+  for (const { node } of fields.list("importRules") ?? []) {
+    if (!isMap<Node, Node | null>(node)) continue;
+    const rule = new MapFields(node, IMPORT_RULE_FIELDS, yaml, issues);
+    if (rename(rule.node("category"), edits)) plan.importRules++;
   }
 
   // Hazır liste yalnız bir üyesi değişince kalıcılaşır. Kayıtlardan gelen ek adlar

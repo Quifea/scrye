@@ -702,8 +702,14 @@ export const tr = {
     categoryName: "Yeni kategori adı",
     reviewRename: "Değişiklikleri gör",
     confirmRename: (old: string, name: string) => `“${old}” kategorisinin adı “${name}” olsun mu?`,
-    renameCounts: (items: number, transactions: number, budgets: number, templates: number) =>
-      `${items} kalem, ${transactions} işlem, ${budgets} bütçe${templates ? `, ${templates} hızlı şablon` : ""} güncellenecek.`,
+    renameCounts: (
+      items: number,
+      transactions: number,
+      budgets: number,
+      templates: number,
+      rules: number,
+    ) =>
+      `${items} kalem, ${transactions} işlem, ${budgets} bütçe${templates ? `, ${templates} hızlı şablon` : ""}${rules ? `, ${rules} içe aktarma kuralı` : ""} güncellenecek.`,
     rename: "Adını değiştir",
     categoryExists: (name: string) => `“${name}” adında bir kategori zaten var. Başka bir ad seç.`,
     categoryReserved: "Bu ad, kategori grupları için ayrılmış.",

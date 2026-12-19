@@ -89,6 +89,7 @@ export function CategoryRenameDialog({ category, store, run, onClose }: Props) {
                   preview.transactions,
                   preview.budgets,
                   preview.templates,
+                  preview.importRules,
                 )}
               </DialogDescription>
             )}

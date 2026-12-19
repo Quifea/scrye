@@ -40,6 +40,16 @@ describe("kategori adını değiştirme", () => {
     expect(plan.files[config]).toContain(text.replace("kategori: Ev", 'kategori: "Konut"'));
   });
 
+  it("içe aktarma kuralının yalnız kategori alanını değiştirir", () => {
+    const text = '\nice_aktarma_kurallari:\n  - {icerir: "Ev", kategori: "Ev"}\n';
+    const plan = planned({ [config]: folder[config] + text });
+    expect(plan.importRules).toBe(1);
+    expect(plan.files[config]).toContain('{icerir: "Ev", kategori: "Konut"}');
+    expect(decodeConfig(plan.files[config]!).config.importRules).toEqual([
+      { match: "Ev", category: "Konut" },
+    ]);
+  });
+
   it("her kalemin yalnız ön bilgisini değiştirir, gövde ve satır sonları kalır", () => {
     const second = "kurallar/iki.MD";
     const crlf = "\uFEFF" + rule.replaceAll("\n", "\r\n");

@@ -693,8 +693,14 @@ export const en: Dict = {
     categoryName: "New category name",
     reviewRename: "Review changes",
     confirmRename: (old: string, name: string) => `Rename “${old}” to “${name}”?`,
-    renameCounts: (items: number, transactions: number, budgets: number, templates: number) =>
-      `${items} ${items === 1 ? "item" : "items"}, ${transactions} ${transactions === 1 ? "transaction" : "transactions"}, ${budgets} ${budgets === 1 ? "budget" : "budgets"}${templates ? `, ${templates} quick ${templates === 1 ? "template" : "templates"}` : ""} will be updated.`,
+    renameCounts: (
+      items: number,
+      transactions: number,
+      budgets: number,
+      templates: number,
+      rules: number,
+    ) =>
+      `${items} ${items === 1 ? "item" : "items"}, ${transactions} ${transactions === 1 ? "transaction" : "transactions"}, ${budgets} ${budgets === 1 ? "budget" : "budgets"}${templates ? `, ${templates} quick ${templates === 1 ? "template" : "templates"}` : ""}${rules ? `, ${rules} import ${rules === 1 ? "rule" : "rules"}` : ""} will be updated.`,
     rename: "Rename",
     categoryExists: (name: string) =>
       `A category named “${name}” already exists. Choose a different name.`,
