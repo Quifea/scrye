@@ -3,6 +3,7 @@
  * kategori bütçeleri.
  */
 import { formatMoneyText, type Kurus } from "../core";
+import { normalizeForMatch, type ImportRule } from "../io/importRules";
 import { moneyFromText, readDate, readEnum, readInt, readMoney, readString } from "./fieldparse";
 import { isEmptyStyle, readIconStyle, writeIconStyle } from "./iconstyle";
 import { IssueList } from "./issues";
@@ -20,6 +21,7 @@ import {
   CONFIG_FILE,
   DEFAULT_LANG,
   ICON_STYLE_FIELDS,
+  IMPORT_RULE_FIELDS,
   LANGS,
   normalizeWord,
   PAY_METHOD_VALUES,
@@ -31,6 +33,7 @@ import {
 import {
   isMap,
   isScalar,
+  isSeq,
   MapFields,
   parseYaml,
   rootMap,
@@ -126,8 +129,66 @@ export function decodeConfig(text: string, schemaVersion = SCHEMA_VERSION): Deco
   if (custom) config.customIcons = custom;
   const templates = readQuickTemplates(f, config.lang);
   if (templates) config.quickTemplates = templates;
+  const rules = readImportRules(f, config.lang);
+  if (rules) config.importRules = rules;
 
   return { config, issues, tooNew };
+}
+
+/** Bozuk bir kural diğer kuralların okunmasını veya ayarların kaydedilmesini engellemez. */
+function readImportRules(
+  f: MapFields<keyof typeof CONFIG_FIELDS>,
+  lang: Lang,
+): ImportRule[] | undefined {
+  const node = f.node("importRules");
+  if (!node) return undefined;
+  const label = f.key("importRules");
+  if (!isSeq<Node>(node)) {
+    f.issues.warning(`"${label}" bir liste olmalı, yok sayıldı`, f.line("importRules"));
+    return undefined;
+  }
+  const rules: ImportRule[] = [];
+  node.items.forEach((item, i) => {
+    const context = `${label} ${i + 1}`;
+    const line = f.yaml.lineOf(item);
+    if (!isMap(item)) {
+      f.issues.warning(`${context}: { icerir, kategori } biçiminde olmalı, yok sayıldı`, line);
+      return;
+    }
+    const local = new IssueList(CONFIG_FILE);
+    const g = new MapFields(
+      item as YAMLMap<Node, Node | null>,
+      IMPORT_RULE_FIELDS,
+      f.yaml,
+      local,
+      context,
+    );
+    const match = readString(g, "match");
+    const category = readString(g, "category");
+    for (const issue of local.items) f.issues.warning(issue.message, issue.line);
+    if (local.hasErrors) return;
+    if (!match || !normalizeForMatch(match) || !category) {
+      const field = category ? "match" : "category";
+      f.issues.warning(
+        `${context}: "${g.fields[field][lang]}" eksik veya geçersiz, yok sayıldı`,
+        line,
+      );
+      return;
+    }
+    rules.push({ match, category });
+  });
+  return rules;
+}
+
+function importRulesNode(rules: readonly ImportRule[], lang: Lang): YAMLSeq<Node> {
+  const seq = new YAMLSeq<Node>();
+  for (const rule of rules) {
+    const m = flowMap();
+    writeField(m, IMPORT_RULE_FIELDS.match, lang, { text: rule.match, quoted: true });
+    writeField(m, IMPORT_RULE_FIELDS.category, lang, { text: rule.category, quoted: true });
+    seq.items.push(m);
+  }
+  return seq;
 }
 
 /**
@@ -615,6 +676,12 @@ export function encodeConfig(config: ScryeConfig, previous?: string): string {
     config.quickTemplates?.length
       ? { node: quickTemplatesNode(config.quickTemplates, lang) }
       : undefined,
+  );
+  writeField(
+    map,
+    F.importRules,
+    lang,
+    config.importRules?.length ? { node: importRulesNode(config.importRules, lang) } : undefined,
   );
   return stringifyYaml(yaml.doc);
 }

@@ -49,10 +49,15 @@ export function normalizeForMatch(text: string): string {
 /**
  * Eşleşen kuralın sırasını, yoksa -1 döner. Bir kural, normalize edilmiş `match` boş değilse ve
  * normalize edilmiş `note` içinde kelime başında (dizgi başı ya da boşlukla önceleyen) geçiyorsa
- * eşleşir. Eşleşen kurallardan normalize `match`'i en uzun olan kazanır; eşitlikte küçük sıra.
+ * eşleşir. Varsayılan olarak en uzun eşleşme, banka içe aktarımında ilk eşleşme kazanır.
  * `kind` filtresi uygulanır.
  */
-export function matchRule(note: string, kind: ItemKind, rules: readonly ImportRule[]): number {
+export function matchRule(
+  note: string,
+  kind: ItemKind,
+  rules: readonly ImportRule[],
+  priority: "longest" | "first" = "longest",
+): number {
   const normalizedNote = normalizeForMatch(note);
   if (normalizedNote === "") return -1;
   let bestIndex = -1;
@@ -63,6 +68,7 @@ export function matchRule(note: string, kind: ItemKind, rules: readonly ImportRu
     const needle = normalizeForMatch(rule.match);
     if (needle === "") continue;
     if (!occursAtWordStart(normalizedNote, needle)) continue;
+    if (priority === "first") return i;
     if (needle.length > bestLength) {
       bestLength = needle.length;
       bestIndex = i;
@@ -179,7 +185,7 @@ export function applyImportRules(
   return drafts.map((draft) => {
     const out: CategorizedDraft = { ...draft };
     if (!draft.note || draft.note.trim() === "") return out;
-    const ruleIndex = matchRule(draft.note, draft.kind, rules);
+    const ruleIndex = matchRule(draft.note, draft.kind, rules, "first");
     if (ruleIndex >= 0) {
       out.category = rules[ruleIndex]!.category;
       out.categorySource = ruleIndex;

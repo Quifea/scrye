@@ -348,3 +348,71 @@ describe("config: hızlı giriş şablonları", () => {
     expect(config.quickTemplates).toEqual([{ name: "Çay", amount: 2_000 }]);
   });
 });
+
+describe("config: içe aktarma kuralları", () => {
+  const base = "surum: 1\ndil: tr\n";
+  const rules = [
+    { match: "İncir", category: "Market" },
+    { match: "İncir: #1", category: "Yeme-içme" },
+  ];
+
+  it("Türkçe anahtarlarla metni ve kural sırasını korur", () => {
+    const text =
+      base +
+      'ice_aktarma_kurallari:\n  - {icerir: İncir, kategori: Market}\n  - {icerir: "İncir: #1", kategori: Yeme-içme}\n';
+    const { config, issues } = decodeConfig(text);
+    expect(issues.items).toEqual([]);
+    expect(config.importRules).toEqual(rules);
+    const out = encodeConfig(config, text);
+    expect(out).toContain('ice_aktarma_kurallari:\n  - {icerir: "İncir", kategori: "Market"}');
+    expect(decodeConfig(out).config).toEqual(config);
+  });
+
+  it("İngilizce klasörde İngilizce anahtarlarla yazar ve geri okur", () => {
+    const out = encodeConfig({ ...decodeConfig(base).config, lang: "en", importRules: rules });
+    expect(out).toContain('import_rules:\n  - {contains: "İncir", category: "Market"}');
+    const { config, issues } = decodeConfig(out);
+    expect(issues.items).toEqual([]);
+    expect(config.importRules).toEqual(rules);
+  });
+
+  it("klasör dilinden bağımsız olarak iki dilin alanlarını birlikte okur", () => {
+    const text =
+      base +
+      'import_rules:\n  - {contains: " İncir ", kategori: Market}\n  - {icerir: "İncir: #1", category: Yeme-içme}\n';
+    const { config, issues } = decodeConfig(text);
+    expect(issues.items).toEqual([]);
+    expect(config.importRules).toEqual(rules);
+  });
+
+  it("geçersiz kuralları satırlarıyla bildirir ve sağlam kuralı okur", () => {
+    const text =
+      base +
+      "ice_aktarma_kurallari:\n" +
+      '  - {icerir: "  ", kategori: Ev}\n' +
+      "  - {icerir: İncir, kategori: Market}\n" +
+      "  - {icerir: A101}\n" +
+      "  - metin\n" +
+      "  - {icerir: [Shell], kategori: Yakıt}\n" +
+      "  - {icerir: Kafe, contains: Cafe, kategori: Yemek}\n";
+    const { config, issues } = decodeConfig(text);
+    expect(config.importRules).toEqual([rules[0]]);
+    expect(issues.hasErrors).toBe(false);
+    expect(issues.items.map((issue) => issue.line)).toEqual([4, 6, 7, 8, 9]);
+    expect(issues.items[0]!.message).toMatch(/^ice_aktarma_kurallari 1: /);
+  });
+
+  it("liste yerine yazılan eşlemi uyarıyla atlar", () => {
+    const { config, issues } = decodeConfig(
+      base + "import_rules: {contains: Taxi, category: Travel}\n",
+    );
+    expect(config.importRules).toBeUndefined();
+    expect(issues.items).toMatchObject([{ severity: "warning", line: 3 }]);
+  });
+
+  it("son kural silindiğinde anahtarı kaldırır", () => {
+    const text = base + "ice_aktarma_kurallari:\n  - {icerir: İncir, kategori: Market}\n";
+    const out = encodeConfig({ ...decodeConfig(text).config, importRules: [] }, text);
+    expect(out).not.toContain("ice_aktarma_kurallari");
+  });
+});

@@ -2,6 +2,7 @@
  * Veri klasörünün kanonik modeli. Dosya biçiminin ayrıntısı: docs/veri-formati.md.
  */
 import type { IsoDate, ItemKind, Kurus, PlannedItem } from "../core";
+import type { ImportRule } from "../io/importRules";
 import type { COLOR_VALUES, ICON_VALUES, Lang } from "./vocabulary";
 
 /** Hazır ikon listesindeki ad (kanonik, İngilizce). */
@@ -47,6 +48,8 @@ export interface ScryeConfig {
   customIcons?: Record<string, string>;
   /** Defter > Hızlı giriş'te tek tıkla yazılan harcamalar; `hizli_sablonlar:` listesi. */
   quickTemplates?: QuickTemplate[];
+  /** Banka ekstresinde ilk eşleşen kuralın kategorisi önerilir. */
+  importRules?: Pick<ImportRule, "match" | "category">[];
 }
 
 /** Ödeme yolu (hesap adı değil): Nakit → `cash`, Kart → `debit`, Kredi → `credit`. */

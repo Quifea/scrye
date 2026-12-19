@@ -759,6 +759,18 @@ export const en: Dict = {
       `${added} ${plural(added, "transaction", "transactions")} added` +
       (dup ? `, ${dup} ${plural(dup, "duplicate", "duplicates")} skipped.` : "."),
     bankTitle: "Bank statement",
+    rulesTitle: "Import rules",
+    rulesHint:
+      "The first rule that matches the statement description suggests a category. If no rule matches, Scrye checks past transactions for the same merchant.",
+    rulesSaved: "Import rules saved.",
+    addRule: "Add rule",
+    editRule: "Edit rule",
+    ruleMatch: "Text in the description",
+    ruleHint:
+      "Enter at least one letter or digit, starting at the beginning of a word. Matching is case-insensitive.",
+    noCategories: "Add a category in Settings › Categories first.",
+    fromRule: (n: number) => `Rule ${n}`,
+    fromHistory: "History",
     bankDesc: (name: string) =>
       `${name}: check the columns. If the amount is one column (minus = expense) pick "Amount"; if there are separate Debit/Credit columns, pick those.`,
     colDate: "Date",

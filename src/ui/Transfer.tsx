@@ -68,6 +68,7 @@ import { buildForecast, dayMonth, dayMonthYear, money } from "./model";
 import { aheadHorizonDays } from "./ahead";
 import { calendarEvents } from "./calendarExport";
 import { useT } from "@/i18n/react";
+import { ImportRulesEditor } from "./ImportRulesEditor";
 import { Field } from "./TxDialogs";
 
 const APP_VERSION = "0.1.0";
@@ -256,6 +257,15 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
               <Landmark /> {tf.bank}
             </Button>
           </div>
+        </Block>
+
+        <Block title={tf.rulesTitle} hint={tf.rulesHint} className="col-span-full min-w-0">
+          <ImportRulesEditor
+            data={data}
+            save={(importRules) =>
+              run(() => store.saveConfig({ ...data.config, importRules }), tf.rulesSaved)
+            }
+          />
         </Block>
       </div>
 
@@ -566,17 +576,21 @@ function BankDialog({
     const parsed = parseBankRows(file.sniff, mapping, {
       accountId: account === NONE ? undefined : account,
     });
-    // Geçmişte aynı satıcıya verilen kategori önerilir (ör. "MIGROS ..." → Market).
-    const drafts = applyImportRules(parsed.drafts, [], learnFromHistory(data.transactions));
+    const drafts = applyImportRules(
+      parsed.drafts,
+      data.config.importRules ?? [],
+      learnFromHistory(data.transactions),
+    );
     const split = dedupe(drafts, data.transactions);
+    const fresh = split.fresh as CategorizedDraft[];
     return {
       ...parsed,
       drafts,
-      fresh: split.fresh as CategorizedDraft[],
+      fresh,
       duplicates: split.duplicates,
-      learned: split.fresh.filter((d) => (d as CategorizedDraft).category).length,
+      learned: fresh.filter((d) => d.categorySource === "history").length,
     };
-  }, [file, mapping, account, data.transactions]);
+  }, [file, mapping, account, data.transactions, data.config.importRules]);
 
   const columns = file?.sniff.columns ?? [];
   const colSelect = (
@@ -725,9 +739,16 @@ function BankDialog({
                 >
                   <span className="text-soluk w-20 shrink-0">{dayMonth(d.date)}</span>
                   <span className="min-w-0 flex-1 truncate">{d.note ?? ""}</span>
-                  {d.category && (
-                    <span className="bg-yuzey-2 text-soluk shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold">
-                      {d.category}
+                  {d.category && d.categorySource !== undefined && (
+                    <span className="bg-yuzey-2 flex max-w-[45%] items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold">
+                      <span className="truncate" title={d.category}>
+                        {d.category}
+                      </span>
+                      <span className="text-soluk shrink-0 font-normal">
+                        {d.categorySource === "history"
+                          ? tf.fromHistory
+                          : tf.fromRule(d.categorySource + 1)}
+                      </span>
                     </span>
                   )}
                   <span

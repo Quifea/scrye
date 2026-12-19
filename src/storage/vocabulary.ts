@@ -41,6 +41,12 @@ export const CONFIG_FIELDS = {
   customIcons: { tr: "ozel_simgeler", en: "custom_icons" },
   /** Hızlı giriş şablonları. */
   quickTemplates: { tr: "hizli_sablonlar", en: "quick_templates" },
+  importRules: { tr: "ice_aktarma_kurallari", en: "import_rules" },
+} as const satisfies FieldSet<string>;
+
+export const IMPORT_RULE_FIELDS = {
+  match: { tr: "icerir", en: "contains" },
+  category: { tr: "kategori", en: "category" },
 } as const satisfies FieldSet<string>;
 
 /** `hizli_sablonlar:` listesindeki bir şablonun alanları. */

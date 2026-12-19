@@ -765,6 +765,18 @@ export const tr = {
     bankAdded: (added: number, dup: number) =>
       `${added} işlem eklendi` + (dup ? `, ${dup} tekrar atlandı.` : "."),
     bankTitle: "Banka ekstresi",
+    rulesTitle: "İçe aktarma kuralları",
+    rulesHint:
+      "Ekstre açıklamasıyla eşleşen ilk kuralın kategorisi önerilir. Eşleşme yoksa aynı satıcının geçmiş işlemlerine bakılır.",
+    rulesSaved: "İçe aktarma kuralları kaydedildi.",
+    addRule: "Kural ekle",
+    editRule: "Kuralı düzenle",
+    ruleMatch: "Açıklamada geçen metin",
+    ruleHint:
+      "Bir kelimenin başından itibaren en az bir harf veya rakam yaz. Büyük ve küçük harf fark etmez.",
+    noCategories: "Önce Ayarlar › Kategoriler bölümünden bir kategori ekle.",
+    fromRule: (n: number) => `Kural ${n}`,
+    fromHistory: "Geçmiş",
     bankDesc: (name: string) =>
       `${name}: sütunları kontrol et. Tutar tek sütunsa (eksi = gider) "Tutar"ı, ayrı Borç/Alacak sütunları varsa onları seç.`,
     colDate: "Tarih",

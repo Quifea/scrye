@@ -149,6 +149,40 @@ describe("learnFromHistory", () => {
 });
 
 describe("applyImportRules", () => {
+  it("daha uzun bir eşleşme olsa da listedeki ilk eşleşmeyi uygular", () => {
+    const rules = [
+      { match: "metro", category: "Ulaşım" },
+      { match: "shell", category: "Yakıt" },
+      { match: "shell market", category: "Market" },
+    ];
+    const rows = [draft({ note: "SHELL MARKET" })];
+    expect(applyImportRules(rows, rules)[0]).toMatchObject({
+      category: "Yakıt",
+      categorySource: 1,
+    });
+    expect(applyImportRules(rows, rules.reverse())[0]).toMatchObject({
+      category: "Market",
+      categorySource: 0,
+    });
+  });
+
+  it("Türkçe noktalı ve noktasız i harflerini büyük ve küçük yazımda eşleştirir", () => {
+    const rules = [{ match: "İzmir ışık", category: "Ev" }];
+    const rows = [draft({ note: "POS İZMİR IŞIK" }), draft({ note: "izmir ışık" })];
+    expect(applyImportRules(rows, rules).map((row) => row.categorySource)).toEqual([0, 0]);
+  });
+
+  it("aynı satıcıda yalnızca eşleşmeyen satır için geçmişi kullanır", () => {
+    const history = learnFromHistory([
+      tx({ id: "1", date: "2026-01-10", note: "SHELL MERKEZ", category: "Yakıt" }),
+    ]);
+    const rows = [draft({ note: "SHELL MERKEZ MARKET" }), draft({ note: "SHELL MERKEZ" })];
+    expect(applyImportRules(rows, [{ match: "market", category: "Gıda" }], history)).toMatchObject([
+      { category: "Gıda", categorySource: 0 },
+      { category: "Yakıt", categorySource: "history" },
+    ]);
+  });
+
   it("kurallar geçmişten önce gelir", () => {
     const rules: ImportRule[] = [{ match: "migros", category: "Market" }];
     const history = new Map([["migros kadikoy", "Geçmiş Kategori"]]);
