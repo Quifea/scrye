@@ -69,7 +69,7 @@ export const CUSTOM_ICON_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /**
  * Ek takvimin dönemi. `monthly`: ayın `day`. günü ile sonraki ayın aynı günü, ikisi de dahil
- * (Lilith'in "15-15"i); `biweekly`: `anchor`'dan başlayan 14 günlük bloklar; `custom`: sabit aralık.
+ * (maaş dönemi); `biweekly`: `anchor`'dan başlayan 14 günlük bloklar; `custom`: sabit aralık.
  */
 export type RangeSpec =
   | { kind: "monthly"; day: number }

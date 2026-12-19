@@ -79,7 +79,7 @@ jobs:
           # Etiket push'unda etiketin kendisi; elle tetiklemede uygulama sürümü.
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
           releaseName: "Scrye v__VERSION__"
-          releaseBody: 'Paketler imzasızdır; kurulum notları için README''deki "Kurulum" bölümüne bakın.'
+          releaseBody: "Installers are not code-signed yet. See the Install section of the README for first-launch steps and check downloads against SHA256SUMS.txt."
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

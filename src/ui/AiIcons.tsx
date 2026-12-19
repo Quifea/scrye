@@ -1,5 +1,5 @@
 /**
- * Yapay zekâyla simge (Faz 13, Lilith 12-18): Ayarlar'da Gemini anahtarı bölümü ve simge
+ * Yapay zekâyla simge (Faz 13, 12-18): Ayarlar'da Gemini anahtarı bölümü ve simge
  * seçicideki "Yapay zekâyla çiz" kısmı. Anahtar işletim sisteminin kimlik deposunda durur
  * (Rust `ai.rs`); Gemini'ye yalnız kullanıcının yazdığı kısa tarif gider. Dönen SVG
  * `iconSvg.ts` ile beyaz listeden yeniden kurulur, `scrye.yaml` `ozel_simgeler:`e yazılır.

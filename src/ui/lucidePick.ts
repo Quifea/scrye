@@ -1,5 +1,5 @@
 /**
- * Yapay zekâ simge seçicisinin hazır simge yolu (Lilith 12-18: modelin kendi çizimi "pizza"yı
+ * Yapay zekâ simge seçicisinin hazır simge yolu (12-18 istek: modelin kendi çizimi "pizza"yı
  * tanınmaz çizdi). Model tarife uyan Lucide adlarını önerir; burada ad listeyle doğrulanır ve
  * simge, çizilmiş simgelerle aynı biçimde (SVG metni) kurulur, ardından `sanitizeIconSvg`'den
  * geçer. Saf modül: Lucide verisi çağırandan gelir.

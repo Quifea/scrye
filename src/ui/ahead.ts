@@ -53,7 +53,7 @@ export interface AheadSummary {
 }
 
 /**
- * Tablonun dönemleri: `startDay` gününden bir sonraki ayın aynı gününün bir öncesine (Lilith
+ * Tablonun dönemleri: `startDay` gününden bir sonraki ayın aynı gününün bir öncesine (istek
  * 12-18: tabloda 15'i yeni döneme sayılır, 15 Ara – 14 Oca; gün iki kez sayılmaz). Gün 1
  * takvim ayıdır. Ayda o gün yoksa ayın son günü (31 → 28 Şubat). İlk dönem bugünü içerir.
  */

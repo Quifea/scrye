@@ -1,5 +1,5 @@
 /**
- * Ay sonu fazla harcama uyarısı (Faz 13, Lilith 12-18: "neye fazla harcama yaptıysak ay sonunda
+ * Ay sonu fazla harcama uyarısı (Faz 13, 12-18: "neye fazla harcama yaptıysak ay sonunda
  * uyarsın"). Defter'de ay görünümünde, ay kapanmışsa ya da son 3 gündeyse, kategori bütçesini
  * ya da son 3 ayın ortalamasını belirgin aşan kategoriler. Hesap `overspend.ts`'de.
  */

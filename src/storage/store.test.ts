@@ -13,7 +13,7 @@ describe("ScryeStore · örnek klasör", () => {
     const data = await store.load();
     expect(data.issues).toEqual([]);
     expect(data.initialized).toBe(true);
-    expect(data.config).toMatchObject({ lang: "tr", nick: "Lilith", variableBudget: 600_000 });
+    expect(data.config).toMatchObject({ lang: "tr", nick: "Ada", variableBudget: 600_000 });
     expect(data.accounts.map((a) => a.id)).toEqual(["nakit", "banka", "kart"]);
     expect(data.config.budgets).toEqual({ Market: 600_000 });
     expect(data.items.map((i) => i.id)).toEqual([

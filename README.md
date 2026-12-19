@@ -1,241 +1,148 @@
+<div align="center">
+
+<img src="docs/img/logo.png" width="96" alt="Scrye logo: a sun on the horizon with its reflection" />
+
 # Scrye
 
-**Türkçe** · [English](README.en.md)
+**See your cash flow before it happens.**<br />
+A local-first desktop budget app. Your money lives in plain files on your own computer.
 
-Verisi senin klasöründe, okunur dosyalarda duran; hesap, bulut ve şifre istemeyen bir masaüstü
-nakit akışı uygulaması. Tekrarlı gelir ve giderlerden gün gün bakiyeyi hesaplar ve "ay sonunda
-eksiye düşer miyim?" sorusunu takvim üzerinde cevaplar.
+[Download](https://github.com/Quifea/scrye/releases/latest) ·
+[Web demo](https://quifea.github.io/scrye/) ·
+[Türkçe](README.tr.md)
 
-İsim _scrying_'den gelir: aynaya bakıp geleceği görmek.
+[![Release](https://img.shields.io/github/v/release/Quifea/scrye?include_prereleases&label=release)](https://github.com/Quifea/scrye/releases)
+[![CI](https://github.com/Quifea/scrye/actions/workflows/ci.yml/badge.svg)](https://github.com/Quifea/scrye/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-![Almanak: ay takvimi, her günün kalemleri ve gün sonu bakiyesi, üstte 90 günlük bakiye çizgisi](docs/img/almanak.png)
+<img src="docs/img/defter.png" alt="Scrye ledger: current balance, month income and expenses, upcoming payments, quick entry and month summary" />
 
-> Web demosu (sahte veri, hiçbir şey kaydedilmez): <!-- demo-link --> _henüz yayında değil._
+</div>
 
-## Neden
+Most budget apps look backwards: where did the money go last month? Scrye looks ahead. Rent
+is due on the 5th, salary arrives on the 1st, the card statement is due on the 21st. Will there
+still be money in the account on the 28th? Scrye works out the balance for every day and shows
+you the first day you would go negative, weeks before it happens.
 
-Bütçe uygulamalarının çoğu geçmişi sınıflandırır: geçen ay nereye ne gitti. Scrye ileriye
-bakar: kira 5'inde, maaş 1'inde, kart ekstresi 21'inde çıkıyorsa ayın 28'inde hesapta para
-kalıyor mu?
+The name comes from _scrying_: looking into a mirror to see the future.
 
-- **Yerel öncelikli.** Hesap açılmaz, sunucu yoktur. Uygulama hiçbir dış adrese istek atmaz:
-  CSP yalnız uygulamanın kendisine izin verir, fontlar pakettedir, telemetri yoktur. Bu,
-  `src/privacy.test.ts` ile hem kaynakta hem derlenmiş pakette denetlenir.
-- **Veri okunur dosyalarda.** Her düzenli kalem bir Markdown notu, hesaplar ve ayarlar YAML,
-  gerçekleşen işlemler aylık CSV. Klasörü Obsidian, Notepad ya da Excel ile açabilir, git ile
-  sürümleyebilir, istediğin eşitleme klasörüne koyabilirsin. Uygulama olmasa da veri okunur.
-- **Önce tahmin.** Bugünkü bakiye, düzenli kalemler, kart ekstreleri ve aylık değişken harcama
-  bütçesinden günlük bakiye serisi çıkar; ilk eksi gün ve en düşük nokta önceden görünür.
-- **Gizlilik modu.** Göz düğmesi ya da `Ctrl H` tüm tutarları `•••• ₺` yapar; ekran paylaşırken
-  işe yarar.
+## Features
 
-## Özellikler
+- **Daily balance forecast.** Recurring income and expenses, card statements and a monthly
+  spending budget turn into a day-by-day balance for the next 12 months. The lowest point and the
+  first negative day show up in advance.
+- **Calendar.** A month calendar with each day's items and end-of-day balance, a 30/60/90-day
+  balance chart, and extra calendars for any range you like, such as your pay period
+  (the 15th to the 14th).
+- **12 months ahead.** Income, expenses, net and month-end balance for this month and the next
+  eleven, by calendar month or by pay period.
+- **Ledger.** Log an expense without opening a dialog, one-click quick templates, category
+  limits, an overspending warning at month end, and undo after a delete.
+- **Credit cards and instalments.** Card spending leaves your balance on the statement's due date,
+  not on the day you paid. Instalment purchases are split across the following statements.
+- **"What if I buy this?"** Try a purchase or an instalment plan and see its effect as a second
+  line on the balance chart, without saving anything.
+- **Bank statement import.** Reads CSV exports, including Turkish number formats and
+  debit/credit columns, skips duplicates, and suggests categories from your own rules and from
+  past transactions.
+- **Reconcile and safety buffer.** Type in your real bank balance to correct any drift. Set a
+  "never go below" amount and get a warning before you cross it.
+- **Backups and export.** A `.zip` copy of the folder, or a password-encrypted `.scrye` file
+  (AES-256-GCM, PBKDF2-SHA256 with 600,000 rounds). Every restore is previewed first. Exports to
+  JSON, Excel-friendly CSV and `.ics` calendar reminders.
+- **Five themes, two languages.** Mono night (the default), Mono day, Lime night, Deep sea
+  and Dusk. Turkish or English interface. Privacy mode (`Ctrl H`) hides every amount while
+  you share your screen, and `Ctrl K` opens a command palette.
 
-- **Almanak.** Ay takvimi: her günün kalemleri, gün sonu bakiyesi, eksi günler kırmızı. Üstte
-  30/60/90 günlük bakiye çizgisi (Ufuk), sağda önümüzdeki ödemeler; kutucuğu işaretlemek ödemeyi
-  deftere yazar (bildirimde **Geri al** var).
-- **Pano.** Takvimin altında açık ayın planlanan/gerçekleşen özeti, sonraki ayın tahmini (kesin
-  giderler + değişken bütçe) ve kategori dağılımı.
-- **Defter.** Günlük harcamayı pencere açmadan yazma; bugün/hafta/ay toplamı, "ay sonuna kadar
-  günde ne kadar harcayabilirim", kategori başına aylık sınır ve 12 aylık yıl tablosu.
-- **Düzenli.** Gelirler, faturalar, sabit giderler, abonelikler ve taksitler gruplarıyla; her
-  grubun aylık ve yıllık yükü.
-- **Kredi kartı ekstresi.** Kesim ve son ödeme günü tanımlı kartta harcama, yapıldığı gün değil
-  düştüğü ekstrenin son ödeme gününde bakiyeden çıkar. Taksitli alımlar sonraki ekstrelere
-  bölünür.
-- **Senaryo.** "Bunu 12 taksitle alırsam?" Hiçbir şey kaydedilmeden etkisi bakiye çizgisinde
-  ikinci, kesik bir çizgi olarak görünür.
-- **Banka ekstresi CSV içe aktarma.** Ayırıcı ve başlık satırı bulunur, sütunlar tahmin edilip
-  eşlenir, Türkçe tutar biçimi (`1.234,56 TL`) ve Borç/Alacak sütunları okunur; aynı işlem iki
-  kez eklenmez.
-- **Yedek ve aktarma.** Klasörün `.zip` kopyası ya da parolayla şifreli `.scrye` dosyası
-  (PBKDF2-SHA256 600.000 tur + AES-256-GCM, WebCrypto; parola unutulursa yedek açılamaz). Geri
-  yüklemeden önce önizleme (yeni, aynı, çakışan dosyalar). Dışa aktarma: JSON ve Excel uyumlu
-  CSV.
-- **İki dil.** Dosya ve alan adları Türkçe ya da İngilizce yazılabilir (`kurallar/` ya da
-  `rules/`, `tutar` ya da `amount`).
-- `Ctrl K` komut menüsü.
+<img src="docs/img/temalar.png" alt="The same screen in the five themes: Mono night, Mono day, Lime night, Deep sea and Dusk" />
 
-| Pano                                                                        | Düzenli                                                               |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| ![Pano: ay özeti, sonraki ay tahmini, kategori dağılımı](docs/img/pano.png) | ![Düzenli: gruplara ayrılmış tekrarlı kalemler](docs/img/duzenli.png) |
-| **Defter**                                                                  | **Defter'de harcama yazmak**                                          |
-| ![Defter: hızlı harcama girişi ve kategori tablosu](docs/img/defter.png)    | ![Tutar, not, kategori, Deftere yaz](docs/img/defter.gif)             |
+| Calendar                                                                                                 | 12 months ahead                                                                                 |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| ![Month calendar with daily balances, upcoming payments and a 90-day balance chart](docs/img/takvim.png) | ![Table of the next 12 months: income, expenses, net and month-end balance](docs/img/12-ay.png) |
 
-## Veri klasörü
+## Your data, your files
+
+There is no account, no server and no telemetry. Scrye keeps everything in a folder you pick,
+as files any editor can open:
 
 ```
 Scrye/
-  scrye.yaml                    ← şema sürümü, dil, hitap, para birimi, bütçeler
-  hesaplar.yaml                 ← nakit, banka, kart (kesim ve son ödeme günü)
-  kurallar/kira.md              ← her düzenli ya da tek seferlik kalem bir not
-  kurallar/spor.md
-  islemler/2026/2026-12.csv     ← gerçekleşen işlemler, ay başına bir dosya
-  .scrye/yedek/                 ← şema göçünden önce alınan yedekler
+  scrye.yaml                  settings, budgets, categories
+  hesaplar.yaml               cash, bank and card accounts
+  kurallar/kira.md            each recurring item is a Markdown note
+  islemler/2026/2026-12.csv   actual transactions, one CSV per month
 ```
 
-Bir kalem, frontmatter'ı olan sıradan bir Markdown notudur (`examples/ornek-veri/kurallar/kira.md`):
+Open the folder in Obsidian, Notepad or Excel, keep it in a sync folder, or put it under git.
+If Scrye disappeared tomorrow, your data would still be readable. Field names can be written in
+Turkish or English (`tutar` or `amount`).
 
-```markdown
----
-ad: Kira
-tur: gider
-tutar: "15000.00"
-hesap: banka
-kategori: Ev
-tekrar: aylik
-baslangic: 2026-01-05
-gunler: [5]
-istisnalar:
-  - tarih: 2027-01-05
-    tutar: "16500.00" # yıllık zam
----
+**What leaves your computer.** Nothing, unless you turn on the optional AI icons. If you add
+your own Google Gemini API key, the short description you type for a category icon (for example
+"pizza") is sent to Google so it can be drawn. Amounts, notes and files are never sent, and the
+key is kept in your operating system's credential store. The app's web view cannot open network
+connections at all; a test checks this in both the source and the built bundle.
 
-Ev sahibi: IBAN notu burada değil, bankada kayıtlı.
-```
+The files are not encrypted on disk: anyone who can open your user folder can read them, the
+same as your other documents. Use the encrypted `.scrye` backup to move your data elsewhere.
 
-Alanların tamamı, hafta sonu ve ay sonu kuralları, CSV sütunları:
-[docs/veri-formati.md](docs/veri-formati.md).
+## Install
 
-## Mimari
+Download the latest version from [Releases](https://github.com/Quifea/scrye/releases/latest).
 
-```mermaid
-flowchart TB
-  subgraph WebView["WebView (React 19 + TypeScript)"]
-    UI["ui/<br/>Almanak, Defter, Düzenli, Pano"]
-    IO["io/<br/>yedek, banka CSV, dışa aktarma"]
-    CORE["core/ (saf TS)<br/>money · date · recurrence · card · forecast"]
-    STORE["storage/<br/>Store: ayrıştırma, doğrulama, çakışma denetimi"]
-    ADAPTER{{"StorageAdapter<br/>list · read · write · remove · watch"}}
-    TA["TauriAdapter"]
-    MA["MemoryAdapter<br/>web demosu ve testler"]
-  end
-  subgraph Rust["src-tauri (Rust)"]
-    CMD["storage.rs komutları<br/>safe_relative_path · resolve · write_atomic"]
-    WATCH["dosya izleyici<br/>notify, 300 ms debounce"]
-    TR["transfer.rs<br/>yedek kaydet / içe al"]
-  end
-  DIR[("Veri klasörü<br/>.md · .yaml · .csv")]
+| System  | File                                         | Notes                                                                   |
+| ------- | -------------------------------------------- | ----------------------------------------------------------------------- |
+| Windows | `Scrye_<version>_x64-setup.exe` (or `.msi`)  | Windows 10 and 11                                                       |
+| Linux   | `Scrye_<version>_amd64.AppImage` (or `.deb`) | `chmod +x Scrye_*.AppImage`, then run it                                |
+| macOS   | `Scrye_<version>_universal.dmg`              | **Experimental:** Apple Silicon and Intel, not yet tested on a real Mac |
 
-  UI --> CORE
-  UI --> STORE
-  UI --> IO
-  IO --> CORE
-  STORE --> CORE
-  STORE --> ADAPTER
-  ADAPTER --> TA
-  ADAPTER --> MA
-  TA -- "invoke (IPC)" --> CMD
-  IO -- invoke --> TR
-  CMD --> DIR
-  DIR -.-> WATCH
-  WATCH -- "değişen yollar (olay)" --> TA
-```
+**The installers are not code-signed yet**, so your system will warn you the first time:
 
-- **`src/core/`** saf TypeScript: React'e, Tauri'ye ve `Date` ayrıştırmasına bağlı değil. Para,
-  tarih, tekrar motoru, kart ekstresi ve tahmin burada.
-- **`src/storage/`** dosyaları okur, hataları satır numarasıyla üretir, yazarken yorumları ve
-  bilinmeyen alanları korur. Diske dokunmaz; `StorageAdapter` arayüzünü kullanır.
-- **`TauriAdapter`** masaüstünde Rust komutlarını çağırır; **`MemoryAdapter`** aynı arayüzü
-  bellekte uygular. Web demosu ve testler böylece aynı `Store` kodunu çalıştırır.
-- **Diske yalnız Rust erişir.** Her yol `safe_relative_path` ile denetlenir (yalnız ASCII harf,
-  rakam, `.`, `_`, `-`; `..`, mutlak yol ve ters bölü yok), uzantı `.md`/`.yaml`/`.csv` ile
-  sınırlıdır ve var olan en yakın üst klasör `canonicalize` edilerek klasör dışına çıkan sembolik
-  bağ ya da junction reddedilir. Aynı yol kuralı TypeScript tarafında da vardır, iki tarafta da
-  testlidir.
+- **Windows:** SmartScreen shows "Windows protected your PC". Choose **More info → Run anyway**.
+- **macOS:** the app is ad-hoc signed but not notarized. Try to open it once, then go to
+  **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Linux:** some distributions need FUSE for AppImage; see the
+  [AppImage guide](https://docs.appimage.org/user-guide/troubleshooting/fuse.html).
 
-## Mühendislik notları
+Every release includes `SHA256SUMS.txt`. Check your download against it, and only download from
+this repository's Releases page.
 
-- **Float yok.** Her tutar tam sayı kuruştur. Dosyadaki `"12500.00"` metni düzenli ifadeyle
-  parçalanıp kuruşa çevrilir, `parseFloat` kullanılmaz; taksite bölmede kuruş farkı son taksite
-  eklenir. Dışa aktarılan JSON'da bile tutarlar metindir.
-- **Kendi RRULE alt kümesi.** Hazır RRULE kütüphaneleri JS `Date` ve saat dilimiyle çalışır ve
-  iki yerel ihtiyacı doğrudan karşılamaz: "ayın 31'i, o ay yoksa son günü" (RFC 5545 böyle
-  tarihleri atlar) ve "hafta sonuna düşen ödemeyi cumaya ya da pazartesiye kaydır". Scrye'nin
-  motoru takvim günlerini gün numarasıyla hesaplar ve yalnız gereken alt kümeyi uygular: ayın
-  günleri (`son` dahil), haftanın günleri, her N hafta/ay/yıl, bitiş tarihi, tekrar sayısı, tek
-  bir tekrarı atlama, tutarını ya da gününü değiştirme.
-- **Nominal tarih ve gerçek tarih.** Her tekrarın iki tarihi vardır: kuralın takvimindeki
-  _nominal_ gün (tekrarın kimliği) ve paranın gerçekten hareket ettiği gün (kaydırma ya da elle
-  taşıma sonrası). Ödenen işlem kurala `kalem + nominal` ile bağlanır; kural sonradan değişse de
-  geçmiş bozulmaz.
-- **YAML `failsafe` şemasıyla okunur.** Her skaler metin olarak gelir: `15000.00` float'a,
-  `2026-01-05` `Date`'e dönüşmez, `no` `false` olmaz. Tipleri uygulama kendisi doğrular. Yazarken
-  mevcut belge düzenlenir; yorumlar, alan sırası ve bilinmeyen alanlar korunur.
-- **Bozuk dosya yalnız kendini bozar.** Hatalı dosya `kurallar/kira.md, 4. satır: geçersiz tutar`
-  gibi bildirilir, kullanılmaz ve üstüne yazılmaz; diğer dosyalar çalışmaya devam eder.
-- **Dosya izleyici ve çakışma denetimi.** Rust tarafı klasörü izler ve değişen yolları 300 ms
-  debounce ile arayüze bildirir; dışarıda düzenlenen dosya kendiliğinden yeniden yüklenir.
-  Uygulama yazmadan önce dosyayı yeniden okur; bu arada değişmişse yazmaz (`ConflictError`) ve
-  veriyi yeniden yükler.
-- **Güvenli yazma.** Önce aynı klasörde geçici dosya, `sync_all` ile diske zorlama, sonra hedefin
-  yerine koyma: elektrik kesilse de dosya yarım kalmaz.
-- **Testler.** 20 dosyada 500'ü aşkın Vitest birim testi (tekrar motoru, para, kart ekstresi,
-  tahmin, ayrıştırma ve yazma, banka CSV'si, yedek), Rust tarafında yol denetimi ve güvenli yazma
-  testleri, gerçek pencereye CDP ile bağlanan bir duman testi. CI tip, lint, biçim, kapsamlı test ve
-  derlemeyi; Rust tarafında `cargo fmt`, `clippy -D warnings` ve `cargo test`'i çalıştırır.
-- **Güvenlik taraması:** [docs/guvenlik-taramasi-2026-12-13.md](docs/guvenlik-taramasi-2026-12-13.md).
+On first launch, choose **Use the Documents/Scrye folder** or pick another one, then enter a
+nickname and your current total balance.
 
-## Kurulum
+## Build from source
 
-[Releases](https://github.com/Quifea/scrye/releases) sayfasından işletim sistemine uygun paketi
-indir: Windows (`-setup.exe` ya da `.msi`), Linux (`.AppImage` ya da `.deb`), macOS (evrensel
-`.dmg`, deneysel).
-
-**Paketler imzasızdır** (kod imzalama sertifikası yok), bu yüzden ilk açılışta işletim sistemi
-uyarı verir:
-
-- **Windows:** SmartScreen "Windows bilgisayarınızı korudu" der. **Ek bilgi → Yine de çalıştır**.
-- **macOS:** Gatekeeper ilk açılışı engeller. Finder'da uygulamaya sağ tık → **Aç**, ya da
-  Terminal'de `xattr -dr com.apple.quarantine /Applications/Scrye.app`.
-- **Linux:** AppImage'a çalıştırma izni ver (`chmod +x Scrye_*.AppImage`), sonra çalıştır.
-
-Dosyanın bu deponun Releases sayfasından geldiğinden emin ol.
-
-İlk açılışta **Belgeler/Scrye klasörünü kullan** ya da **Başka klasör seç**, ardından hitap ve
-şu anki toplam bakiye sorulur. Seçim hatırlanır.
-
-**Kapatma:** pencereyi X ile kapat; uygulama tepsiye gizlenmez, tamamen kapanır.
-
-## Kaynaktan çalıştırma
-
-Gereksinimler: Node.js 22+, Rust (stable) ve
-[Tauri önkoşulları](https://tauri.app/start/prerequisites/) (Windows'ta WebView2 ve MSVC Build
-Tools).
+You need Node.js 22+, Rust (stable) and the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
 
 ```sh
-npm install          # ilk seferde
-npm run tauri dev    # masaüstü penceresini açar (ilk derleme birkaç dakika sürer)
+npm install
+npm run tauri dev       # opens the desktop window (the first build takes a few minutes)
+npm run check           # types, lint, formatting and tests, the same as CI
+npm run tauri build     # installers in src-tauri/target/release/bundle/
 ```
 
-Denemek için `examples/ornek-veri` klasörünün bir **kopyasını** seçebilirsin (aslını değil:
-uygulama içine yazar). Terminalde çalışırken `Ctrl+C` da uygulamayı kapatır.
+To try it out, point the app at a **copy** of `examples/ornek-veri`: the app writes into the
+folder it opens. `npm run dev` runs the interface in a browser at `http://localhost:1420` with
+sample data held in memory.
 
-Tarayıcıda arayüz önizlemesi: `npm run dev` → `http://localhost:1420` (örnek veri bellekte;
-`?bos` boş klasörle ilk açılış, web demosunda da; `?bugun=2026-12-11` sabit gün).
+How it is built (layers, the recurrence engine, why there are no floats, safe file writes):
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). File format: [docs/veri-formati.md](docs/veri-formati.md).
 
-**Ne denenmeli:** Almanak'ta yaklaşan bir ödemenin kutucuğunu işaretle; adına tıklarsan tutarı
-düzeltip işaretlersin. Klasördeki bir dosyayı (ör. `kurallar/kira.md`) başka bir editörde
-değiştirip kaydet, pencere kendiliğinden güncellenir. Tutarı bozarsan (`1,500.00`) hata satır
-numarasıyla görünür; düzeltince geri gelir.
+## Status
 
-```sh
-npm test                     # birim testleri (Vitest)
-npm run coverage             # kapsam raporu
-npm run check                # tip + lint + biçim + test, CI ile aynı
-npm run smoke                # duman testi: gerçek pencere + Playwright (yalnız Windows)
-cd src-tauri && cargo test   # Rust: yol denetimi, güvenli yazma
-npm run build:demo           # web demosu (bellek adaptörü, sahte veri) → dist-demo/
-```
+Scrye is at version 0.1, written for its author's own day-to-day budgeting. It has about 950
+unit tests and an end-to-end smoke test, but expect rough edges and keep backups. Planned for later: desktop
+payment reminders, an Android version and an inflation-adjusted view.
 
-Duman testi uygulamayı geçici bir örnek klasörle açar (`SCRYE_DATA_DIR`), WebView2'ye CDP ile
-bağlanır ve okuma, dış değişiklik, yazma ve bozuk dosya senaryolarını dener. Pencere odak almaz,
-ekrana tuş gönderilmez; ekran görüntüleri `e2e/out/` altına düşer.
+## Contributing and security
 
-**Paketleme:** `npm run tauri build` → `src-tauri/target/release/bundle/`. `v*` etiketi
-gönderildiğinde (ya da Actions'tan elle) `.github/workflows/release.yml` paketleri üretip
-**taslak** bir GitHub Release'e yükler; taslak elle yayımlanır.
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Please report
+security problems privately, as described in [SECURITY.md](SECURITY.md).
 
-## Lisans
+Scrye was built with the help of AI coding agents (Claude and Codex) under human direction.
+Every change was reviewed and tested before it was committed.
+
+## License
 
 [MIT](LICENSE)

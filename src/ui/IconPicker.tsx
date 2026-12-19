@@ -130,7 +130,7 @@ export function IconPicker({
             className={cn(
               "bg-popover text-popover-foreground ring-foreground/10 w-[340px] origin-(--transform-origin) rounded-xl p-3 shadow-md ring-1 outline-none",
               // Yalnız solma: büyüme (zoom) bu büyük, emoji dolu kutuyu her ölçek adımında yeniden
-              // çizdiriyordu; Lilith'in makinesinde açılış/kapanış başına ~200 ms çizim, 70-90 ms'lik
+              // çizdiriyordu; test makinesinde açılış/kapanış başına ~200 ms çizim, 70-90 ms'lik
               // kareler ("kasıyor", 12-18 ölçümü). Solmada çizim ~1 ms.
               "data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 duration-100",
             )}

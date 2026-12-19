@@ -55,7 +55,7 @@ hatadır (`ad` ve `name`).
 ```yaml
 surum: 1 # şema sürümü (version)
 dil: tr # tr | en (language)
-nick: Lilith
+nick: Ada
 para_birimi: TRY # ISO 4217 (currency)
 degisken_butce: "6000.00" # aylık planlanmamış harcama (variable_budget), isteğe bağlı
 kategoriler: [Maaş, Ev, Market, Sağlık] # categories, isteğe bağlı

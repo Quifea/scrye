@@ -6,14 +6,14 @@ import type { Account } from "./schema";
 describe("config", () => {
   it("okur ve iki dilde yazar", () => {
     const { config, issues, tooNew } = decodeConfig(
-      'surum: 1\ndil: tr\nnick: Lilith\npara_birimi: TRY\ndegisken_butce: "6000.00"\n',
+      'surum: 1\ndil: tr\nnick: Ada\npara_birimi: TRY\ndegisken_butce: "6000.00"\n',
     );
     expect(issues.items).toEqual([]);
     expect(tooNew).toBe(false);
     expect(config).toEqual({
       version: 1,
       lang: "tr",
-      nick: "Lilith",
+      nick: "Ada",
       currency: "TRY",
       variableBudget: 600_000,
     });
