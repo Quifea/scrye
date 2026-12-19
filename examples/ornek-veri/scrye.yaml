@@ -1,0 +1,10 @@
+# Scrye veri klasörü. Biçim: docs/veri-formati.md
+surum: 1
+dil: tr
+nick: Ada
+para_birimi: TRY
+degisken_butce: "6000.00" # market, yemek, ulaşım gibi planlanmamış harcamalar
+butceler: # kategori başına aylık sınır, isteğe bağlı
+  Market: "6000.00"
+kategori_simgeleri: # kategori başına simge ve renk, isteğe bağlı
+  Market: { simge: 🛒, renk: yesil }

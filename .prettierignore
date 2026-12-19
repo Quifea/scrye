@@ -1,0 +1,8 @@
+dist
+dist-demo
+coverage
+node_modules
+src-tauri/target
+src-tauri/gen
+package-lock.json
+design

@@ -1,0 +1,4 @@
+id,tarih,tur,tutar,hesap,kategori,kalem,planlanan,aciklama
+t-maas-1201,2026-12-01,gelir,30000.00,banka,Maaş,maas,2026-12-01,
+t-kira-1205,2026-12-05,gider,15000.00,banka,Ev,kira,2026-12-05,
+t-market-1206,2026-12-06,gider,842.35,kart,Market,,,"Haftalık market, ""indirimli"""

@@ -1,0 +1,132 @@
+/**
+ * Persists the selected theme in localStorage and applies it through data-theme on html.
+ * Colors and fonts come from index.css. A saved lacivert ID maps to deniz.
+ * View Transitions reveal the selected theme. Reduced motion or lack of browser support
+ * applies it immediately.
+ */
+import { useSyncExternalStore } from "react";
+import {
+  getTransition,
+  resolveEffect,
+  transitionPlan,
+  type Effect,
+  type Origin,
+} from "./themeTransition";
+
+export const THEMES = ["gece", "gun", "limon", "deniz", "alacakaranlik"] as const;
+export type Theme = (typeof THEMES)[number];
+export const DEFAULT_THEME: Theme = "gece";
+
+/** Picker swatches for background, surface, and accent, matching index.css. */
+export const SWATCHES: Record<Theme, { bg: string; surface: string; accent: string }> = {
+  gece: { bg: "#131416", surface: "#1c1d20", accent: "#dddbd4" },
+  gun: { bg: "#ecebe6", surface: "#f8f7f3", accent: "#26282c" },
+  limon: { bg: "#0c0d0f", surface: "#16171b", accent: "#c8f25a" },
+  deniz: { bg: "#0e1b22", surface: "#14262f", accent: "#e9a84a" },
+  alacakaranlik: { bg: "#1d1726", surface: "#272033", accent: "#f0a07a" },
+};
+
+const KEY = "scrye.tema";
+
+export function parseTheme(raw: unknown): Theme {
+  if (raw === "lacivert") return "deniz";
+  return typeof raw === "string" && (THEMES as readonly string[]).includes(raw)
+    ? (raw as Theme)
+    : DEFAULT_THEME;
+}
+
+function readStored(): Theme {
+  try {
+    return parseTheme(localStorage.getItem(KEY));
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
+const listeners = new Set<() => void>();
+let current: Theme = typeof localStorage === "undefined" ? DEFAULT_THEME : readStored();
+
+function apply(theme: Theme): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.dataset.theme = theme;
+}
+
+/** Applies the saved theme before the first paint. */
+export function initTheme(): void {
+  apply(current);
+}
+
+function commit(theme: Theme): void {
+  current = theme;
+  try {
+    localStorage.setItem(KEY, theme);
+  } catch {
+    // Keep the preference for this session when storage is unavailable.
+  }
+  apply(theme);
+  for (const fn of listeners) fn();
+}
+
+export { coverRadius, type Origin } from "./themeTransition";
+
+/** Starts at the clicked element's center or falls back to the top-right corner. */
+export function originOf(el: Element | null | undefined): Origin | undefined {
+  if (!el) return undefined;
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+};
+
+/** Tracks the last effect for random selection and the active transition sequence. */
+let lastEffect: Effect | null = null;
+let run = 0;
+let setVars: string[] = [];
+
+export function setTheme(theme: Theme, origin?: Origin): void {
+  if (theme === current) return;
+  const doc = typeof document === "undefined" ? undefined : (document as ViewTransitionDoc);
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+  const effect = doc?.startViewTransition
+    ? resolveEffect(getTransition(), reduced, Math.random, lastEffect)
+    : null;
+  if (!doc?.startViewTransition || !effect) {
+    commit(theme);
+    return;
+  }
+  lastEffect = effect;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const plan = transitionPlan(effect, origin ?? { x: w - 40, y: 32 }, w, h);
+  const root = doc.documentElement;
+  for (const name of setVars) root.style.removeProperty(name);
+  setVars = Object.keys(plan.vars);
+  for (const [name, value] of Object.entries(plan.vars)) root.style.setProperty(name, value);
+  root.dataset.temaGecis = plan.effect;
+  root.dataset.temaYon = plan.dir;
+  const mine = ++run;
+  const vt = doc.startViewTransition(() => commit(theme));
+  void vt.finished.finally(() => {
+    // Leave cleanup to the transition that superseded this one.
+    if (mine !== run) return;
+    delete root.dataset.temaGecis;
+    delete root.dataset.temaYon;
+    for (const name of setVars) root.style.removeProperty(name);
+    setVars = [];
+  });
+}
+
+function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+const getSnapshot = () => current;
+
+export function useTheme(): Theme {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}

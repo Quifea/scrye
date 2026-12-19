@@ -1,0 +1,16 @@
+hesaplar:
+  - id: nakit
+    ad: Nakit
+    tur: nakit
+    acilis_bakiyesi: "750.00"
+    acilis_tarihi: 2026-12-01
+  - id: banka
+    ad: Maaş hesabı
+    tur: banka
+    acilis_bakiyesi: "4250.00"
+    acilis_tarihi: 2026-12-01
+  - id: kart
+    ad: Kredi kartı
+    tur: kart
+    kesim_gunu: 10
+    son_odeme_gunu: 20

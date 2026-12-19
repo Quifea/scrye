@@ -1,0 +1,513 @@
+/*
+ * Scrye themes share one layout and use bundled fonts.
+ *   gece (default)  graphite, bone white, Inter
+ *   gun             off-white, ink black, Inter
+ *   limon           charcoal, lime, Manrope
+ *   deniz           deep teal, amber, Manrope
+ *   alacakaranlik   plum, peach, Plus Jakarta Sans
+ * An attribute on <html> selects the theme (see src/ui/theme.ts). Components use semantic
+ * tokens such as pirinc (accent), muhur (negative), yosun (positive), soluk (muted text),
+ * and sayfa (card surface).
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./fonts.css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root,
+[data-theme="gece"] {
+  --murekkep: #131416; /* Background */
+  --sayfa: #1c1d20; /* Card surface */
+  --yuzey-2: #232427; /* Inset surface and selected controls */
+  --cizgi: #2c2d31;
+  --kemik: #dddbd4; /* Text */
+  --soluk: #96958f; /* Secondary text */
+  --soluk-2: #6c6b67; /* Tertiary text and weekday headings */
+  --pirinc: #dddbd4; /* Accent matches the text color in this theme */
+  --vurgu-yazi: #131416; /* Text on accent surfaces */
+  --muhur: #c9574e; /* Negative and warning fills and borders */
+  --muhur-acik: #e0857b; /* Negative and warning text */
+  --yosun: #7cc79a; /* Positive amounts */
+  --uyari: #c8b07a; /* Planned and upcoming items */
+  --hero: linear-gradient(135deg, #26272b, #1c1d20 62%);
+  --hero-yazi: var(--kemik);
+  --golge: none;
+  --karartma: rgb(0 0 0 / 0.55); /* Dialog backdrop */
+  --app-font: "Inter Variable", system-ui, sans-serif;
+  --radius: 0.75rem;
+  --popover: #232427;
+  --accent: #26272b;
+  --halka-koyu: 0.3;
+  --halka-isik: 0.14;
+  --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
+  --halka-zemin: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+[data-theme="gun"] {
+  --murekkep: #ecebe6;
+  --sayfa: #f8f7f3;
+  --yuzey-2: #f0efea;
+  --cizgi: #dcdad3;
+  --kemik: #26282c;
+  --soluk: #66655f;
+  --soluk-2: #8b8a84;
+  --pirinc: #26282c;
+  --vurgu-yazi: #f8f7f3;
+  --muhur: #b84a3f;
+  --muhur-acik: #a8402f;
+  --yosun: #256b41;
+  --uyari: #8a6a1f;
+  --hero: linear-gradient(135deg, #26282c, #3a3c41);
+  --hero-yazi: #f1f0ec;
+  --golge: 0 1px 2px rgb(20 20 22 / 0.05), 0 4px 14px rgb(20 20 22 / 0.04);
+  --karartma: rgb(20 20 22 / 0.6);
+  --app-font: "Inter Variable", system-ui, sans-serif;
+  --radius: 0.625rem;
+  --popover: #f8f7f3;
+  --accent: #e8e7e1;
+  --halka-koyu: 0.15;
+  --halka-isik: 0.3;
+  --halka-golge: 0 1px 1.5px rgb(20 20 22 / 0.14);
+  --halka-zemin: rgb(20 20 22 / 0.13);
+  color-scheme: light;
+}
+
+/* Charcoal background with a lime accent. */
+[data-theme="limon"] {
+  --murekkep: #0c0d0f; /* Background */
+  --sayfa: #16171b; /* Card surface */
+  --yuzey-2: #1d1f24; /* Inset surface and selected controls */
+  --cizgi: #272a30;
+  --kemik: #f2f3f5; /* Text */
+  --soluk: #8d929c; /* Secondary text */
+  --soluk-2: #60656f; /* Tertiary text and weekday headings */
+  --pirinc: #c8f25a; /* Accent */
+  --vurgu-yazi: #111407; /* Text on accent surfaces */
+  --muhur: #e5534b; /* Negative fills and borders */
+  --muhur-acik: #ff7b6b; /* Negative text */
+  --yosun: #5fe0a2; /* Positive amounts */
+  --uyari: #f5c04a; /* Planned and upcoming items */
+  --hero: linear-gradient(135deg, #1d2c12, #16171b 62%);
+  --hero-yazi: var(--kemik);
+  --golge: none;
+  --karartma: rgb(0 0 0 / 0.55); /* Dialog backdrop */
+  --app-font: "Manrope Variable", system-ui, sans-serif;
+  --radius: 0.75rem;
+  --popover: #1d1f24;
+  --accent: #23262c;
+  --halka-koyu: 0.3;
+  --halka-isik: 0.16;
+  --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
+  --halka-zemin: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+[data-theme="deniz"] {
+  --murekkep: #0e1b22;
+  --sayfa: #14262f;
+  --yuzey-2: #1a2e38;
+  --cizgi: #223a46;
+  --kemik: #dbe5e8;
+  --soluk: #86a0a8;
+  --soluk-2: #5d7780;
+  --pirinc: #e9a84a;
+  --vurgu-yazi: #0e1b22;
+  --muhur: #d9645a;
+  --muhur-acik: #ef8a7f;
+  --yosun: #6fcf9f;
+  --uyari: #8cc7c9;
+  --hero: linear-gradient(135deg, #1d3a45, #14262f 62%);
+  --hero-yazi: var(--kemik);
+  --golge: none;
+  --karartma: rgb(3 10 14 / 0.6);
+  --app-font: "Manrope Variable", system-ui, sans-serif;
+  --radius: 0.75rem;
+  --popover: #1a2e38;
+  --accent: #1f3540;
+  --halka-koyu: 0.3;
+  --halka-isik: 0.16;
+  --halka-golge: 0 1.5px 2px rgb(0 0 0 / 0.45);
+  --halka-zemin: rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+[data-theme="alacakaranlik"] {
+  --murekkep: #1d1726;
+  --sayfa: #272033;
+  --yuzey-2: #2e263c;
+  --cizgi: #3a3049;
+  --kemik: #e6dde9;
+  --soluk: #a395ae;
+  --soluk-2: #76698a;
+  --pirinc: #f0a07a;
+  --vurgu-yazi: #1d1726;
+  --muhur: #e0627a;
+  --muhur-acik: #f28da0;
+  --yosun: #7fd3a6;
+  --uyari: #b7a3d9;
+  --ikon-yansima: #b7a3d9; /* Reflection bars in Mark.tsx. Other themes use the accent. */
+  --hero: linear-gradient(135deg, #3a2a4a, #272033 62%);
+  --hero-yazi: var(--kemik);
+  --golge: 0 10px 30px rgb(8 4 14 / 0.35);
+  --karartma: rgb(8 4 14 / 0.6);
+  --app-font: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --radius: 0.875rem;
+  --popover: #2e263c;
+  --accent: #322a40;
+  --halka-koyu: 0.28;
+  --halka-isik: 0.18;
+  --halka-golge: 0 1.5px 2.5px rgb(8 4 14 / 0.5);
+  --halka-zemin: rgb(8 4 14 / 0.6);
+  color-scheme: dark;
+}
+
+:root {
+  /* Map shadcn tokens to the active theme. */
+  --background: var(--murekkep);
+  --foreground: var(--kemik);
+  --card: var(--sayfa);
+  --card-foreground: var(--kemik);
+  --popover-foreground: var(--kemik);
+  --primary: var(--pirinc);
+  --primary-foreground: var(--vurgu-yazi);
+  --secondary: var(--yuzey-2);
+  --secondary-foreground: var(--kemik);
+  --muted: var(--yuzey-2);
+  --muted-foreground: var(--soluk);
+  --accent-foreground: var(--kemik);
+  --destructive: var(--muhur);
+  --border: var(--cizgi);
+  --input: var(--cizgi);
+  --ring: var(--pirinc);
+
+  /*
+   * Keep each category's color stable across months. Revalidate palette changes on all theme
+   * surfaces for lightness, chroma ≥ 0.10, and adjacent colors with ΔE ≥ 10.9 under simulated
+   * color vision deficiency and ΔE ≥ 18.6 under typical color vision.
+   */
+  --chart-1: #4f8fd6;
+  --chart-2: #d9692f;
+  --chart-3: #2ea58a;
+  --chart-4: #c9912a;
+  --chart-5: #d0588f;
+  --chart-6: #5ea32f;
+  --chart-7: #9887ef;
+  --chart-8: #e06060;
+  --chart-other: color-mix(in srgb, var(--soluk) 70%, var(--sayfa));
+  --chart-gap: var(--sayfa);
+  /*
+   * Lighting for the monthly summary ring in MonthSummaryPanel.tsx. Themes set edge shading
+   * (--halka-koyu), top highlights (--halka-isik), the ring shadow (--halka-golge), and the
+   * soft shadow below it (--halka-zemin).
+   */
+}
+
+@theme inline {
+  --font-display: var(--app-font);
+  --font-sans: var(--app-font);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-pirinc: var(--pirinc);
+  --color-muhur: var(--muhur);
+  --color-muhur-acik: var(--muhur-acik);
+  --color-yosun: var(--yosun);
+  --color-soluk: var(--soluk);
+  --color-sayfa: var(--sayfa);
+  --color-cizgi: var(--cizgi);
+  --color-yuzey-2: var(--yuzey-2);
+  --color-soluk-2: var(--soluk-2);
+  --color-uyari: var(--uyari);
+  --color-vurgu-yazi: var(--vurgu-yazi);
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  /*
+   * Hide the window scrollbar while keeping scrolling enabled. Inner lists use thin,
+   * theme-colored scrollbars.
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--cizgi) transparent;
+  }
+  html {
+    scrollbar-width: none;
+  }
+  html::-webkit-scrollbar {
+    display: none;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 16px;
+    line-height: 1.5;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  /*
+   * Use the accent for keyboard focus on controls without their own focus ring.
+   */
+  :where(a[href], button, summary, input, select, textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Stripe days outside the current month. */
+  .cell-out {
+    background: repeating-linear-gradient(
+      135deg,
+      transparent 0 6px,
+      color-mix(in srgb, var(--cizgi) 45%, transparent) 6px 7px
+    );
+  }
+  /* Red marker for a day with a negative balance. */
+  .cell-neg {
+    background: radial-gradient(
+      circle at 85% 80%,
+      color-mix(in srgb, var(--muhur) 32%, transparent),
+      color-mix(in srgb, var(--muhur) 10%, transparent) 55%
+    );
+  }
+  /* Stamp the first day with a negative balance. */
+  .seal {
+    position: absolute;
+    top: 8px;
+    right: 9px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 40% 35%,
+      var(--muhur-acik),
+      var(--muhur) 60%,
+      color-mix(in srgb, var(--muhur) 60%, black)
+    );
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--muhur) 25%, transparent);
+  }
+  /* Dotted leader between the ledger label and amount. */
+  .leader {
+    flex: 1;
+    min-width: 12px;
+    border-bottom: 1px dotted var(--cizgi);
+    transform: translateY(-4px);
+  }
+}
+
+/* ---------- Transactions and dashboard ---------- */
+@layer components {
+  /* Slide the timeline when the range changes. */
+  .hz-anim {
+    transition:
+      d 0.55s cubic-bezier(0.2, 0.7, 0.2, 1),
+      y 0.55s cubic-bezier(0.2, 0.7, 0.2, 1),
+      height 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .hz-fade {
+    animation: hz-fade 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .hz-halo {
+    paint-order: stroke;
+    stroke: var(--sayfa); /* Use the timeline card surface color. */
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+  /* Slide the calendar in the direction of month navigation. */
+  .cal-slide {
+    animation: cal-slide 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  /* Thin progress bar for dashboard cards. */
+  .meter {
+    overflow: hidden;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--soluk) 18%, transparent);
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--pirinc);
+    transform-origin: left;
+    animation: meter-grow 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    transition: width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  /* Strike through, fade, and collapse paid items. */
+  .row-pay {
+    max-height: 3rem;
+    overflow: hidden;
+    transition:
+      opacity 0.3s ease,
+      max-height 0.25s ease 0.3s,
+      padding 0.25s ease 0.3s;
+  }
+  .row-pay > button {
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 58% / 0 1px;
+    transition: background-size 0.3s ease;
+  }
+  .row-leaving {
+    opacity: 0.35;
+    max-height: 0;
+    padding-block: 0;
+  }
+  .row-leaving > button {
+    background-size: 100% 1px;
+  }
+}
+
+@keyframes hz-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cal-slide {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide-from, 28px));
+  }
+}
+@keyframes meter-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/*
+ * Reveal the incoming theme with a mask that expands from 0 to --tema-r using --tema-acik.
+ * The data-tema-gecis attribute selects a click-origin circle, centered ellipse, angled wipe,
+ * or wave. Reduced-motion mode skips the transition.
+ */
+/* Keep this rule unlayered so the theme overrides index.html's first-paint color. */
+html {
+  background: var(--murekkep);
+}
+
+@property --tema-acik {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tema-dalga {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+:root[data-tema-gecis]::view-transition-old(root),
+:root[data-tema-gecis]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-tema-gecis]::view-transition-new(root) {
+  animation: tema-buyu var(--tema-sure, 0.85s) cubic-bezier(0.55, 0.05, 0.25, 1) both;
+}
+:root[data-tema-gecis]::view-transition-old(root) {
+  animation: tema-geri var(--tema-sure, 0.85s) cubic-bezier(0.55, 0.05, 0.25, 1) both;
+}
+:root[data-tema-gecis="daire"]::view-transition-new(root) {
+  mask-image: radial-gradient(
+    circle at var(--tema-x) var(--tema-y),
+    #000 calc(var(--tema-acik) - var(--tema-yumusak)),
+    transparent var(--tema-acik)
+  );
+}
+:root[data-tema-gecis="merkez"]::view-transition-new(root) {
+  mask-image: radial-gradient(
+    ellipse farthest-corner at 50% 50%,
+    #000 calc(var(--tema-acik) - var(--tema-yumusak)),
+    transparent var(--tema-acik)
+  );
+}
+/* Scale down the outgoing view as the centered mask expands. */
+:root[data-tema-gecis="merkez"]::view-transition-old(root) {
+  animation-name: tema-geri-derin;
+}
+:root[data-tema-gecis="silme"]::view-transition-new(root) {
+  mask-image: linear-gradient(
+    var(--tema-aci),
+    #000 calc(var(--tema-acik) - var(--tema-yumusak)),
+    transparent var(--tema-acik)
+  );
+}
+/*
+ * A solid mask trails a tiled SVG wave that softens the leading edge. Animating
+ * --tema-dalga also shifts the tile vertically so the edge appears to ripple.
+ */
+:root[data-tema-gecis="dalga"]::view-transition-new(root) {
+  mask-image: linear-gradient(#000, #000), var(--tema-dalga-img);
+  mask-repeat: no-repeat, repeat-y;
+  mask-size:
+    max(0px, calc(var(--tema-acik) - var(--tema-serit))) 100%,
+    var(--tema-serit) var(--tema-dalga-boy);
+  mask-position:
+    left top,
+    calc(var(--tema-acik) - var(--tema-serit)) var(--tema-dalga);
+  animation:
+    tema-buyu var(--tema-sure, 1s) cubic-bezier(0.45, 0.05, 0.3, 1) both,
+    tema-dalgalan var(--tema-sure, 1s) linear both;
+}
+:root[data-tema-gecis="dalga"][data-tema-yon="sol"]::view-transition-new(root) {
+  mask-position:
+    right top,
+    right calc(var(--tema-acik) - var(--tema-serit)) top var(--tema-dalga);
+}
+@keyframes tema-buyu {
+  from {
+    --tema-acik: 0px;
+  }
+  to {
+    --tema-acik: var(--tema-r);
+  }
+}
+@keyframes tema-dalgalan {
+  to {
+    --tema-dalga: calc(var(--tema-dalga-boy) * 2);
+  }
+}
+@keyframes tema-geri {
+  to {
+    transform: scale(0.985);
+    filter: brightness(0.8);
+  }
+}
+@keyframes tema-geri-derin {
+  to {
+    transform: scale(0.96);
+    filter: brightness(0.75);
+  }
+}
