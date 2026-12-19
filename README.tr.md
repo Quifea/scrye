@@ -16,7 +16,7 @@ dosyalarda durur.
 [![CI](https://github.com/Quifea/scrye/actions/workflows/ci.yml/badge.svg)](https://github.com/Quifea/scrye/actions/workflows/ci.yml)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-blue.svg)](LICENSE)
 
-<img src="docs/img/defter.png" alt="Scrye defteri: şu anki bakiye, ayın geliri ve gideri, yaklaşan ödemeler, hızlı giriş ve ay özeti" />
+<img src="docs/img/tr/ledger.png" alt="Scrye defteri: şu anki bakiye, ayın geliri ve gideri, yaklaşan ödemeler, hızlı giriş ve ay özeti" />
 
 </div>
 
@@ -49,15 +49,21 @@ günün bakiyesini hesaplar ve eksiye düşeceğin ilk günü haftalar öncesind
 - **Yedek ve dışa aktarma.** Klasörün `.zip` kopyası ya da parolayla şifreli `.scrye` dosyası
   (AES-256-GCM, 600.000 turlu PBKDF2-SHA256). Her geri yükleme önce önizlenir. JSON, Excel uyumlu
   CSV ve `.ics` takvim hatırlatmaları olarak dışa aktarılır.
+- **Para birimi senin.** TRY, USD, EUR, GBP, CHF, CAD, AUD, PLN, SEK, NOK ya da DKK; her veri
+  klasörü için bir tane. Çeviri yapılmaz, kur bilgisi internetten çekilmez.
 - **Beş tema, iki dil.** Monokrom gece (varsayılan), Monokrom gün, Limon gece, Derin deniz ve
-  Alacakaranlık. Türkçe ya da İngilizce arayüz. Gizlilik modu (`Ctrl H`) ekran paylaşırken bütün
+  Alacakaranlık. Türkçe ya da İngilizce arayüz (varsayılan İngilizce, Ayarlar'dan Türkçe seçilir). Gizlilik modu (`Ctrl H`) ekran paylaşırken bütün
   tutarları gizler, `Ctrl K` komut menüsünü açar.
 
-<img src="docs/img/temalar.png" alt="Aynı ekran beş temada: Monokrom gece, Monokrom gün, Limon gece, Derin deniz ve Alacakaranlık" />
+<img src="docs/img/tr/themes.png" alt="Aynı ekran beş temada: Monokrom gece, Monokrom gün, Limon gece, Derin deniz ve Alacakaranlık" />
 
-| Takvim                                                                                              | Önümüzdeki 12 ay                                                                         |
-| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| ![Gün sonu bakiyeli ay takvimi, yaklaşan ödemeler ve 90 günlük bakiye çizgisi](docs/img/takvim.png) | ![Önümüzdeki 12 ayın tablosu: gelir, gider, net ve ay sonu bakiyesi](docs/img/12-ay.png) |
+### Takvim
+
+![Gün sonu bakiyeli ay takvimi, yaklaşan ödemeler ve 90 günlük bakiye çizgisi](docs/img/tr/calendar.png)
+
+### Önümüzdeki 12 ay
+
+![Önümüzdeki 12 ayın tablosu: gelir, gider, net ve ay sonu bakiyesi](docs/img/tr/12-months.png)
 
 ## Verin senin, dosyaların senin
 
@@ -66,7 +72,7 @@ editörle açılabilen dosyalarda tutar:
 
 ```
 Scrye/
-  scrye.yaml                  ayarlar, bütçeler, kategoriler
+  scrye.yaml                  ayarlar, para birimi, bütçeler, kategoriler
   hesaplar.yaml               nakit, banka ve kart hesapları
   kurallar/kira.md            her düzenli kalem bir Markdown notu
   islemler/2026/2026-12.csv   gerçekleşen işlemler, ay başına bir CSV

@@ -176,7 +176,9 @@ export function Sidebar(props: Props) {
         {!narrow && (
           <>
             <span className="truncate">{k.search}</span>
-            <kbd className="text-soluk-2 ml-auto font-sans text-[11px] font-semibold">Ctrl K</kbd>
+            <kbd className="text-soluk-2 ml-auto shrink-0 font-sans whitespace-nowrap text-[11px] font-semibold">
+              Ctrl K
+            </kbd>
           </>
         )}
       </button>

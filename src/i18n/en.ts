@@ -220,7 +220,7 @@ export const en: Dict = {
     paidMany: (n: number) => `${n} ${plural(n, "item", "items")} marked.`,
   },
   kenar: {
-    search: "Search or run a command",
+    search: "Search or command",
     collapse: "Collapse sidebar",
     expand: "Expand sidebar",
     resize: "Sidebar width",
@@ -1185,7 +1185,7 @@ export const en: Dict = {
     incomeNoneLeft: "No planned income left",
     incomeUnpaid: (amount: string) => `${amount} not marked as received`,
     allIn: "All planned items are marked",
-    expenseLeft: (amount: string) => `+ ${amount} in planned payments`,
+    expenseLeft: (amount: string) => `+ ${amount} planned`,
     expenseNoneLeft: "No planned payments left",
     expenseUnpaid: (amount: string) => `${amount} not marked as paid`,
     plannedIncome: "Income planned for this month",

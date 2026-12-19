@@ -15,7 +15,7 @@ A local-first desktop budget app. Your money lives in plain files on your own co
 [![CI](https://github.com/Quifea/scrye/actions/workflows/ci.yml/badge.svg)](https://github.com/Quifea/scrye/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-<img src="docs/img/defter.png" alt="Scrye ledger: current balance, month income and expenses, upcoming payments, quick entry and month summary" />
+<img src="docs/img/en/ledger.png" alt="Scrye ledger: current balance, month income and expenses, upcoming payments, quick entry and month summary" />
 
 </div>
 
@@ -50,15 +50,21 @@ The name comes from _scrying_: looking into a mirror to see the future.
 - **Backups and export.** A `.zip` copy of the folder, or a password-encrypted `.scrye` file
   (AES-256-GCM, PBKDF2-SHA256 with 600,000 rounds). Every restore is previewed first. Exports to
   JSON, Excel-friendly CSV and `.ics` calendar reminders.
+- **Your currency.** TRY, USD, EUR, GBP, CHF, CAD, AUD, PLN, SEK, NOK or DKK, one per data
+  folder. Nothing is converted and no exchange rates are fetched.
 - **Five themes, two languages.** Mono night (the default), Mono day, Lime night, Deep sea
-  and Dusk. Turkish or English interface. Privacy mode (`Ctrl H`) hides every amount while
+  and Dusk. English or Turkish interface (English by default). Privacy mode (`Ctrl H`) hides every amount while
   you share your screen, and `Ctrl K` opens a command palette.
 
-<img src="docs/img/temalar.png" alt="The same screen in the five themes: Mono night, Mono day, Lime night, Deep sea and Dusk" />
+<img src="docs/img/en/themes.png" alt="The same screen in the five themes: Mono night, Mono day, Lime night, Deep sea and Dusk" />
 
-| Calendar                                                                                                 | 12 months ahead                                                                                 |
-| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| ![Month calendar with daily balances, upcoming payments and a 90-day balance chart](docs/img/takvim.png) | ![Table of the next 12 months: income, expenses, net and month-end balance](docs/img/12-ay.png) |
+### Calendar
+
+![Month calendar with daily balances, upcoming payments and a 90-day balance chart](docs/img/en/calendar.png)
+
+### 12 months ahead
+
+![Table of the next 12 months: income, expenses, net and month-end balance](docs/img/en/12-months.png)
 
 ## Your data, your files
 
@@ -67,15 +73,15 @@ as files any editor can open:
 
 ```
 Scrye/
-  scrye.yaml                  settings, budgets, categories
-  hesaplar.yaml               cash, bank and card accounts
-  kurallar/kira.md            each recurring item is a Markdown note
-  islemler/2026/2026-12.csv   actual transactions, one CSV per month
+  scrye.yaml                      settings, currency, budgets, categories
+  accounts.yaml                   cash, bank and card accounts
+  rules/rent.md                   each recurring item is a Markdown note
+  transactions/2026/2026-12.csv   actual transactions, one CSV per month
 ```
 
 Open the folder in Obsidian, Notepad or Excel, keep it in a sync folder, or put it under git.
-If Scrye disappeared tomorrow, your data would still be readable. Field names can be written in
-Turkish or English (`tutar` or `amount`).
+If Scrye disappeared tomorrow, your data would still be readable. Folders and field names can be in
+English or Turkish (`amount` or `tutar`).
 
 **What leaves your computer.** Nothing, unless you turn on the optional AI icons. If you add
 your own Google Gemini API key, the short description you type for a category icon (for example
@@ -122,7 +128,7 @@ npm run check           # types, lint, formatting and tests, the same as CI
 npm run tauri build     # installers in src-tauri/target/release/bundle/
 ```
 
-To try it out, point the app at a **copy** of `examples/ornek-veri`: the app writes into the
+To try it out, point the app at a **copy** of `examples/sample-data` (or the Turkish `examples/ornek-veri`): the app writes into the
 folder it opens. `npm run dev` runs the interface in a browser at `http://localhost:1420` with
 sample data held in memory.
 
