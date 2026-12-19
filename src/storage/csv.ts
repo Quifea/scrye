@@ -19,20 +19,24 @@ export class CsvError extends Error {
   }
 }
 
-/** Metni kayıtlara böler. Boş satırlar atlanır. Bozuk tırnakta CsvError. */
-export function parseCsv(text: string): CsvRow[] {
-  const src = text.startsWith("﻿") ? text.slice(1) : text;
+/** Metni kayıtlara böler. Hücre konumları BOM dahil özgün metne göredir. */
+export function parseCsv(
+  src: string,
+  onCell?: (value: string, row: number, column: number, start: number, end: number) => void,
+): CsvRow[] {
   const rows: CsvRow[] = [];
   let cells: string[] = [];
   let cell = "";
   let line = 1;
   let rowLine = 1;
-  let i = 0;
+  let i = src.startsWith("\uFEFF") ? 1 : 0;
+  let start = i;
   let quoted = false;
   /** Bu hücre tırnakla başladı ve tırnak kapandı; ardından yalnız ayırıcı gelebilir. */
   let closed = false;
 
   const endCell = () => {
+    onCell?.(cell, rows.length, cells.length, start, i);
     cells.push(cell);
     cell = "";
     closed = false;
@@ -70,11 +74,13 @@ export function parseCsv(text: string): CsvRow[] {
     if (ch === ",") {
       endCell();
       i += 1;
+      start = i;
       continue;
     }
     if (ch === "\r" || ch === "\n") {
       endRow();
       i += ch === "\r" && src[i + 1] === "\n" ? 2 : 1;
+      start = i;
       line += 1;
       rowLine = line;
       continue;

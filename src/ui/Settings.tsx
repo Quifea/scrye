@@ -79,7 +79,7 @@ export function SettingsView({ state, data }: { state: ScryeState; data: ScryeDa
             />
           </Section>
           <Section id="categories" hint={t.ayarlar2.hints.categories}>
-            <CategoriesSection data={data} save={saveConfig} />
+            <CategoriesSection data={data} save={saveConfig} store={store} run={run} />
           </Section>
           <Section id="ai" hint={t.ai.hint}>
             <AiKeySection />

@@ -689,6 +689,21 @@ export const en: Dict = {
     dueOf: (name: string) => `${name} due day`,
     categories: "Categories",
     categoryAdded: (name: string) => `Category ${name} added.`,
+    renameCategory: (name: string) => `Rename category “${name}”`,
+    categoryName: "New category name",
+    reviewRename: "Review changes",
+    confirmRename: (old: string, name: string) => `Rename “${old}” to “${name}”?`,
+    renameCounts: (items: number, transactions: number, budgets: number, templates: number) =>
+      `${items} ${items === 1 ? "item" : "items"}, ${transactions} ${transactions === 1 ? "transaction" : "transactions"}, ${budgets} ${budgets === 1 ? "budget" : "budgets"}${templates ? `, ${templates} quick ${templates === 1 ? "template" : "templates"}` : ""} will be updated.`,
+    rename: "Rename",
+    categoryExists: (name: string) =>
+      `A category named “${name}” already exists. Choose a different name.`,
+    categoryReserved: "This name is reserved for category groups.",
+    renameInvalid: "Some data files could not be read. Fix the errors in the folder first.",
+    renameConflict: "The folder changed. Please try renaming the category again.",
+    renameRollback: (paths: string) =>
+      `The rename failed. Check these files that could not be restored: ${paths}`,
+    categoryRenamed: (old: string, name: string) => `Renamed “${old}” to “${name}”.`,
     removeCategory: (name: string) => `Remove category ${name}`,
     categoryInUse: "A category in use cannot be removed",
     newCategory: "New category",

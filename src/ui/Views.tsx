@@ -3,7 +3,7 @@
  */
 import { toast } from "sonner";
 import { useState, type FocusEvent, type FormEvent } from "react";
-import { Banknote, CreditCard, Landmark, Plus, Trash2, X } from "lucide-react";
+import { Banknote, CreditCard, Landmark, Pencil, Plus, Trash2, X } from "lucide-react";
 import { nextOccurrences, type IsoDate, type ItemKind } from "@/core";
 import type { Account, AccountType, RuleItem, ScryeConfig, ScryeData } from "@/storage";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,9 @@ import { PageHead } from "./PageHead";
 import { CategoryIconButton } from "./IconPicker";
 import { chosenColors, withCategoryStyle } from "./iconStyle";
 import { categoryColors } from "./monthSummary";
+import { reservedCategory } from "./categoryRename";
+import { CategoryRenameDialog } from "./CategoryRenameDialog";
+import type { ScryeState } from "./useScrye";
 
 /** Ortak sayfa başlığı `PageHead.tsx`'te; buradan da alınabilsin. */
 export { PageHead, PAGE_PAD } from "./PageHead";
@@ -399,13 +402,16 @@ function CardDays({ account, save }: { account: Account; save: (a: Account) => v
 export function CategoriesSection({
   data,
   save,
+  store,
+  run,
 }: {
   data: ScryeData;
   save: (c: ScryeConfig, done: string) => Promise<boolean>;
-}) {
+} & Pick<ScryeState, "store" | "run">) {
   const t = useT();
   const v = t.views;
   const cats = categoriesOf(data);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const colors = categoryColors(cats, cats, chosenColors(data));
   const used = new Set([
     ...data.items.map((i) => i.category),
@@ -434,7 +440,7 @@ export function CategoriesSection({
           data-testid="categories"
         >
           {cats.map((c) => (
-            <li key={c} className="flex items-center gap-3 border-r border-b py-2 pr-2 pl-3">
+            <li key={c} className="flex items-center gap-2 border-r border-b py-2 pr-2 pl-3">
               <CategoryIconButton
                 data={data}
                 category={c}
@@ -445,6 +451,19 @@ export function CategoriesSection({
               <span className="text-soluk text-xs tabular-nums">
                 {t.ayarlar2.categoryUses(uses.get(c) ?? 0)}
               </span>
+              {!reservedCategory(c) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="text-soluk hover:text-pirinc"
+                  aria-label={v.renameCategory(c)}
+                  title={v.renameCategory(c)}
+                  onClick={() => setRenaming(c)}
+                >
+                  <Pencil />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -470,6 +489,14 @@ export function CategoriesSection({
           ))}
         </ul>
       </div>
+      {renaming !== null && (
+        <CategoryRenameDialog
+          category={renaming}
+          store={store}
+          run={run}
+          onClose={() => setRenaming(null)}
+        />
+      )}
       <h3 className="mt-6 mb-3 text-sm font-bold">{t.ayarlar2.addCategory}</h3>
       <form onSubmit={add} className="flex items-end gap-3">
         <Field label={v.newCategory} id="cat-name">

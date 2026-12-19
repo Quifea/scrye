@@ -73,6 +73,13 @@ export class ConflictError extends StorageError {
   }
 }
 
+export class RollbackError extends StorageError {
+  constructor(readonly paths: string[]) {
+    super(paths.join(", "));
+    this.name = "RollbackError";
+  }
+}
+
 interface FileState {
   text: string;
   broken: boolean;
@@ -434,7 +441,7 @@ export class ScryeStore {
   }
 
   /**
-   * Yedekle birleştirme: verilen dosyaları yazar (her biri yazılabilirlik denetiminden geçer).
+   * Verilen dosyaları yazar (her biri yazılabilirlik denetiminden geçer).
    *
    * `base`: birleştirmenin hesaplandığı disk görüntüsü (`snapshot()`). Verilirse çakışma bu
    * görüntüye göre denetlenir, bellekteki bilinen hâle göre değil. Birleştirme diskten okunmuş
@@ -442,19 +449,27 @@ export class ScryeStore {
    * (debounce) store yenilenmeden yazılırsa, bellekteki eski metin diskle tutmaz ve gerçek bir
    * değişiklik yokken çakışma sanılırdı. Bellek görüntüden geriyse önce diskten yeniden okunur;
    * görüntü alındıktan sonra diskte gerçekten değişen (ya da yeni beliren) dosya ise yine
-   * çakışmadır ve hiçbir şey yazılmaz.
+   * çakışmadır ve hiçbir şey yazılmaz. Kategori adı gibi tüm klasöre bağlı değişikliklerde
+   * checkFolder, onaydan önce eklenen dosyaları da denetler ve yazma hatasında geri alır.
    */
   async writeFiles(
     files: Readonly<Record<string, string>>,
     base?: Readonly<Record<string, string>>,
+    options: { checkFolder?: boolean } = {},
   ): Promise<void> {
     const paths = Object.keys(files);
     if (base) {
       const stale = paths.some((p) => (this.files.get(p)?.text ?? null) !== (base[p] ?? null));
       if (stale) await this.load();
       for (const path of paths) this.writable(path);
-      for (const path of paths) {
-        if ((await this.adapter.read(path)) !== (base[path] ?? null)) {
+      const current = options.checkFolder ? await this.backupSnapshot() : null;
+      if (current?.skipped.length) throw new ConflictError(current.skipped[0]!);
+      const check = current
+        ? new Set([...Object.keys(base), ...Object.keys(current.files)])
+        : paths;
+      for (const path of check) {
+        const text = current ? (current.files[path] ?? null) : await this.adapter.read(path);
+        if (text !== (base[path] ?? null)) {
           await this.reload();
           throw new ConflictError(path);
         }
@@ -463,7 +478,31 @@ export class ScryeStore {
       for (const path of paths) this.writable(path);
       for (const path of paths) if (this.files.has(path)) await this.ensureUnchanged(path);
     }
-    for (const path of paths) await this.put(path, files[path]!, true);
+    const written: string[] = [];
+    try {
+      for (const path of paths) {
+        await this.put(path, files[path]!, true);
+        written.push(path);
+      }
+    } catch (error) {
+      if (!base || !options.checkFolder) throw error;
+      const failed: string[] = [];
+      for (const path of written.reverse()) {
+        try {
+          // Bu arada elle değişen dosyanın üzerine eski hâlini yazma.
+          if ((await this.adapter.read(path)) !== files[path]) throw new ConflictError(path);
+          const original = base[path];
+          if (original === undefined) await this.adapter.remove(path);
+          else await this.put(path, original, true);
+        } catch {
+          failed.push(path);
+        }
+      }
+      // Yeniden okuma da düşerse geri alınamayan dosyaların listesi kaybolmasın.
+      await this.load().catch(() => undefined);
+      if (failed.length) throw new RollbackError(failed);
+      throw error;
+    }
     await this.load();
   }
 
