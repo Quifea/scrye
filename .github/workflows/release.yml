@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Paket (${{ matrix.name }})
+    name: Package (${{ matrix.name }})
     permissions:
       contents: write
     strategy:
@@ -62,7 +62,7 @@ jobs:
           workspaces: src-tauri
           key: ${{ matrix.name }}
 
-      - name: Linux bağımlılıkları
+      - name: Install Linux dependencies
         if: matrix.name == 'linux'
         run: |
           sudo apt-get update
@@ -84,7 +84,7 @@ jobs:
           args: ${{ matrix.args }}
 
   checksums:
-    name: SHA-256 özetleri ve köken kanıtı
+    name: SHA-256 checksums and provenance
     needs: publish
     runs-on: ubuntu-latest
     permissions:
@@ -92,7 +92,7 @@ jobs:
       id-token: write # Sign the provenance attestation with Sigstore
       attestations: write
     steps:
-      - name: Release dosyalarını indir, SHA256SUMS.txt üret ve yükle
+      - name: Download release assets, generate and upload SHA256SUMS.txt
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -111,7 +111,7 @@ jobs:
           gh release upload "$tag" SHA256SUMS.txt --clobber
 
       # Generate provenance for public repositories.
-      - name: Köken kanıtı (build provenance)
+      - name: Build provenance attestation
         if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

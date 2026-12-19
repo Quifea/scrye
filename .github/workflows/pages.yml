@@ -1,4 +1,4 @@
-name: Web demosu (GitHub Pages)
+name: Web demo (GitHub Pages)
 
 # Publish the in-memory demo with sample data using `npm run build:demo`.
 # Runs on pushes to main or by manual dispatch.
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    name: Demoyu derle
+    name: Build demo
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +35,7 @@ jobs:
           path: dist-demo
 
   deploy:
-    name: Yayınla
+    name: Deploy
     needs: build
     runs-on: ubuntu-latest
     permissions:

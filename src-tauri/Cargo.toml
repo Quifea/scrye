@@ -1,12 +1,11 @@
 [package]
 name = "scrye"
 version = "0.1.0"
-description = "Scrye: yerel dosyalarla nakit akışı tahmini"
+description = "A local-first desktop budget app that forecasts your cash flow day by day"
 authors = ["Quifea"]
 license = "MIT"
+repository = "https://github.com/Quifea/scrye"
 edition = "2024"
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
 # The `_lib` suffix may seem redundant but it is necessary

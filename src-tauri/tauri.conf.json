@@ -34,6 +34,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "category": "Finance",
+    "shortDescription": "See your cash flow before it happens",
+    "longDescription": "A local-first desktop budget app that forecasts your cash flow day by day and keeps your money in plain files on your computer.",
+    "copyright": "Copyright (c) 2026 Quifea",
+    "publisher": "Quifea",
     "macOS": {
       "signingIdentity": "-"
     }

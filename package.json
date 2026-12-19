@@ -60,6 +60,11 @@
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
   },
-  "description": "Yerel dosyalarla çalışan, hesapsız nakit akışı tahmin uygulaması.",
+  "description": "A local-first desktop budget app that forecasts your cash flow day by day.",
+  "homepage": "https://github.com/Quifea/scrye",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Quifea/scrye.git"
+  },
   "license": "MIT"
 }
