@@ -18,8 +18,7 @@
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test",
-    "smoke": "node e2e/smoke.ts",
-    "tema-goruntu": "node e2e/themes.ts"
+    "smoke": "node e2e/smoke.ts"
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",

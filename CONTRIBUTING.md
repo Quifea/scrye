@@ -29,8 +29,8 @@ cd src-tauri && cargo test && cargo clippy --all-targets
   `src-tauri/capabilities/default.json`. A test fails if one is missing.
 - Line endings are LF.
 
-`AGENTS.md` has the same rules in a form written for AI coding agents. AI-assisted contributions
-are fine, but you are responsible for reviewing and testing what you submit.
+AI-assisted contributions are fine, but you are responsible for reviewing and testing what you
+submit.
 
 ## Licence
 
