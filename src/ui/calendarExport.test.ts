@@ -77,6 +77,10 @@ describe("calendarEvents", () => {
     expect(ev[0]!.summary).toContain("15.000,00");
   });
 
+  it("klasör para birimini başlığa yazar", () => {
+    expect(calendarEvents(forecast, "EUR")[0]!.summary).toBe("Kira · €15.000,00");
+  });
+
   it("buildIcs ile geçerli takvim", () => {
     const ics = buildIcs(calendarEvents(forecast), {
       calendarName: "Scrye",

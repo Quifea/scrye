@@ -12,6 +12,7 @@ import type { Forecast, IsoDate } from "@/core";
 import { cn } from "@/lib/utils";
 import { dateLocative, horizonSummary } from "./dashboard";
 import { useT } from "@/i18n/react";
+import { currencySymbol } from "./currency";
 import { dayMonth, dayMonthWeekday, money, moneyShort } from "./model";
 
 const RANGES = [30, 60, 90] as const;
@@ -19,8 +20,6 @@ type Range = (typeof RANGES)[number];
 const H = 180;
 const TOP = 22;
 const BOTTOM = 26;
-/** Solda tutar etiketleri için yer. */
-const PAD_L = 64;
 const PAD_R = 12;
 
 interface Props {
@@ -68,6 +67,8 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
   const [drawn, setDrawn] = useState(0); // aralık değişince etiketler solarak gelsin
   const box = useRef<HTMLDivElement>(null);
   const W = useWidth(box);
+  // CHF gibi geniş simgelerde etiket grafiğin solundan taşmasın.
+  const padLeft = currencySymbol().length > 1 ? 92 : 64;
 
   const days = useMemo(() => forecast.days.slice(0, 90), [forecast]);
   const n = Math.min(range, days.length);
@@ -83,12 +84,13 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
     ];
     let hi = Math.max(...vis, 0);
     let lo = Math.min(...vis, 0);
-    const step = niceStep(hi - lo || 100_00);
+    // Çok küçük bakiyelerde bile eksen etiketleri tam kuruş olmalı.
+    const step = Math.ceil(niceStep(hi - lo || 100_00));
     hi = Math.ceil(hi / step) * step;
     lo = Math.floor(lo / step) * step;
     if (lo === 0) lo = -step * 0.25;
     if (hi === 0) hi = step * 0.25;
-    const x = (i: number) => PAD_L + (i / (n - 1)) * (W - PAD_L - PAD_R);
+    const x = (i: number) => padLeft + (i / (n - 1)) * (W - padLeft - PAD_R);
     const y = (v: number) => TOP + ((hi - v) / (hi - lo)) * (H - TOP - BOTTOM);
     const y0 = y(0);
     let line = `M${x(0)},${y(days[0]!.closing)}`;
@@ -105,14 +107,14 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
     const band =
       idx.length > 0 ? { x1: x(idx[0]!), x2: x(Math.min(idx.at(-1)! + 1, n - 1)) } : null;
     return { x, y, y0, line, area, band, altLine, ticks };
-  }, [W, days, n, month, alt]);
+  }, [W, days, n, month, alt, padLeft]);
 
   const choose = (r: Range) => {
     setRange(r);
     setDrawn((v) => v + 1);
   };
   const indexAt = (clientX: number, rect: DOMRect) => {
-    const i = Math.round(((clientX - rect.left - PAD_L) / (W - PAD_L - PAD_R)) * (n - 1));
+    const i = Math.round(((clientX - rect.left - padLeft) / (W - padLeft - PAD_R)) * (n - 1));
     return Math.max(0, Math.min(n - 1, i));
   };
 
@@ -197,7 +199,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
           >
             <defs>
               <clipPath id="hz-plot">
-                <rect x={PAD_L} y={0} width={W - PAD_L - PAD_R + 2} height={H} />
+                <rect x={padLeft} y={0} width={W - padLeft - PAD_R + 2} height={H} />
               </clipPath>
               <clipPath id="hz-above">
                 <rect className="hz-anim" x={0} width={W} y={0} height={geo.y0} />
@@ -216,7 +218,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                 <g key={v}>
                   {v !== 0 && (
                     <line
-                      x1={PAD_L}
+                      x1={padLeft}
                       x2={W - PAD_R}
                       y1={geo.y(v)}
                       y2={geo.y(v)}
@@ -226,7 +228,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
                   )}
                   <text
                     className="fill-soluk-2 text-[11px] font-medium"
-                    x={PAD_L - 10}
+                    x={padLeft - 10}
                     y={geo.y(v) + 4}
                     textAnchor="end"
                   >
@@ -316,7 +318,7 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
               )}
             </g>
             <line
-              x1={PAD_L}
+              x1={padLeft}
               x2={W - PAD_R}
               y1={geo.y0}
               y2={geo.y0}
@@ -376,9 +378,9 @@ export function Horizon({ forecast, month, setMonth, compare, scenario, compareT
             )}
 
             <rect
-              x={PAD_L}
+              x={padLeft}
               y={0}
-              width={W - PAD_L - PAD_R}
+              width={W - padLeft - PAD_R}
               height={H}
               fill="transparent"
               className="cursor-pointer"

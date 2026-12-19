@@ -10,7 +10,7 @@ import {
   splitInstallments,
   daysInMonth,
   forecast,
-  formatMoney,
+  formatMoneyText,
   nextOccurrences,
   parseMoney,
   parseIsoDate,
@@ -37,6 +37,7 @@ import {
   type ScryeData,
   type Transaction,
 } from "@/storage";
+import { currencySymbol, formatAmount, getCurrency, hiddenAmount } from "./currency";
 
 /** Ay adı, 1 = ocak. */
 export function monthName(month: number, lang: Lang = getLang()): string {
@@ -89,28 +90,9 @@ export function monthTitle(ym: string, lang: Lang = getLang()): string {
   return t(lang).date.monthYear(m ?? 1, y ?? 0);
 }
 
-/** Kuruşu "1.392,35" (tr) ya da "1,392.35" (en) biçimine çevirir; float kullanılmaz. */
-function groupKurus(abs: Kurus, decimals: boolean, lang: Lang): string {
-  const [group, point] = lang === "en" ? [",", "."] : [".", ","];
-  // Kuruşsuz yazımda en yakın liraya yuvarlanır (19,99 → 20).
-  const lira = decimals ? Math.trunc(abs / 100) : Math.round(abs / 100);
-  const grouped = String(lira).replace(/\B(?=(\d{3})+(?!\d))/g, group);
-  return decimals ? `${grouped}${point}${String(abs % 100).padStart(2, "0")}` : grouped;
-}
-
-/** Simgeyi dile göre koyar: "1.392 ₺" (tr), "₺1,392" (en). */
-function withLira(text: string, lang: Lang): string {
-  return lang === "en" ? `₺${text}` : `${text} ₺`;
-}
-
 // ---------- gizlilik ----------
 
-/**
- * Gizlilik modu: açıkken ekrandaki tutarlar "•••• ₺" olur (bulanıklaştırmak yerine hiç
- * yazılmaz; ekran görüntüsünden geri okunamaz). Kabuk her çizimde ayarlar.
- */
 let amountsAreHidden = false;
-export const HIDDEN_AMOUNT = "•••• ₺";
 export function setAmountsHidden(hidden: boolean): void {
   amountsAreHidden = hidden;
 }
@@ -118,38 +100,34 @@ export function amountsHidden(): boolean {
   return amountsAreHidden;
 }
 
-/**
- * Tam tutar, almanak biçiminde "1.392,35 ₺" (en: "₺1,392.35"); eksi işareti gerçek eksi (−).
- * `signed` ise artıya + konur. TRY dışındaki para birimi Intl ile yazılır.
- */
+const bare = {
+  tr: new Intl.NumberFormat(localeOf("tr"), { maximumFractionDigits: 0 }),
+  en: new Intl.NumberFormat(localeOf("en"), { maximumFractionDigits: 0 }),
+};
+
+/** Tam tutar. Eksi işareti gerçek eksi (−), `signed` ise artıya + konur. */
 export function money(
   kurus: Kurus,
   opts: { signed?: boolean; currency?: string; lang?: Lang } = {},
 ): string {
-  if (amountsAreHidden) return HIDDEN_AMOUNT;
-  const lang = opts.lang ?? getLang();
-  const currency = opts.currency ?? "TRY";
-  const abs = Math.abs(kurus);
-  const text =
-    currency === "TRY"
-      ? withLira(groupKurus(abs, true, lang), lang)
-      : formatMoney(abs, currency, localeOf(lang));
+  const { currency = getCurrency(), lang = getLang() } = opts;
+  if (amountsAreHidden) return hiddenAmount(currency, lang);
+  const text = formatAmount(Math.abs(kurus), currency, lang);
   if (kurus < 0) return `−${text}`;
   return opts.signed && kurus > 0 ? `+${text}` : text;
 }
 
-/** Takvim hücresi için kuruşsuz kısa tutar: "17.522 ₺", "−85 ₺" (en: "₺17,522", "−₺85"). */
-export function moneyShort(kurus: Kurus, lang: Lang = getLang()): string {
-  if (amountsAreHidden) return HIDDEN_AMOUNT;
-  const text = withLira(groupKurus(Math.abs(kurus), false, lang), lang);
-  // Yuvarlanınca 0 olan küçük eksiye "−0 ₺" yazılmaz.
+/** Takvim hücresi için kuruşsuz kısa tutar. Yuvarlanınca sıfır olan tutara eksi konmaz. */
+export function moneyShort(kurus: Kurus, lang: Lang = getLang(), currency = getCurrency()): string {
+  if (amountsAreHidden) return hiddenAmount(currency, lang);
+  const text = formatAmount(Math.abs(kurus), currency, lang, 0);
   return kurus <= -50 ? `−${text}` : text;
 }
 
-/** Simgesiz, işaretsiz kısa tutar: "17.522" (en: "17,522"). Gizlilikte "••••". */
+/** Simgesiz, işaretsiz kısa tutar. */
 export function moneyBare(kurus: Kurus, lang: Lang = getLang()): string {
   if (amountsAreHidden) return "••••";
-  return groupKurus(Math.abs(kurus), false, lang);
+  return bare[lang].format(formatMoneyText(Math.abs(kurus)) as `${number}`);
 }
 
 /** İngilizce yazım: binlik virgül isteğe bağlı, ondalık nokta ("1,234.56", "1234.56"). */
@@ -161,7 +139,7 @@ const EN_GROUPED = /^\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/;
  * en'de virgül yalnız 3'lü binlik ayırıcıdır, başka yerde virgül geçersiz kalır.
  */
 export function normalizeAmount(text: string, lang: Lang = getLang()): string {
-  const t = text.replace(/[\s₺]/g, "");
+  const t = text.replaceAll(currencySymbol(getCurrency(), lang), "").replace(/[\s₺]/g, "");
   if (lang === "en") return EN_GROUPED.test(t) ? t.replace(/,/g, "") : t;
   if (t.includes(",")) return t.replace(/\./g, "").replace(",", ".");
   // Yalnız nokta varsa: tek nokta ve sonrasında 1-2 hane ise ondalık, değilse binlik ayırıcı.

@@ -100,7 +100,11 @@ export function excelTextCell(value: string): string {
 export function exportCsvForExcel(data: ScryeData): string {
   const accountNames = new Map(data.accounts.map((a) => [a.id, a.name]));
   const itemNames = new Map(data.items.map((i) => [i.id, i.name]));
-  const lines = [EXCEL_COLUMNS.join(";")];
+  // Eski TRY başlığını koru. Birimi başlığa ekleyince tutar hücreleri sayısal kalır.
+  const columns = EXCEL_COLUMNS.map((name) =>
+    name === "Tutar" && data.config.currency !== "TRY" ? `${name} (${data.config.currency})` : name,
+  );
+  const lines = [columns.join(";")];
   for (const tx of sortTransactions(data.transactions)) {
     const account = tx.accountId ? (accountNames.get(tx.accountId) ?? tx.accountId) : "";
     const item = tx.itemId ? (itemNames.get(tx.itemId) ?? tx.itemId) : "";

@@ -5,28 +5,18 @@
  */
 import type { Forecast } from "@/core";
 import type { IcsEvent } from "@/io";
-import { amountsHidden, money, setAmountsHidden } from "./model";
+import { formatAmount } from "./currency";
 
 /**
  * Tahminin bugünden sonraki olayları; kimlik kalem + nominal tarih, takvim yeniden içe aktarınca
  * aynı etkinliği günceller. Dosyaya hep gerçek tutar yazılır (ekrandaki gizlilik modu dosyaya geçmez).
  */
-export function calendarEvents(forecast: Forecast): IcsEvent[] {
-  const hidden = amountsHidden();
-  setAmountsHidden(false);
-  try {
-    return collect(forecast);
-  } finally {
-    setAmountsHidden(hidden);
-  }
-}
-
-function collect(forecast: Forecast): IcsEvent[] {
+export function calendarEvents(forecast: Forecast, currency?: string): IcsEvent[] {
   const out: IcsEvent[] = [];
   for (const day of forecast.days) {
     for (const e of day.events) {
       if (e.overdue) continue;
-      const amount = money(Math.abs(e.amount));
+      const amount = formatAmount(Math.abs(e.amount), currency);
       out.push({
         id: `${e.itemId}-${e.nominal}`.replace(/[^A-Za-z0-9_.:-]/g, "_"),
         date: e.date,

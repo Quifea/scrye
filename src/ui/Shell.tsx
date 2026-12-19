@@ -34,6 +34,7 @@ import { useFeatures } from "./features";
 import { LedgerView, type LedgerTab, type LedgerTabState } from "./LedgerView";
 import { aheadHorizonDays } from "./ahead";
 import { overspendFor, overspendNoticeMonth } from "./OverspendCard";
+import { setCurrency } from "./currency";
 import { setCustomIcons } from "./customIcons";
 
 const OVERSPEND_KEY = "scrye.asimBildirimi";
@@ -67,6 +68,7 @@ export function Shell({ state, data }: { state: ScryeState; data: ScryeData }) {
   const [item, setItem] = useState<ItemDraft | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [hidden, setHidden] = useState(() => localStorage.getItem(PRIVACY_KEY) === "1");
+  setCurrency(data.config.currency);
   setAmountsHidden(hidden); // tutar metinleri bu çizimde buna göre yazılır
   setCustomIcons(data.config.customIcons); // "@ad" simgeleri bu çizimde buradan çizilir
   const togglePrivacy = () =>

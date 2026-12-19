@@ -9,7 +9,6 @@ import type { ScryeData, Transaction } from "@/storage";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import { amountsHidden, money, newTransactionId, parseAmount } from "./model";
 import { reconcileDiff, reconcileDraft } from "./reconcile";
+import { AmountInput } from "./AmountInput";
 import { filterAmountInput } from "./amountFilter";
 import { Field } from "./TxDialogs";
 import type { Run } from "./useScrye";
@@ -95,10 +95,9 @@ export function ReconcileDialog({
             </span>
           </div>
           <Field label={r.actual} id="reconcile-actual">
-            <Input
+            <AmountInput
               id="reconcile-actual"
               type={amountsHidden() ? "password" : "text"}
-              inputMode="decimal"
               value={text}
               onChange={(e) => setText(filterAmountInput(e.target.value, { negative: true }))}
               placeholder={r.placeholder}

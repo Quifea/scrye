@@ -5,7 +5,14 @@
  * Bankalar dosyanın başına hesap bilgisi koyar, Türkçe biçimli tutar ("1.234,56 TL") ve
  * Borç/Alacak sütunları kullanır; okuyucu bunlara karşı hoşgörülüdür. Tutar asla float olmaz.
  */
-import { formatIsoDate, isValidIsoDate, MoneyError, parseMoney, type IsoDate } from "../core";
+import {
+  moneyAffixes,
+  formatIsoDate,
+  isValidIsoDate,
+  MoneyError,
+  parseMoney,
+  type IsoDate,
+} from "../core";
 import type { Kurus } from "../core";
 import { ID_PATTERN, normalizeWord, type Transaction } from "../storage";
 import type { ItemKind } from "../core";
@@ -357,8 +364,20 @@ function toCanonical(digits: string, decimal: BankDecimal): string | null {
  * "(1.234,56)", "+50". Boş hücre → null. Biçim tanınmazsa MoneyError.
  * Verilen ondalık ayırıcıya uymayan değer (ör. ',' beklenirken "12.50") öbür biçimle denenir.
  */
-export function parseBankAmount(text: string, decimal: BankDecimal): Kurus | null {
-  let v = text.replace(CURRENCY, "").replace(/[\s\u00a0\u202f']/g, "");
+export function parseBankAmount(
+  text: string,
+  decimal: BankDecimal,
+  currency?: string,
+): Kurus | null {
+  let v = text;
+  if (currency) {
+    v = v.toUpperCase().replaceAll(currency, "");
+    for (const locale of ["tr-TR", "en-GB"]) {
+      const { symbol } = moneyAffixes(currency, locale);
+      v = v.replaceAll(symbol.toUpperCase(), "");
+    }
+  }
+  v = v.replace(CURRENCY, "").replace(/[\s\u00a0\u202f']/g, "");
   if (v === "" || v === "-") return null;
   let negative = false;
   if (/^\(.*\)$/.test(v)) {
@@ -388,7 +407,7 @@ function cleanNote(text: string): string {
 export function parseBankRows(
   sniff: BankSniff,
   mapping: BankMapping,
-  opts: { accountId?: string } = {},
+  opts: { accountId?: string; currency?: string } = {},
 ): { drafts: BankDraft[]; errors: BankRowError[] } {
   const drafts: BankDraft[] = [];
   const errors: BankRowError[] = [];
@@ -420,10 +439,10 @@ export function parseBankRows(
     let signed: Kurus | null;
     try {
       if (hasAmount) {
-        signed = parseBankAmount(cell(mapping.amount), mapping.decimal);
+        signed = parseBankAmount(cell(mapping.amount), mapping.decimal, opts.currency);
       } else {
-        const debit = parseBankAmount(cell(mapping.debit), mapping.decimal);
-        const credit = parseBankAmount(cell(mapping.credit), mapping.decimal);
+        const debit = parseBankAmount(cell(mapping.debit), mapping.decimal, opts.currency);
+        const credit = parseBankAmount(cell(mapping.credit), mapping.decimal, opts.currency);
         const d = debit === null ? 0 : Math.abs(debit);
         const c = credit === null ? 0 : Math.abs(credit);
         if (d !== 0 && c !== 0) {

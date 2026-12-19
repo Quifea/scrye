@@ -1,7 +1,7 @@
 ---
 name: Gym
 kind: expense
-amount: "450.00"
+amount: "45.00"
 account: card
 category: Health
 repeat: weekly

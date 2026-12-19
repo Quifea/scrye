@@ -3,6 +3,7 @@
  * gerekmediğine karar veren fonksiyonlar. Metinler sözlükte (`firstRun`), çizim
  * `EmptyStates.tsx`'te.
  */
+import { onboardingCurrency } from "./currency";
 import type { Forecast, IsoDate, Kurus } from "@/core";
 import { t, type Lang } from "@/i18n";
 import type { ScryeData, ScryeStore } from "@/storage";
@@ -18,8 +19,9 @@ export async function initializeFolder(
   nick: string,
   opening: Kurus,
   today: IsoDate,
+  currency = onboardingCurrency(lang),
 ): Promise<void> {
-  await store.initialize({ lang, nick: nick.trim() || undefined });
+  await store.initialize({ lang, currency, nick: nick.trim() || undefined });
   await store.saveAccounts([
     {
       id: lang === "en" ? "main-account" : "ana-hesap",

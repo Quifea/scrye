@@ -1,7 +1,7 @@
 ---
 name: Phone instalment
 kind: expense
-amount: "2500.00"
+amount: "250.00"
 account: card
 category: Electronics
 repeat: monthly

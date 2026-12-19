@@ -83,23 +83,55 @@ export function formatMoneyText(kurus: Kurus): string {
 
 const formatters = new Map<string, Intl.NumberFormat>();
 
-/**
- * Ekranda gösterim: 1250000 → "₺12.500,00" (tr-TR), "₺12,500.00" (en-GB). Intl'e metin
- * verildiği için float yuvarlaması olmaz. Simge dar biçimdedir: en-GB'de "TRY" değil "₺".
- */
-export function formatMoney(kurus: Kurus, currency = "TRY", locale = "tr-TR"): string {
-  const key = `${locale}|${currency}`;
+/** Tutar ve simge aynı Intl ayarlarından gelir. */
+function moneyFormatter(currency: string, locale: string, digits: 0 | 2 = 2): Intl.NumberFormat {
+  const key = `${locale}|${currency}|${digits}`;
   let formatter = formatters.get(key);
   if (!formatter) {
     formatter = new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
     formatters.set(key, formatter);
   }
+  return formatter;
+}
+
+/** Simge ve boşlukları bir kez al. Banka satırları da aynı simgeyi kullanır. */
+const affixes = new Map<string, { prefix: string; suffix: string; symbol: string }>();
+export function moneyAffixes(currency: string, locale: string) {
+  const key = locale + "|" + currency;
+  const cached = affixes.get(key);
+  if (cached) return cached;
+  const parts = moneyFormatter(currency, locale, 0).formatToParts(1);
+  const symbol = parts.find((p) => p.type === "currency")?.value ?? currency;
+  const index = parts.findIndex((p) => p.type === "integer");
+  const result = {
+    prefix: parts
+      .slice(0, index)
+      .map((p) => p.value)
+      .join(""),
+    suffix: parts
+      .slice(index + 1)
+      .map((p) => p.value)
+      .join(""),
+    symbol,
+  };
+  affixes.set(key, result);
+  return result;
+}
+
+/** Intl'e ondalık metin verildiği için büyük tutarlarda kuruş kaybolmaz. */
+export function formatMoney(
+  kurus: Kurus,
+  currency = "TRY",
+  locale = "tr-TR",
+  digits: 0 | 2 = 2,
+): string {
+  const formatter = moneyFormatter(currency, locale, digits);
   // Intl.NumberFormat.format ondalık metni tam değer olarak kabul eder (ES2023).
   return formatter.format(formatMoneyText(kurus) as `${number}`);
 }

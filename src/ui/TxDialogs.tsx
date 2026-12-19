@@ -37,6 +37,8 @@ import {
   paymentFor,
 } from "./model";
 import { useT } from "@/i18n/react";
+import { AmountInput } from "./AmountInput";
+import { currencySymbol } from "./currency";
 import { filterAmountInput } from "./amountFilter";
 import { DatePicker } from "./DatePicker";
 import { initialAccount } from "./payMethod";
@@ -207,11 +209,10 @@ function TxForm({ draft, data, today, onClose, onSave, onDelete }: Props & { dra
       )}
 
       <div className="grid grid-cols-[1fr_auto] gap-3">
-        <Field label={t.common.amount} id="tx-amount">
-          <Input
+        <Field label={t.common.amount(currencySymbol())} id="tx-amount">
+          <AmountInput
             id="tx-amount"
             type={amountsHidden() ? "password" : "text"}
-            inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(filterAmountInput(e.target.value))}
             placeholder={t.common.amountPlaceholder}

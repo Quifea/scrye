@@ -5,6 +5,7 @@
  * geçiş yönüne doğru kayar.
  */
 import { useMemo, useState, type KeyboardEvent } from "react";
+import { hiddenAmount, numberFlowAffixes } from "./currency";
 import NumberFlow from "@number-flow/react";
 import { Popover } from "@base-ui/react/popover";
 import { addDays, type Forecast, type ForecastEvent, type IsoDate, type Kurus } from "@/core";
@@ -30,7 +31,6 @@ import {
   weekdayName,
   type Scenario,
   amountsHidden,
-  HIDDEN_AMOUNT,
 } from "./model";
 import { DashCards } from "./DashCards";
 import { monthPhrase } from "./dashboard";
@@ -331,14 +331,13 @@ export function Almanac({
             <p className="text-soluk mt-1 max-w-[80ch] text-sm" data-testid="prophecy">
               {t.almanac.have}{" "}
               {amountsHidden() ? (
-                <span className="text-foreground font-semibold">{HIDDEN_AMOUNT}</span>
+                <span className="text-foreground font-semibold">{hiddenAmount()}</span>
               ) : (
                 <NumberFlow
-                  value={balance / 100}
+                  value={Math.abs(balance) / 100}
                   locales={localeOf(lang)}
                   format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-                  prefix={lang === "en" ? "₺" : undefined}
-                  suffix={lang === "en" ? undefined : " ₺"}
+                  {...numberFlowAffixes(balance)}
                   className={cn(
                     "font-semibold whitespace-nowrap",
                     balance < 0 ? "text-muhur-acik" : "text-foreground",

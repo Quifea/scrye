@@ -2,12 +2,12 @@ accounts:
   - id: cash
     name: Cash
     type: cash
-    opening_balance: "750.00"
+    opening_balance: "75.00"
     opening_date: 2026-12-01
   - id: bank
     name: Salary account
     type: bank
-    opening_balance: "4250.00"
+    opening_balance: "425.00"
     opening_date: 2026-12-01
   - id: card
     name: Credit card

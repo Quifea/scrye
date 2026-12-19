@@ -17,8 +17,17 @@ import { cn } from "@/lib/utils";
 import { t as dictOf } from "@/i18n";
 import { useT } from "@/i18n/react";
 import { dailySpending } from "./ledger";
+import { AmountInput } from "./AmountInput";
+import { currencyAffixes, currencySymbol, formatAmount } from "./currency";
 import { filterAmountInput } from "./amountFilter";
-import { categoriesOf, money, moneyShort, newTransactionId, parseAmount } from "./model";
+import {
+  MAX_AMOUNT,
+  categoriesOf,
+  money,
+  moneyShort,
+  newTransactionId,
+  parseAmount,
+} from "./model";
 import type { Run } from "./useScrye";
 import { DatePicker } from "./DatePicker";
 import { accountForMethod, availableMethods, resolveMethod, type PayMethod } from "./payMethod";
@@ -81,6 +90,7 @@ export function QuickEntry({
   const t = useT();
   const l = t.ledger;
   const d = t.defter2;
+  const { prefix, symbol } = currencyAffixes();
   // Sıra açılışta bir kez belirlenir; her kayıttan sonra çipler yer değiştirmesin.
   const [cats] = useState(() => frequentCategories(data, today));
   const [allCats, setAllCats] = useState(false);
@@ -176,7 +186,7 @@ export function QuickEntry({
       setError(
         parseAmount(amount.replace(/\d{4,}$/, "1")) !== null &&
           amount.replace(/\D/g, "").length > 11
-          ? l.tooBig
+          ? l.tooBig(formatAmount(MAX_AMOUNT))
           : l.quickHint,
       );
       amountRef.current?.focus();
@@ -278,7 +288,9 @@ export function QuickEntry({
             className="placeholder:text-soluk-2 w-full min-w-0 bg-transparent text-[26px] leading-tight font-bold tracking-[-0.02em] outline-none focus-visible:outline-none"
             data-testid="quick-amount"
           />
-          <span className="text-soluk-2 text-[22px] font-semibold">₺</span>
+          <span className={cn("text-soluk-2 text-[22px] font-semibold", prefix && "order-first")}>
+            {symbol}
+          </span>
         </label>
         {error && <p className="text-muhur-acik mt-1.5 mb-0 text-sm">{error}</p>}
 
@@ -491,14 +503,15 @@ function VariableBudgetPrompt({ data, store, run }: { data: ScryeData; store: St
   };
   return (
     <form onSubmit={save} className="mt-2 flex items-center gap-2">
-      <input
+      <AmountInput
+        wrapperClassName="flex-1"
         autoFocus
-        inputMode="decimal"
         aria-label={l.budgetLabel}
         value={text}
         onChange={(e) => setText(filterAmountInput(e.target.value))}
-        placeholder={l.budgetPlaceholder}
-        className="text-foreground placeholder:text-soluk focus-visible:border-pirinc h-9 min-w-0 flex-1 rounded-full border bg-transparent px-3.5 text-[13px] outline-none focus-visible:outline-none"
+        placeholder={l.budgetPlaceholder(currencySymbol())}
+        placeholderIncludesCurrency
+        className="text-foreground placeholder:text-soluk h-9 rounded-full bg-transparent text-[13px] md:text-[13px]"
       />
       <button
         type="submit"

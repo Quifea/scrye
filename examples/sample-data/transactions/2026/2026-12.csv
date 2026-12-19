@@ -1,4 +1,4 @@
 id,date,kind,amount,account,category,item,planned,note
-t-salary-1201,2026-12-01,income,30000.00,bank,Salary,salary,2026-12-01,
-t-rent-1205,2026-12-05,expense,15000.00,bank,Home,rent,2026-12-05,
-t-groceries-1206,2026-12-06,expense,842.35,card,Groceries,,,"Weekly groceries, ""on sale"""
+t-salary-1201,2026-12-01,income,4200.00,bank,Salary,salary,2026-12-01,
+t-rent-1205,2026-12-05,expense,1500.00,bank,Home,rent,2026-12-05,
+t-groceries-1206,2026-12-06,expense,84.24,card,Groceries,,,"Weekly groceries, ""on sale"""

@@ -52,6 +52,7 @@ import { ledgerIsEmpty, suggestIncome } from "./firstRun";
 import { balanceKpi, forecastDaysFor, monthKpis } from "./ledgerKpis";
 import { aheadHorizonDays, aheadMonths } from "./ahead";
 import { bufferAlert } from "./buffer";
+import { AmountInput } from "./AmountInput";
 import { filterAmountInput } from "./amountFilter";
 import { OverspendCard, overspendFor } from "./OverspendCard";
 import { rangeName } from "./RangeCalendars";
@@ -753,9 +754,8 @@ function BudgetCell({
   };
   if (editing)
     return (
-      <input
+      <AmountInput
         autoFocus
-        inputMode="decimal"
         aria-label={l.limitOf(name)}
         type={amountsHidden() ? "password" : "text"}
         value={text}
@@ -766,7 +766,8 @@ function BudgetCell({
           if (e.key === "Escape") setEditing(false);
         }}
         placeholder={l.limitPlaceholder}
-        className="border-pirinc bg-card placeholder:text-soluk-2 ml-auto h-8 w-36 rounded-full border px-3 text-right text-[13px] outline-none focus-visible:outline-none"
+        wrapperClassName="ml-auto w-36"
+        className="border-pirinc bg-card placeholder:text-soluk-2 h-8 rounded-full border px-3 text-right text-[13px] outline-none focus-visible:outline-none"
         data-testid="budget-input"
       />
     );

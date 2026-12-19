@@ -1,7 +1,7 @@
 ---
 name: Salary
 kind: income
-amount: "30000.00"
+amount: "4200.00"
 account: bank
 category: Salary
 repeat: monthly

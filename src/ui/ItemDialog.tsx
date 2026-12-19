@@ -61,6 +61,8 @@ import { initialAccount } from "./payMethod";
 import { PayMethodField } from "./PayMethodPicker";
 import type { Dict } from "@/i18n";
 import { useT } from "@/i18n/react";
+import { AmountInput } from "./AmountInput";
+import { currencySymbol } from "./currency";
 import { filterAmountInput } from "./amountFilter";
 
 export type ItemDraft =
@@ -279,14 +281,15 @@ function ItemForm({ draft, data, today, onClose, onSave, onDelete }: Props & { d
       <div className="grid grid-cols-3 gap-3">
         <Field
           label={
-            kind === "expense" && group === "installment" ? it.monthlyInstallment : t.common.amount
+            kind === "expense" && group === "installment"
+              ? it.monthlyInstallment(currencySymbol())
+              : t.common.amount(currencySymbol())
           }
           id="item-amount"
         >
-          <Input
+          <AmountInput
             id="item-amount"
             type={amountsHidden() ? "password" : "text"}
-            inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(filterAmountInput(e.target.value))}
             placeholder={t.common.amountPlaceholder}

@@ -6,6 +6,15 @@ import { useState, type FocusEvent, type FormEvent } from "react";
 import { Banknote, CreditCard, Landmark, Pencil, Plus, Trash2, X } from "lucide-react";
 import { nextOccurrences, type IsoDate, type ItemKind } from "@/core";
 import type { Account, AccountType, RuleItem, ScryeConfig, ScryeData } from "@/storage";
+import { CurrencyPicker } from "./CurrencyPicker";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,6 +42,8 @@ import {
   uniqueId,
 } from "./model";
 import { accountTypeChoices } from "./features";
+import { AmountInput } from "./AmountInput";
+import { currencySymbol } from "./currency";
 import { filterAmountInput } from "./amountFilter";
 import { Field } from "./TxDialogs";
 import { PageHead } from "./PageHead";
@@ -331,14 +342,16 @@ export function AccountsSection({
             </Field>
           </>
         )}
-        <Field label={isCard ? v.currentDebt : v.currentBalance} id="acc-opening">
-          <Input
+        <Field
+          label={isCard ? v.currentDebt(currencySymbol()) : v.currentBalance(currencySymbol())}
+          id="acc-opening"
+        >
+          <AmountInput
             id="acc-opening"
-            inputMode="decimal"
             value={opening}
             onChange={(e) => setOpening(filterAmountInput(e.target.value, { negative: true }))}
             placeholder={t.common.amountPlaceholder}
-            className="w-36"
+            wrapperClassName="w-36"
           />
         </Field>
         <Button type="submit" variant="outline" size="lg">
@@ -525,6 +538,8 @@ export function SettingsSection({
 }) {
   const t = useT();
   const v = t.views;
+  const [pendingCurrency, setPendingCurrency] = useState<string>();
+  const [savingCurrency, setSavingCurrency] = useState(false);
   const [nick, setNick] = useState(data.config.nick ?? "");
   const [budget, setBudget] = useState(
     data.config.variableBudget ? amountInput(data.config.variableBudget) : "",
@@ -545,18 +560,61 @@ export function SettingsSection({
   };
   return (
     <form onSubmit={submit} className="grid max-w-2xl grid-cols-2 gap-x-4 gap-y-5">
-      <div className="col-span-2">
-        <LanguagePicker />
-      </div>
+      <LanguagePicker />
+      <CurrencyPicker
+        id="set-currency"
+        value={data.config.currency}
+        onChange={setPendingCurrency}
+      />
+      {pendingCurrency && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !savingCurrency) setPendingCurrency(undefined);
+          }}
+        >
+          <DialogContent showCloseButton={!savingCurrency}>
+            <DialogHeader>
+              <DialogTitle>{v.changeCurrency(data.config.currency, pendingCurrency)}</DialogTitle>
+              <DialogDescription>{v.currencyWarning}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={savingCurrency}
+                onClick={() => setPendingCurrency(undefined)}
+              >
+                {t.common.cancel}
+              </Button>
+              <Button
+                type="button"
+                data-testid="confirm-currency"
+                disabled={savingCurrency}
+                onClick={async () => {
+                  setSavingCurrency(true);
+                  const ok = await save(
+                    { ...data.config, currency: pendingCurrency },
+                    v.settingsSaved,
+                  );
+                  setSavingCurrency(false);
+                  if (ok) setPendingCurrency(undefined);
+                }}
+              >
+                {v.confirmCurrency}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
       <Field label={v.nick} id="set-nick">
         <Input id="set-nick" value={nick} onChange={(e) => setNick(e.target.value)} />
       </Field>
       <div className="grid gap-1.5">
-        <Field label={v.variableBudget} id="set-budget">
-          <Input
+        <Field label={v.variableBudget(currencySymbol())} id="set-budget">
+          <AmountInput
             id="set-budget"
             type={amountsHidden() ? "password" : "text"}
-            inputMode="decimal"
             value={budget}
             onChange={(e) => setBudget(filterAmountInput(e.target.value))}
             placeholder={v.variablePlaceholder}
@@ -566,10 +624,9 @@ export function SettingsSection({
       </div>
       <div className="grid gap-1.5">
         <Field label={v.buffer} id="set-buffer">
-          <Input
+          <AmountInput
             id="set-buffer"
             type={amountsHidden() ? "password" : "text"}
-            inputMode="decimal"
             value={buffer}
             onChange={(e) => setBuffer(filterAmountInput(e.target.value))}
             placeholder={v.bufferPlaceholder}

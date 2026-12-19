@@ -6,6 +6,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { ChevronLeft, FolderOpen, FolderPlus, Languages } from "lucide-react";
 import { parseMoney } from "@/core";
 import { normalizeAmount } from "./model";
+import { AmountInput } from "./AmountInput";
 import { filterAmountInput } from "./amountFilter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,8 @@ import { cn } from "@/lib/utils";
 import type { ScryeState } from "./useScrye";
 import { Mark } from "./Mark";
 import { initializeFolder, SETUP_STEPS, type SetupStep } from "./firstRun";
+import { CurrencyPicker } from "./CurrencyPicker";
+import { onboardingCurrency } from "./currency";
 import { setLang } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
 
@@ -59,6 +62,8 @@ export function Setup({ state }: { state: ScryeState }) {
   const lang = useLang();
   const [step, setStep] = useState<Exclude<SetupStep, "folder">>("nick");
   const [nick, setNick] = useState("");
+  const [selection, setSelection] = useState<string>();
+  const currency = selection ?? onboardingCurrency(lang);
   const [balance, setBalance] = useState("");
   const [error, setError] = useState<string | null>(null);
   const folder = (
@@ -78,7 +83,10 @@ export function Setup({ state }: { state: ScryeState }) {
       return;
     }
     setError(null);
-    await state.run(() => initializeFolder(state.store, lang, nick, opening, state.today), o.ready);
+    await state.run(
+      () => initializeFolder(state.store, lang, nick, opening, state.today, currency),
+      o.ready,
+    );
   };
 
   if (step === "nick")
@@ -117,26 +125,23 @@ export function Setup({ state }: { state: ScryeState }) {
 
   return (
     <Frame step="balance" title={o.balance} lead={o.balanceHelp}>
-      <form onSubmit={finish} className="grid gap-3">
+      <form onSubmit={finish} className="grid gap-4">
+        <CurrencyPicker id="setup-currency" value={currency} onChange={setSelection} />
         <div className="flex flex-wrap gap-3">
-          <div className="relative min-w-60 flex-1">
-            <Input
-              id="balance"
-              aria-label={o.balance}
-              inputMode="decimal"
-              value={balance}
-              onChange={(e) => setBalance(filterAmountInput(e.target.value, { negative: true }))}
-              placeholder={t.common.amountPlaceholder}
-              aria-invalid={error ? true : undefined}
-              autoComplete="off"
-              autoFocus
-              className="h-12 rounded-xl pr-10 text-right text-2xl font-bold tracking-tight md:text-2xl"
-              data-testid="setup-balance"
-            />
-            <span className="text-soluk pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-lg font-semibold">
-              ₺
-            </span>
-          </div>
+          <AmountInput
+            wrapperClassName="min-w-60 flex-1"
+            currency={currency}
+            id="balance"
+            aria-label={o.balance}
+            value={balance}
+            onChange={(e) => setBalance(filterAmountInput(e.target.value, { negative: true }))}
+            placeholder={t.common.amountPlaceholder}
+            aria-invalid={error ? true : undefined}
+            autoComplete="off"
+            autoFocus
+            className="h-12 rounded-xl text-2xl font-bold tracking-tight md:text-2xl"
+            data-testid="setup-balance"
+          />
           <Button
             type="submit"
             size="lg"

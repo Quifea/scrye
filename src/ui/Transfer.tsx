@@ -232,7 +232,7 @@ export function TransferSection({ data, store, today, run, adoptDir }: Props) {
               onClick={() =>
                 run(async () => {
                   const forecast = buildForecast(data, today, aheadHorizonDays(today));
-                  const ics = buildIcs(calendarEvents(forecast), {
+                  const ics = buildIcs(calendarEvents(forecast, data.config.currency), {
                     calendarName: "Scrye",
                     stamp: new Date(),
                     alarmDaysBefore: 1,
@@ -574,6 +574,7 @@ function BankDialog({
   const result = useMemo(() => {
     if (!file || !mapping) return null;
     const parsed = parseBankRows(file.sniff, mapping, {
+      currency: data.config.currency,
       accountId: account === NONE ? undefined : account,
     });
     const drafts = applyImportRules(
@@ -590,7 +591,7 @@ function BankDialog({
       duplicates: split.duplicates,
       learned: fresh.filter((d) => d.categorySource === "history").length,
     };
-  }, [file, mapping, account, data.transactions, data.config.importRules]);
+  }, [file, mapping, account, data.transactions, data.config.currency, data.config.importRules]);
 
   const columns = file?.sniff.columns ?? [];
   const colSelect = (

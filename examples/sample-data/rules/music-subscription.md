@@ -1,7 +1,7 @@
 ---
 name: Music subscription
 kind: expense
-amount: "59.99"
+amount: "5.99"
 account: card
 category: Entertainment
 repeat: monthly

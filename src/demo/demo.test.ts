@@ -17,18 +17,32 @@ describe("demo verisi", () => {
     expect(embeddedSample()).toEqual(sample());
   });
 
-  it("iki örnek de sorunsuz yüklenir ve bir yıllık tahmin toplamları aynıdır", async () => {
+  it("örneklerin yapısı aynı, ikisi de hatasız ve bir yıl boyunca eksisiz", async () => {
     const english = readFolder(join(SAMPLE_DIR, "..", "sample-data"));
     expect(embeddedSample("en")).toEqual(english);
-    const totals = async (files: Record<string, string>) => {
+    const structure = async (files: Record<string, string>, currency: string) => {
       const data = await new ScryeStore(new MemoryAdapter(files)).load();
       expect(data.issues).toEqual([]);
       expect(data.config.nick).toBe("Ada");
+      expect(data.config.currency).toBe(currency);
       expect(data.items).toHaveLength(5);
       expect(data.transactions).toHaveLength(3);
-      return buildForecast(data, "2026-12-11", 365).months;
+      const result = buildForecast(data, "2026-12-11", 365);
+      expect(result.lowest.balance).toBeGreaterThanOrEqual(0);
+      expect(Number(result.lowest.date.slice(-2))).toBeGreaterThanOrEqual(25);
+      return {
+        accounts: data.accounts.map((a) => a.type).sort(),
+        transactions: data.transactions.map((tx) => tx.kind).sort(),
+        items: data.items
+          .map(({ kind, rule }) => ({
+            kind,
+            ...rule,
+            exceptions: rule.exceptions?.map((e) => ({ ...e, amount: e.amount !== undefined })),
+          }))
+          .sort((a, b) => a.start.localeCompare(b.start) || a.freq.localeCompare(b.freq)),
+      };
     };
-    expect(await totals(english)).toEqual(await totals(sample()));
+    expect(await structure(english, "USD")).toEqual(await structure(sample(), "TRY"));
   });
 
   it.each([

@@ -4,6 +4,7 @@
  * kartın başında büyük sayı (ay sonu), altında düz sayı listesi; çubuk yalnız "ne kadarı
  * ödendi" ve "bütçeden ne kadar harcandı" için.
  */
+import { hiddenAmount, numberFlowAffixes } from "./currency";
 import NumberFlow from "@number-flow/react";
 import type { Forecast, IsoDate, Kurus } from "@/core";
 import type { ScryeData } from "@/storage";
@@ -17,7 +18,7 @@ import {
 } from "./dashboard";
 import { localeOf } from "@/i18n";
 import { useLang, useT } from "@/i18n/react";
-import { amountsHidden, HIDDEN_AMOUNT, moneyShort, monthName as nameOf, shiftMonth } from "./model";
+import { amountsHidden, moneyShort, monthName as nameOf, shiftMonth } from "./model";
 
 interface Props {
   data: ScryeData;
@@ -208,14 +209,13 @@ function Total({ label, value, empty }: { label: string; value: Kurus | null; em
       {value === null ? (
         <span className="text-soluk block text-[15px] font-semibold">{empty}</span>
       ) : amountsHidden() ? (
-        <span className="block text-[27px] leading-tight font-bold">{HIDDEN_AMOUNT}</span>
+        <span className="block text-[27px] leading-tight font-bold">{hiddenAmount()}</span>
       ) : (
         <NumberFlow
           value={Math.abs(value) / 100}
           locales={localeOf(lang)}
           format={{ maximumFractionDigits: 0 }}
-          prefix={`${value < 0 ? "−" : ""}${lang === "en" ? "₺" : ""}`}
-          suffix={lang === "en" ? undefined : " ₺"}
+          {...numberFlowAffixes(value)}
           className={cn(
             "block text-[27px] leading-tight font-bold tracking-[-0.02em]",
             value < 0 && "text-muhur-acik",
